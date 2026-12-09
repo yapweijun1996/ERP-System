@@ -157,10 +157,10 @@ export async function updateProductWithin(
   }
   if (valuation.method === 'standard' && valuation.qty.gt(0)
     && !valuation.standardCost.eq(input.standardCost)) {
-    const value = valuation.qty.mul(new Decimal(input.standardCost)).minus(valuation.value);
+    const newValue = valuation.qty.mul(input.standardCost).toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
     await recordValuationWithin(exec, scope, valuation, {
       productId, qty: 0, valuation: {
-        carriedValue: value, offset: '5800', journalRef: `STOCK-COST-${productId}-${updated.version}`,
+        carriedValue: newValue.minus(valuation.value), offset: '5800', journalRef: `STOCK-COST-${productId}-${updated.version}`,
       },
     });
   }

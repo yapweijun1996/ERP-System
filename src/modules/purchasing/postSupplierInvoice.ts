@@ -1,7 +1,7 @@
 import { valuationAccountWithin } from '../inventory/valuation';
-// Purchasing — post a supplier invoice: balanced double-entry GL (Dr Inventory,
-// Dr Input Tax [recoverable], Cr Accounts Payable), mirroring confirmOrder.ts's
-// GL-posting discipline. Requires the PO to already be 'received' — posting AP for
+// Purchasing — post a supplier invoice: debit GRNI for valued receipts or Inventory
+// for legacy receipts, debit recoverable Input Tax, and credit Accounts Payable.
+// Requires the PO to already be 'received' — posting AP for
 // goods that were never received would be a real accounting error, not just a
 // demo shortcut — so this doubles as this module's second rollback-guard scenario
 // alongside receiveGoods.ts's double-receipt guard. See docs/DATA_MODEL.md §4.
@@ -20,8 +20,6 @@ export interface PostSupplierInvoiceInput {
   docNo: string;
   invoiceDate: string; // YYYY-MM-DD
 }
-
-const money = (n: number) => n.toFixed(2);
 
 async function accountIdByCode(exec: DB, scope: Scope, code: string): Promise<number> {
   const [a] = await exec
@@ -111,7 +109,7 @@ export async function postSupplierInvoiceWithin(exec: DB, scope: Scope, input: P
     masterFn: scope.masterFn, companyFn: scope.companyFn,
     docNo: input.docNo, orderId: order.id, supplierId: order.supplierId, projectId: order.projectId,
     status: 'unpaid', invoiceDate: input.invoiceDate, currency: order.currency,
-    netAmount: money(net), taxAmount: money(tax), totalAmount: money(total),
+    netAmount: netDecimal.toFixed(2), taxAmount: taxDecimal.toFixed(2), totalAmount: totalDecimal.toFixed(2),
   }).returning({ id: supplierInvoice.id });
 
   // GST recoverable tax is separated; non-recoverable SST (and any governed
@@ -134,7 +132,7 @@ export async function postSupplierInvoiceWithin(exec: DB, scope: Scope, input: P
   const legs = [
     {
       masterFn: scope.masterFn, companyFn: scope.companyFn, journalRef: input.docNo,
-      accountId: invId, debit: money(netDecimal.plus(nonRecoverableTax).toNumber()), credit: '0',
+      accountId: invId, debit: netDecimal.plus(nonRecoverableTax).toFixed(2), credit: '0',
       memo: valuedReceipt ? 'Clear goods received not invoiced' : 'Legacy inventory receipt',
     },
   ];
@@ -142,12 +140,12 @@ export async function postSupplierInvoiceWithin(exec: DB, scope: Scope, input: P
     const inputTaxId = await accountIdByCode(exec, scope, '1200');
     legs.push({
       masterFn: scope.masterFn, companyFn: scope.companyFn, journalRef: input.docNo,
-      accountId: inputTaxId, debit: money(recoverableTax.toNumber()), credit: '0', memo: 'Recoverable input tax',
+      accountId: inputTaxId, debit: recoverableTax.toFixed(2), credit: '0', memo: 'Recoverable input tax',
     });
   }
   legs.push({
     masterFn: scope.masterFn, companyFn: scope.companyFn, journalRef: input.docNo,
-    accountId: apId, debit: '0', credit: money(total), memo: 'AP',
+    accountId: apId, debit: '0', credit: totalDecimal.toFixed(2), memo: 'AP',
   });
   await exec.insert(glEntry).values(legs);
 

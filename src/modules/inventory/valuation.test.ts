@@ -2,6 +2,7 @@ import { asc, eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { account, company, currency, glEntry, master, product, stockValuationLayer, warehouse } from '../../data/schema';
 import { freshDb, TEST_SCOPE as scope } from '../../test/helpers';
+import { updateProductWithin } from './product';
 import { issueStock, receiveStock } from './stock';
 import { listStockValuationSummaryWithin, listStockValuationWithin, setInventoryCostingWithin } from './valuation';
 
@@ -68,5 +69,22 @@ describe('inventory valuation', () => {
     ]);
     await expect(db.transaction(tx => setInventoryCostingWithin(tx, scope, 'average')))
       .rejects.toThrow('on-hand stock is zero');
+  });
+
+  it('rounds the new standard-cost balance before posting a revaluation', async () => {
+    const { db, item, main } = await fixture();
+    await db.transaction(tx => setInventoryCostingWithin(tx, scope, 'standard'));
+    const updateCost = (standardCost: string) => db.transaction(tx => updateProductWithin(tx, scope, item.id, {
+      name: item.name, category: 'Components', uom: 'unit', standardCost, reorderPoint: 0, reorderQty: 0,
+    }));
+    await updateCost('0.0100');
+    await receiveStock(db, scope, {
+      productId: item.id, warehouseId: main.id, qty: 1,
+      valuation: { acquisitionValue: '0.01', offset: '2115', journalRef: 'GR-ROUNDING' },
+    });
+    await updateCost('0.0050');
+    const { data: [summary] } = await listStockValuationSummaryWithin(db, scope, { cursor: 0 });
+    expect(summary).toMatchObject({ inventoryValue: '0.01', glValue: '0.01', difference: '0.00' });
+    expect(await db.select().from(glEntry)).toHaveLength(2);
   });
 });

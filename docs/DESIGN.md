@@ -164,12 +164,13 @@ transaction. Purchasing sourcing is intentionally pre-accounting: RFQ issue, sup
 quote receipt and quote award create no stock or GL entries; award atomically creates
 one linked pending-approval PO, marks the winner converted, rejects competitors and
 closes the RFQ.
-Every newly-created PO now starts `pending_approval` with exactly one
-`purchase_order_approval` row. An authorised approve/reject decision locks both rows,
+Manually authored and sourcing POs start `pending_approval` with exactly one
+`purchase_order_approval` row. Replenishment creates draft POs and adds the approval
+row when each draft is submitted. An authorised approve/reject decision locks both rows,
 requires an auditable note, snapshots the deciding user, increments versions and changes
 only the document/approval states. Approval is deliberately stock- and GL-neutral;
-`receiveGoods` accepts only an approved/open PO, so inventory begins at receipt and
-accounting begins at supplier-invoice posting.
+`receiveGoods` accepts only an approved/open PO and records Inventory and GRNI in the
+stock transaction. The supplier invoice clears GRNI and records Accounts Payable.
 
 Direct and quotation-converted sales orders follow the symmetric commercial gate. Order
 creation validates tenant-owned customers/products, snapshots the effective tax on every

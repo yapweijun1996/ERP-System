@@ -213,4 +213,3 @@ export async function listStockValuationSummaryWithin(exec: DB, scope: Scope, in
   }).from(company).where(companyFilter(scope));
   return { data: row ? [{ ...row, difference: cents(row.inventoryValue).minus(row.glValue).toFixed(2) }] : [], nextCursor: null };
 }
-

@@ -36,7 +36,8 @@ async function fixture(version=118,current: boolean|'hr'|'preInventory'=false) {
 }
 async function preserved(db:PGlite) {
   const result:Record<string,unknown>={};
-  for(const table of ['master','company','app_user','role','user_company_role','retained_custom_note'])result[table]=(await db.query('select * from '+table+' order by 1')).rows;
+  for(const table of ['master','app_user','role','user_company_role','retained_custom_note'])result[table]=(await db.query('select * from '+table+' order by 1')).rows;
+  result.company=(await db.query("select to_jsonb(company) - 'inventory_costing_method' as company from company order by company_fn")).rows;
   result.employee=(await db.query('select id,master_fn,company_fn,employee_no,full_name,department,job_title from employee order by id')).rows;
   result.company_profile=(await db.query<{n:number}>("select count(*)::int as n from pg_tables where schemaname='public' and tablename='company_profile'")).rows[0].n?(await db.query('select * from company_profile order by master_fn,company_fn')).rows:[];
   return result;
@@ -83,6 +84,8 @@ describe('identity-aware bounded retained Demo compatibility',()=>{
       `);
       await upgradeDemoSchema(db, orderedRunner());
       expect(await structure(db)).toBe(latestIdentity.structuralHash);
+      expect((await db.query('select inventory_costing_method from company')).rows)
+        .toEqual([{ inventory_costing_method: 'average' }]);
       expect((await db.query('select sku, average_cost, inventory_value from product')).rows)
         .toEqual([{ sku: 'FICT-SKU', average_cost: '8.00000000', inventory_value: null }]);
       expect((await db.query('select qty from stock_level')).rows).toEqual([{ qty: '9.0000' }]);
