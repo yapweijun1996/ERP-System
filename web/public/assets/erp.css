@@ -217,6 +217,13 @@ body.auth-locked{overflow:auto;}
 #setupWizardView .wizard-step-body{margin-top:42px;}
 #setupWizardView .wizard-step-body .wiz-h{font-size:calc(28px * var(--fs,1));line-height:1.2;letter-spacing:-.03em;}
 #setupWizardView .wizard-step-body .wiz-p{margin-top:12px;font-size:calc(14.5px * var(--fs,1));line-height:1.5;}
+#setupWizardView .wizard-panel.wizard-pomelo-entry{height:auto;min-height:0;max-height:100%;width:min(540px,100%);}
+#setupWizardView .wizard-pomelo-entry .wizard-step-body{flex:0 1 auto;}
+#setupWizardView .wizard-pomelo-entry .btn{width:100%;min-height:44px;justify-content:center;white-space:normal;}
+#setupWizardView .wizard-pomelo-entry .wizard-step-body .btn{margin-top:16px;}
+.wiz-pomelo-entry .auth-error:empty{display:none;}
+.wiz-pomelo-demo{display:grid;gap:10px;margin-top:18px;padding-top:16px;border-top:1px solid var(--hairline);}
+.wiz-pomelo-fields{display:grid;gap:10px;margin-top:16px;}
 .wiz-language-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:24px;}
 .wiz-language-card{position:relative;display:flex;align-items:center;gap:12px;min-width:0;min-height:94px;padding:15px 14px;
   text-align:left;background:rgba(255,255,255,.60);border:1px solid rgba(148,163,184,.30);border-radius:15px;

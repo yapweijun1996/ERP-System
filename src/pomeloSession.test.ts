@@ -112,6 +112,7 @@ describe('Pomelo satellite session', () => {
     expect(mock.session.signInOpen).toBe(true);
     await mock.session.beginSignIn();
     expect(mock.session.getToken()).toBe('pomelo-mock-token');
+    expect(mock.session.getAccount()?.company_name).toBe('Pomelo STEM Pte Ltd');
     expect(mock.session.creditOf(mock.session.getAccount())).toEqual({ points: 25000, unlimited: false });
     expect(mock.session.creditOf({ company_name: 'Company', credit: { unlimited: true } }))
       .toEqual({ points: null, unlimited: true });
