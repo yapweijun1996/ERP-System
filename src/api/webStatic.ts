@@ -8,9 +8,10 @@ export function createWebRouter(dist: string) {
     redirect: false,
     setHeaders(res, file) {
       const name = path.basename(file);
+      const hash = /-([A-Za-z0-9_-]{8})\.(?:css|js)$/.exec(name)?.[1];
       if (/\.(?:html|webmanifest)$/i.test(name) || name === 'sw.js') {
         res.setHeader('Cache-Control', 'no-cache');
-      } else if (/-[A-Za-z0-9_-]{8}\.(?:css|js)$/.test(name) && /[A-Z0-9]/.test(name.slice(-11, -3))) {
+      } else if (hash && /[A-Z0-9]/.test(hash)) {
         res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
       } else {
         res.setHeader('Cache-Control', 'public, max-age=300');

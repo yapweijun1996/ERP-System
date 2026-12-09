@@ -5,6 +5,14 @@ BEGIN
   IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'erp_app') THEN
     CREATE ROLE erp_app LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;
   END IF;
+  ALTER ROLE erp_app LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS;
+  IF EXISTS (
+    SELECT FROM pg_auth_members AS memberships
+    JOIN pg_roles AS roles ON roles.oid = memberships.member
+    WHERE roles.rolname = 'erp_app'
+  ) THEN
+    RAISE EXCEPTION 'erp_app must have no role memberships';
+  END IF;
   EXECUTE format('REVOKE CONNECT, TEMPORARY ON DATABASE %I FROM PUBLIC', current_database());
   EXECUTE format('GRANT CONNECT ON DATABASE %I TO erp_app', current_database());
   EXECUTE format('REVOKE CREATE, TEMPORARY ON DATABASE %I FROM erp_app', current_database());

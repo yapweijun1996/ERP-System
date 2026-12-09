@@ -115,6 +115,7 @@ export function createPomeloSatellite(platformDb: DB, options: PomeloSatelliteOp
       return;
     }
     assertTenantAvailable(placement, write);
+    await migrate(placement, true);
     const scope = { masterFn: record.masterFn, companyFn: record.activeCompanyFn };
     const tenantDb = createPlacedDb(pools, placement, scope);
     const session = await getPomeloUser(tenantDb, scope, record.userId);

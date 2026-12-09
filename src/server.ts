@@ -16,7 +16,11 @@ if (!databaseUrl) {
 }
 
 validateTenantProvisioning();
-const pomeloMode = process.env.ERP_AUTH_MODE === 'pomelo';
+const authMode = process.env.ERP_AUTH_MODE ?? 'default';
+if (authMode !== 'pomelo' && authMode !== 'default') {
+  throw new Error('ERP_AUTH_MODE must be pomelo or default');
+}
+const pomeloMode = authMode === 'pomelo';
 const secureCookies = process.env.COOKIE_SECURE === 'true';
 const db = await createPostgresDb(databaseUrl, pomeloMode ? 2 : undefined);
 const pomelo = pomeloMode ? createPomeloSatellite(db, { secureCookies }) : undefined;
@@ -34,7 +38,6 @@ const app = createApp(db, {
 const server = app.listen(port, () => {
   console.log(`[erp-system-api] listening on :${port} — durable auth + canonical API ready`);
 });
-
 
 if (pomelo) {
   const shutdown = () => server.close(() => {

@@ -43,7 +43,7 @@ function isSelfServiceOnly(){
 async function loadMyWorkContext(){
   MY_WORK_CONTEXT=DB.myWorkContext||null;
   const adapter=window.ErpSystemData;
-  if(MY_WORK_CONTEXT||!adapter||!adapter.my||typeof adapter.my.context!=='function'){
+  if(MY_WORK_CONTEXT||DB.erpSystem?.employeeLinked===false||!adapter||!adapter.my||typeof adapter.my.context!=='function'){
     return MY_WORK_CONTEXT;
   }
   try{
@@ -2576,7 +2576,8 @@ async function boot(){
   // A retained local signed-in flag never authorizes a failed fallback workspace.
   // Preserve the stored flags and data; the failure shell offers diagnosis/retry only.
   if(!apiMode&&showDemoStartupFailure())return;
-  const signedIn = (ed && typeof ed.isSignedIn==='function') ? await ed.isSignedIn() : isDemoSignedIn();
+  const signedIn = (!pomeloMode || setupStatus.sessionCookiePresent) &&
+    ((ed && typeof ed.isSignedIn==='function') ? await ed.isSignedIn() : isDemoSignedIn());
   if(!signedIn){
     if(pomeloMode){ renderPomeloLogin(ed); return; }
     if(typeof window.erpDataMode==='function' && window.erpDataMode()==='api'
@@ -2613,11 +2614,11 @@ async function boot(){
   const envEl=$('.env'); if(envEl) envEl.textContent=DB.company.env||envEl.textContent;
   syncAccountUi();
   syncImpersonationUi();
-  if(window.ErpPlatformWorkspace&&typeof window.ErpPlatformWorkspace.syncSimulationBanner==='function'){
+  if(!pomeloMode&&window.ErpPlatformWorkspace&&typeof window.ErpPlatformWorkspace.syncSimulationBanner==='function'){
     await window.ErpPlatformWorkspace.syncSimulationBanner();
   }
   ensureUserSwitcherMenuItem();
-  ensureEmployeeWorkspaceMenuItem();
+  if(!pomeloMode) ensureEmployeeWorkspaceMenuItem();
   // restore persisted working period, then paint the fiscal-period switcher
   try{ const sp=localStorage.getItem('aria-period'); if(sp){ const parts=sp.split('|'); const fy=(DB.fiscalYears||[]).find(y=>y.fyLabel===parts[0]); if(fy){ DB.fiscal=fy; const i=+parts[1]; if(i>=1&&i<=fy.periodCount) fy.selectedPeriod=i; } } }catch{}
   applyPeriod(DB.fiscal.selectedPeriod);

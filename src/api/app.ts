@@ -150,9 +150,9 @@ export function createApp(platformDb: DB, options: AppOptions = {}): Express {
   app.use(express.json({ limit: '1mb' }));
 
   if (options.pomelo) {
-    app.get('/api/setup/status', (_req, res) => {
+    app.get('/api/setup/status', (req, res) => {
       res.setHeader('Cache-Control', 'no-store');
-      res.json({ authMode: 'pomelo' });
+      res.json({ authMode: 'pomelo', sessionCookiePresent: Boolean(parseCookies(req.headers.cookie)[SESSION_COOKIE]) });
     });
     app.use('/api', options.pomelo.router, options.pomelo.gate);
   }
@@ -246,7 +246,7 @@ export function createApp(platformDb: DB, options: AppOptions = {}): Express {
 
   app.get('/health', async (_req, res) => {
     try {
-      await platformDb.execute(sql`select 1`);
+      await platformDb.execute(options.pomelo ? sql`select 1 from pomelo_session limit 0` : sql`select 1`);
       res.json({
         status: 'ok',
         service: 'erp-system-api',
@@ -277,6 +277,7 @@ export function createApp(platformDb: DB, options: AppOptions = {}): Express {
   app.use('/api/auth', createAuthRouter(db, {
     secureCookies: options.secureCookies ?? false,
     lifecycle,
+    pomeloMode: Boolean(options.pomelo),
   }));
 
   app.use('/api/platform', createPlatformRouter(db, {

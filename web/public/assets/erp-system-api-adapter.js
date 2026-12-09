@@ -685,6 +685,7 @@
       dataMode: 'api',
       scope: payload.scope,
       companies: payload.companies,
+      employeeLinked: sessionUser?.employeeLinked,
       /* /api/auth/session returns only the effective module decision for every
          signed-in user. Master entitlement and Company allocation facts remain
          in the separate Platform realm and are never probed from this adapter. */
@@ -796,6 +797,13 @@
   }
 
   async function loadAuthenticatedShell(){
+    var current=state.session;
+    if(typeof current?.employeeLinked==='boolean'&&!current.capabilities?.permissions?.includes('dashboard.read')){
+      if(!current.employeeLinked) throw new Error('Your account needs an active employee profile.');
+      var linked=await my.context();
+      applyMyWorkShell(linked.data,current);
+      return linked.data;
+    }
     try{
       return await loadDashboard();
     }catch(dashboardError){

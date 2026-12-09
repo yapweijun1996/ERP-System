@@ -20,7 +20,6 @@ export interface SessionData {
   userId: number;
   masterFn: string;
   activeCompanyFn: string;
-  tenantKey?: string;
   username: string;
   email: string | null;
   fullName: string | null;

@@ -107,9 +107,10 @@
   window.addEventListener('load', () => {
     cleanLegacySourceMarker();
 
-    const swUrl = new URL('sw.js', window.location.href);
+    const apiRoot = new URL((window.__ERP_API_BASE__ || './api') + '/', window.location.href);
+    const swUrl = new URL('../sw.js', apiRoot);
     swUrl.searchParams.set('v', SERVICE_WORKER_VERSION);
-    navigator.serviceWorker.register(swUrl, { scope:'./', updateViaCache:'none' })
+    navigator.serviceWorker.register(swUrl, { updateViaCache:'none' })
       .then((registration) => {
         const checkForUpdate = () => {
           if (document.visibilityState !== 'visible') return;

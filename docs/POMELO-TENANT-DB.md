@@ -65,7 +65,7 @@ lookup. ERP caches successful placements for 60 seconds per process.
 | Placement result | ERP behavior |
 | --- | --- |
 | `active` | Sign-in, reads and writes proceed under ERP permissions. |
-| `read_only` | Reads use PostgreSQL read-only transactions. Business writes return 403 `workspace_read_only`. Sign-in can reuse a current schema and an existing identity and role. Initial provisioning and role changes wait for an active workspace. |
+| `read_only` | Reads use PostgreSQL read-only transactions. Business writes return 403 `workspace_read_only`. Sign-in can reuse a current schema and an existing identity and role. Initial provisioning, role changes, and operations requiring a business audit write wait for an active workspace. |
 | `migrating`, `maintenance` | 503 `workspace_updating` with `Retry-After: 60` and “This workspace is being updated, retry shortly.” |
 | `disabled` | 403 `workspace_disabled`. |
 | Upstream 404 | 403 `placement_not_found`. ERP is unavailable for the company. |
@@ -125,9 +125,11 @@ Keep its database and credential separate from the placed `erp_app` login.
   satellite. Use the platform runtime credential for the server afterwards.
 - On first sign-in for an active placement, ERP checks the tenant journal in
   `erp.__drizzle_migrations` (the Drizzle `migrationsSchema`). The runner validates
-  canonical timestamps and hashes and applies pending entries plus the production
-  RLS overlay in one transaction under a per-database/schema advisory lock.
-  ERP stores the overlay digest in `erp.system_state`. The placement owner
+  canonical timestamps and hashes and applies entries in batches of up to 12
+  migration files to bound PostgreSQL shared lock use. Each batch takes a
+  database/schema advisory transaction lock and advances the journal atomically.
+  The final transaction applies the production RLS overlay and records its digest
+  in `erp.system_state`. Requests wait for a current journal and overlay. The placement owner
   creates `erp` before migration. A read-only placement can verify a current
   journal and overlay.
 - Historical generated foreign keys qualify targets as `REFERENCES "public".`.
@@ -135,7 +137,8 @@ Keep its database and credential separate from the placed `erp_app` login.
   records the original file hash. Other `public.` qualifications fail closed.
   Keep the canonical Drizzle files append-only. Following a schema change,
   run `npm run generate`, `npm run generate:demo-schema`, and
-  `npm run check:demo-schema`.
+  `npm run check:demo-schema`. Refresh the checked-in Demo lineage with
+  `npm run generate:demo-lineage`.
 - Set `ERP_TENANT_COMPANIES` to a comma-separated list of verified Pomelo
   company IDs and run `npm run tenant:migrate-all`. TK-1432 specifies no
   enumeration endpoint. The CLI checks companies sequentially, reports each
@@ -151,17 +154,29 @@ Keep its database and credential separate from the placed `erp_app` login.
   `npm run tenant:provision -- --company <slug>` or the bulk CLI. Production
   startup and both CLIs reject admin provisioning in production.
 
+## Local verification
+
+Run `npm run test:pomelo:postgres` as a non-root user with PostgreSQL 16
+binaries under `/usr/lib/postgresql/16/bin`. It starts a disposable loopback
+cluster on an available port and exercises the mocked Pomelo endpoints, the
+real role template, migrations, two-company isolation, and read-only placement.
+For desktop and 375 px Chromium verification, build the API bundle with
+`npm --prefix web run build -- --base=/` and run
+`ERP_TEST_POMELO_WEB=1 npm run test:pomelo:postgres`.
+
 ## Cloud Run and recovery
 
-Build from the repository root with `docker build -f Dockerfile.pomelo .`.
+Build from the repository root on an amd64 runner with
+`docker build --platform linux/amd64 -f Dockerfile.pomelo .`. See the
+[Cloud Run container contract](https://docs.cloud.google.com/run/docs/container-contract).
 The image uses Node 22, a non-root user and port 8080. It serves an API-mode
 build from `web/dist` with SPA fallback and CSP
 `frame-ancestors 'self' https://os.pomelostem.com`. API and HTML responses
 revalidate or use no-store where appropriate. Use an absolute web base for
 local nested route checks with `npm --prefix web run build -- --base=/`.
 
-Before launch, configure Cloud Run Direct VPC egress to the PostgreSQL or
-PgBouncer VM's internal IP. Configure private `listen_addresses` or PgBouncer
+Before launch, configure Direct VPC egress to the PostgreSQL or PgBouncer VM's
+internal IP. See [Direct VPC with a VPC network](https://docs.cloud.google.com/run/docs/configuring/vpc-direct-vpc). Configure private `listen_addresses` or PgBouncer
 `listen_addr`, TLS and `pg_hba.conf` for the approved subnet or PgBouncer host.
 Allow the required internal port in the firewall from the Cloud Run subnet.
 Use Secret Manager for `DATABASE_URL`, `POMELO_PLACEMENT_SECRET` and
@@ -174,6 +189,6 @@ retention and a restore rehearsal. Coordinate company backups with Pomelo to
 preserve the other app schemas. Preserve the tenant migration journal,
 `system_state`, role grants and production RLS on restore. Revoke restored ERP
 sessions, verify the correct placement, schema ACLs and RLS, and smoke-test
-sign-in and company isolation before releasing traffic. Roll back a failed
-in-transaction migration by retrying after fixing the cause. Roll back a
+sign-in and company isolation before releasing traffic. A failed batch rolls back and the next run resumes at the committed
+journal prefix. Roll back a
 completed incompatible migration using the reviewed restore or forward-fix plan.

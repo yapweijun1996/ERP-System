@@ -5,7 +5,7 @@ import { assertTenantAvailable, tenantIdentifier, type TenantPlacement } from '.
 export function validateTenantProvisioning(env: NodeJS.ProcessEnv = process.env): void {
   if (env.ERP_TENANT_PROVISIONING == null) return;
   if (env.ERP_TENANT_PROVISIONING !== 'admin' || env.NODE_ENV === 'production'
-    || ['test', 'development'].includes(env.NODE_ENV ?? 'development') === false) {
+    || !['test', 'development'].includes(env.NODE_ENV ?? 'development')) {
     throw new Error('ERP_TENANT_PROVISIONING=admin is available only in development or test');
   }
   if (env.ERP_TENANT_PLACEMENT && env.ERP_TENANT_PLACEMENT !== 'env') {
