@@ -362,6 +362,7 @@ async function prepareCanonicalSalesData(){
       so:row.so,
       do:'—',
       cust:row.cust,
+      customerId:row.customerId,
       code:customer.code||'—',
       date:row.date,
       due:row.due,

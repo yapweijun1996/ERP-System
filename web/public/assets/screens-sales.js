@@ -173,7 +173,9 @@ SCREENS['delivery-order'] = function(root){
 /* ---------------- SALES INVOICE (document) ---------------- */
 SCREENS['sales-invoice'] = async function(root, params){
   await prepareCanonicalSalesData();
-  const d=(params&&params.no&&DB.salesInvoiceDocs&&DB.salesInvoiceDocs[params.no])||DB.invoice0331;
+  const record=params?.no?DB.salesInvoiceDocs?.[params.no]:DB.invoice0331;
+  const d=record&&record.customerId&&record.code==='—'&&window.ErpSystemData.mode!=='fallback'
+    ?{...record,cust:(await window.ErpSystemData.get('sales/customers',record.customerId)).data?.name||record.cust}:record;
   if(!d) throw new Error('No canonical sales invoice is available.');
   const {sub,discGiven,tax,total}=docTotals(d);
   const balance=total-d.paid, paidPct=total?Math.round(d.paid/total*100):0;

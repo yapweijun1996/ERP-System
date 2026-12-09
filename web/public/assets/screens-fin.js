@@ -140,7 +140,14 @@ SCREENS['sales-order'] = async function(root, params){
   const copy=salesOrderDetailCopy();
   const d=(params&&params.no&&DB.salesOrderDocs&&DB.salesOrderDocs[params.no])||DB.so0418;
   if(!d) throw new Error('No canonical sales order is available.');
-  const c=d.cust||{name:'Unknown customer',balance:0,limit:null,overdue:0};
+  const a=window.ErpSystemData;
+  const [customer,delivery]=await Promise.all([
+    d.cust?.id&&d.cust.code==='—'&&a.mode!=='fallback' ? a.get('sales/customers',d.cust.id).then(result=>result.data) : null,
+    d.rawStatus==='confirmed'&&routeAllowed('delivery-order')&&a.mode!=='fallback'
+      ?a.list('sales/deliveries',{orderId:d.id,limit:1}).then(result=>result.data?.[0]) : null,
+  ]);
+  const c={name:'Unknown customer',balance:0,limit:null,overdue:0,...d.cust,...customer};
+  const invoice=DB.salesInvoiceDocs?.['INV-'+d.no];
   const calc=()=>{
     let sub=0; d.lines.forEach(l=>sub+=l.qty*l.price*(1-l.disc/100));
     const tax=sub*d.taxRate; const total=sub+tax+d.shipping;
@@ -203,7 +210,12 @@ SCREENS['sales-order'] = async function(root, params){
       <div class="dh-row1">
         <div><h1 class="dt">${ic('bag')}${esc(t('doc.so'))} <span class="dnum">${esc(d.no)}</span></h1>
           <div style="color:var(--muted);font-size:13px;margin-top:4px">${esc(t('doc.custref'))} ${esc(d.ref)} · ${esc(t('doc.owner'))} ${esc(d.owner)}</div></div>
-        <div class="dactions">${statusBadge(displayStatus)}${canConfirm?btn(copy.confirm,{icon:'check',cls:'primary',attrs:'data-act="confirm-order"'}):''}${btn(t('common.print'),{icon:'print',cls:'soft'})}<button class="btn soft sm" id="soMoreBtn" data-tip="${esc(copy.more)}" aria-haspopup="menu" aria-expanded="false" aria-label="${esc(copy.more)}">${ic('more')}<span>${esc(copy.more)}</span></button></div>
+        <div class="dactions">${statusBadge(displayStatus)}
+          ${d.approvalStatus==='pending'&&routeAllowed('so-approvals')?btn(t('route.so-approvals'),{icon:'flow',cls:'primary',attrs:'data-so-review'}):''}
+          ${canConfirm?btn(copy.confirm,{icon:'check',cls:'primary',attrs:'data-act="confirm-order"'}):''}
+          ${delivery?btn(t('route.delivery-order'),{icon:'truck',cls:'soft',attrs:'data-so-delivery'}):''}
+          ${invoice&&routeAllowed('sales-invoice')?btn(t('route.sales-invoice'),{icon:'receipt',cls:'soft',attrs:'data-so-invoice'}):''}
+          ${btn(t('common.print'),{icon:'print',cls:'soft'})}<button class="btn soft sm" id="soMoreBtn" data-tip="${esc(copy.more)}" aria-haspopup="menu" aria-expanded="false" aria-label="${esc(copy.more)}">${ic('more')}<span>${esc(copy.more)}</span></button></div>
       </div>
       ${stepperHtml}
       <div class="docmeta">
@@ -302,6 +314,9 @@ SCREENS['sales-order'] = async function(root, params){
   }
   $$('#soTabs .tab').forEach(b=>b.addEventListener('click',()=>tab(b.dataset.t)));
   tab('audit');
+  root.querySelector('[data-so-review]')?.addEventListener('click',()=>navigate('so-approvals',{orderId:d.id}));
+  root.querySelector('[data-so-delivery]')?.addEventListener('click',()=>navigate('delivery-order',{id:delivery.id}));
+  root.querySelector('[data-so-invoice]')?.addEventListener('click',()=>navigate('sales-invoice',{no:invoice.no}));
 
   /* ---- Confirm draft: live cross-module transaction in PGlite ---- */
   const confirmBtn=root.querySelector('[data-act="confirm-order"]');

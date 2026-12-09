@@ -153,26 +153,27 @@
     return approvals.map(approval=>{const order=orderById.get(Number(approval.orderId))||{};return {...approval,order,customer:customerById.get(Number(order.customerId))||{},lines:lines.filter(line=>Number(line.orderId)===Number(order.id)).map(line=>({...line,product:productById.get(Number(line.productId))||{}})).sort((a,b)=>Number(a.lineNo)-Number(b.lineNo))};});
   }
 
-  function openDecision(request,decision){
+  function openDecision(request,decision,onSuccess){
     const s=copy(),approve=decision==='approve';
     appModal({icon:approve?'checkc':'x',title:s(approve?'approveTitle':'rejectTitle'),width:560,body:`<p style="color:var(--muted);font-size:13.5px;margin-top:0">${esc(s(approve?'approvePrompt':'rejectPrompt'))}</p><div class="fld"><span>${esc(s('note'))}</span><textarea id="salesApprovalNote" maxlength="1000" placeholder="${esc(s('notePlaceholder'))}"></textarea></div>`,actions:btn(s('cancel'),{cls:'soft',attrs:'data-sales-decision-cancel'})+btn(s('confirm'),{icon:approve?'check':'x',cls:approve?'primary':'danger',attrs:'data-sales-decision-confirm'})});
     document.querySelector('[data-sales-decision-cancel]')?.addEventListener('click',closeModal);
-    document.querySelector('[data-sales-decision-confirm]')?.addEventListener('click',async event=>{const button=event.currentTarget,note=document.querySelector('#salesApprovalNote').value.trim();if(!note){toast(s('notePlaceholder'),'warn');return;}button.disabled=true;try{await adapter().action('sales/orders',request.order.id,decision,{note},`sales-order-approval-${request.id}-v${request.version}-${decision}`);closeModal();toast(s(approve?'approvedDone':'rejectedDone'),'ok');navigate('so-approvals');}catch(error){button.disabled=false;toast(error&&error.message||'Decision failed','danger');}});
+    document.querySelector('[data-sales-decision-confirm]')?.addEventListener('click',async event=>{const button=event.currentTarget,note=document.querySelector('#salesApprovalNote').value.trim();if(!note){toast(s('notePlaceholder'),'warn');return;}button.disabled=true;try{await adapter().action('sales/orders',request.order.id,decision,{note},`sales-order-approval-${request.id}-v${request.version}-${decision}`);closeModal();toast(s(approve?'approvedDone':'rejectedDone'),'ok');onSuccess();}catch(error){button.disabled=false;toast(error&&error.message||'Decision failed','danger');}});
   }
 
-  function openReview(request){
+  function openReview(request,onSuccess=()=>navigate('so-approvals')){
     const s=copy();
     const lineTable=buildTable({rowId:line=>line.id,columns:[{label:s('product'),render:line=>{const nonStock=line.lineType==='non_stock'||line.productId==null;return `<div class="cellsub"><b>${esc(nonStock?line.description:(line.product.name||'#'+line.productId))}</b><small>${esc(nonStock?`${s('lineTypeNonStock')} · ${line.uom||'unit'}`:(line.product.sku||line.uom||''))}</small></div>`;}},{label:s('qty'),align:'r',render:line=>`<span class="tnum">${num(Number(line.qty))}</span>`},{label:s('unitPrice'),align:'r',render:line=>`<span class="tnum">${amount(line.unitPrice,request.order.currency)}</span>`},{label:s('taxCode'),render:line=>esc(line.taxCode)},{label:s('net'),align:'r',render:line=>`<b class="tnum">${amount(line.netAmount,request.order.currency)}</b>`}],rows:request.lines});
     const decision=request.status==='pending'?`<div class="callout info">${ic('clock')}<span>${esc(s('pending'))}</span></div>`:`<div class="timeline"><div class="tl ${request.status==='approved'?'ok':'danger'}"><span class="tldot"></span><div class="tlbody"><div class="when">${esc(request.decidedAt?dateValue(request.decidedAt):'—')}</div><div class="what">${esc(label(s,request.status))} · ${esc(request.decidedByName||'—')}</div><div class="det">${esc(request.decisionNote||'—')}</div></div></div></div>`;
     appModal({icon:'flow',title:`${s('review')} · ${request.order.docNo}`,width:860,body:`<div class="docmeta"><div class="dm"><small>${esc(s('customer'))}</small><b>${esc(request.customer.name||'#'+request.order.customerId)}</b></div><div class="dm"><small>${esc(s('orderDate'))}</small><b>${esc(dateValue(request.order.orderDate))}</b></div><div class="dm"><small>${esc(s('orderStatus'))}</small><b>${esc(request.order.status)}</b></div><div class="dm"><small>${esc(s('status'))}</small><b>${esc(label(s,request.status))}</b></div></div><div class="callout info" style="margin-top:12px">${ic('flow')}<span><b>${esc(s('reason'))}:</b> ${esc(request.reason)}</span></div><div class="tablewrap" style="margin-top:12px">${lineTable}</div><div class="sumcard" style="margin-top:12px"><div class="sumrow total"><span class="sk2">${esc(s('net'))}</span><span class="sv tnum">${amount(request.order.netAmount,request.order.currency)}</span></div></div><div style="margin-top:12px">${decision}</div><div class="callout info" style="margin-top:12px">${ic('lock')}<span>${esc(s('boundary'))}</span></div>`,actions:btn(s('cancel'),{cls:'soft',attrs:'data-sales-review-close'})+(request.status==='pending'?btn(s('reject'),{icon:'x',cls:'danger',attrs:'data-sales-review-reject'})+btn(s('approve'),{icon:'check',cls:'primary',attrs:'data-sales-review-approve'}):'')});
     document.querySelector('[data-sales-review-close]')?.addEventListener('click',closeModal);
-    document.querySelector('[data-sales-review-approve]')?.addEventListener('click',()=>{closeModal();openDecision(request,'approve');});
-    document.querySelector('[data-sales-review-reject]')?.addEventListener('click',()=>{closeModal();openDecision(request,'reject');});
+    document.querySelector('[data-sales-review-approve]')?.addEventListener('click',()=>{closeModal();openDecision(request,'approve',onSuccess);});
+    document.querySelector('[data-sales-review-reject]')?.addEventListener('click',()=>{closeModal();openDecision(request,'reject',onSuccess);});
   }
 
-  SCREENS['so-approvals']=async function(root){
+  SCREENS['so-approvals']=async function(root,params){
     const s=copy(),requests=await loadApprovals();
     const pending=requests.filter(row=>row.status==='pending');
+    const focusedRequest=pending.find(row=>Number(row.orderId)===Number(params?.orderId));
     transactionListPage(root,{
       module:'sales',route:'so-approvals',title:s('approvals'),description:s('approvalSub'),
       rows:requests,rowId:row=>row.id,
@@ -208,5 +209,12 @@
         }));
       },
     });
+    if(focusedRequest){
+      const customerId=focusedRequest.order.customerId;
+      if(customerId&&!focusedRequest.customer.name){
+        focusedRequest.customer=(await adapter().get('sales/customers',customerId)).data||{};
+      }
+      openReview(focusedRequest,()=>navigate('sales-order',{no:focusedRequest.order.docNo}));
+    }
   };
 })();

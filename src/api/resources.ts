@@ -309,6 +309,7 @@ const RESOURCE_DEFINITIONS: Record<string, ResourceDefinition> = {
   'sales/deliveries': resource(salesDelivery, 'sales.read', {
     status: salesDelivery.status,
     versionColumn: salesDelivery.version,
+    numericFilters: { orderId: salesDelivery.orderId },
   }),
   'sales/delivery-lines': resource(salesDeliveryLine, 'sales.read'),
   'sales/returns': resource(salesReturn, 'sales.read', {

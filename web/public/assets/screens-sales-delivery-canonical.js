@@ -110,10 +110,11 @@
     });
   };
 
-  SCREENS['delivery-order']=async function(root){
+  SCREENS['delivery-order']=async function(root,params){
     const s=copy(),data=await load();
-    const id=Number(window.ACTIVE_SALES_DELIVERY_ID)||Number(data.deliveries[0]?.id);
-    const delivery=data.deliveries.find(row=>Number(row.id)===id)||data.deliveries[0];
+    const id=Number(params?.id||window.ACTIVE_SALES_DELIVERY_ID);
+    const delivery=id?(data.deliveries.find(row=>Number(row.id)===id)||
+      (await adapter().get('sales/deliveries',id)).data):data.deliveries[0];
     if(!delivery){
       root.innerHTML=`<div class="content full"><section class="master"><div class="statepanel empty">
         ${ic('truck')}<h3>${esc(s('empty'))}</h3><p>${esc(s('help'))}</p></div></section></div>`;
@@ -122,7 +123,8 @@
     window.ACTIVE_SALES_DELIVERY_ID=Number(delivery.id);
     const order=byId(data.orders).get(Number(delivery.orderId))||{};
     const invoice=byId(data.invoices).get(Number(delivery.invoiceId))||{};
-    const customer=byId(data.customers).get(Number(order.customerId))||{};
+    const customer=byId(data.customers).get(Number(order.customerId))||
+      (order.customerId?(await adapter().get('sales/customers',order.customerId)).data:null)||{};
     const products=byId(data.products),warehouses=byId(data.warehouses);
     const lines=data.lines.filter(row=>Number(row.deliveryId)===Number(delivery.id))
       .sort((a,b)=>Number(a.lineNo)-Number(b.lineNo));
