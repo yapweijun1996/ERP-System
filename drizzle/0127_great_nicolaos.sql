@@ -1,0 +1,1 @@
+ALTER TABLE "supplier_invoice" ADD COLUMN "three_way_match" jsonb;

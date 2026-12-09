@@ -736,7 +736,8 @@ registerPurchasingTransactionList({
     ...(p.approval?[{id:'view',icon:'ext',label:'Open PO',run:()=>openPO(p)}]:[]),
     ...(p.approval?[{id:'approve',icon:'flow',label:'Review approval',run:()=>navigate('po-approval',{purchaseOrderId:p.id})}]:[]),
     ...(p.status==='Approved'&&purchasingWriteAllowed()?[{id:'grn',icon:'receive',label:'Receive goods',run:()=>doReceiveGoods(p)}]:[]),
-    {id:'inv',icon:'receipt',label:'Post supplier invoice',run:button=>doPostSupplierInvoice(p,button)},
+    ...(p.rawStatus==='received'&&purchasingWriteAllowed()&&!DB.supplierInvoices.some(i=>i.orderId===p.id)
+      ?[{id:'inv',icon:'receipt',label:t('purchase.match.title'),run:()=>openSupplierInvoiceMatch(p)}]:[]),
   ],
   rowAction:{
     label:p=>`${t('common.open')} ${p.no}`,
@@ -847,27 +848,79 @@ function doReceiveGoods(p){
   if(p.status!=='Approved'){ toast(`${p.no} is '${p.status}' — cannot receive goods (already received, or cancelled).`,'warn'); return; }
   openPurchaseOrderReceiveModal(p);
 }
-async function doPostSupplierInvoice(p,button){
-  if(p.status!=='Completed'){ toast(t('purchase.invoiceTooEarly'),'warn'); return; }
-  if(DB.supplierInvoices.some(i=>i.po===p.no)){ toast(t('purchase.invoiceExists'),'info'); return; }
-  const adapter=window.ErpSystemData;
-  if(!adapter||typeof adapter.action!=='function'){ toast('ERP data adapter not loaded','warn'); return; }
-  const invoiceDate=new Date().toISOString().slice(0,10);
-  const docNo=`SINV-PO-${p.id}`;
-  setActionBusy(button,true);
-  try{
-    const response=await adapter.action(
-      'purchasing/purchase-orders',
-      p.id,
-      'post-invoice',
-      {docNo,invoiceDate},
-      `purchase-invoice-${p.id}`,
-    );
-    const res=response.data;
-    toast(t('purchase.invoicePosted',{docNo,total:money(res.total)}),'ok');
-    await navigate('supplier-invoices');
-  }catch(e){ toast((e&&e.message)||t('common.operationFailed'),'danger'); }
-  finally{setActionBusy(button,false);}
+function openSupplierInvoiceMatch(order){
+  const receipts=DB.goodsReceipts.filter(row=>row.orderId===order.id);
+  const lines=DB.purchaseOrderLines.filter(row=>row.orderId===order.id).sort((a,b)=>a.lineNo-b.lineNo);
+  if(receipts.length!==1||!lines.length){ toast(t('error.invoice_match_receipt'),'warn'); return; }
+  const date=workingBusinessDate();
+  const cash=value=>formatCurrency(value,order.currency);
+  const quantityFormatter=inventoryQuantityFormatter();
+  const field=(label,input)=>`<label class="fld"><span>${esc(label)}</span>${input}</label>`;
+  const decimal=(name,pattern)=>`<input name="${name}" inputmode="decimal" pattern="${pattern}" required>`;
+  const amount='[0-9]{1,16}([.,][0-9]{1,2})?';
+  const quantity='[0-9]{1,14}([.,][0-9]{1,4})?';
+  const lineFields=lines.map(line=>`<div class="panel" data-invoice-match-line="${line.lineNo}">
+    <div class="panel-h"><h3 data-business-text>${esc(line.name)} · ${esc(line.sku)}</h3></div>
+    <div class="panel-body"><p class="hint">${esc(t('purchase.match.expectedLine',{
+      line:line.lineNo,qty:quantityFormatter.format(line.qty),net:cash(line.net),
+    }))}</p><div class="fldrow c2">
+      ${field(t('purchase.match.quantity'),decimal('qty',quantity))}
+      ${field(t('purchase.match.net'),decimal('netAmount',amount))}
+    </div></div></div>`).join('');
+  appModal({
+    icon:'receipt',title:t('purchase.match.title'),width:660,mobileMode:'sheet',
+    body:`<form id="supplierInvoiceMatch">
+      <p class="hint">${esc(t('purchase.match.instructions',{currency:order.currency}))}</p>
+      <p data-business-text>${esc(order.supp)} · ${esc(order.no)} · ${esc(receipts[0].no)}</p>
+      <div class="fldrow c2">
+        ${field(t('purchase.match.number'),'<input name="docNo" maxlength="100" required>')}
+        ${field(t('common.date'),`<input name="invoiceDate" type="date" required value="${esc(date)}">`)}
+        ${field(t('common.currency'),`<input name="currency" value="${esc(order.currency)}" maxlength="3" required>`)}
+        ${field(t('purchase.match.tax',{tax:cash(order.tax)}),decimal('taxAmount',amount))}
+      </div>${lineFields}
+      <p class="callout danger" data-invoice-match-error role="alert" hidden></p>
+    </form>`,
+    actions:btn(t('common.cancel'),{cls:'soft',attrs:'data-invoice-match-cancel'})
+      +btn(t('purchase.match.submit'),{icon:'check',cls:'primary',attrs:'type="submit" form="supplierInvoiceMatch" data-invoice-match-submit'}),
+  });
+  const modal=document.querySelector('#modalEl');
+  const form=modal.querySelector('#supplierInvoiceMatch');
+  const submit=modal.querySelector('[data-invoice-match-submit]');
+  const problem=form.querySelector('[data-invoice-match-error]');
+  const inputs=form.querySelectorAll('input');
+  modal.querySelector('[data-invoice-match-cancel]').addEventListener('click',closeModal);
+  let lastPayload;
+  let requestKey;
+  form.addEventListener('submit',async event=>{
+    event.preventDefault();
+    if(submit.disabled) return;
+    const fields=new FormData(form);
+    const payload={docNo:fields.get('docNo').trim(),invoiceDate:fields.get('invoiceDate'),evidence:{
+      currency:fields.get('currency').trim().toUpperCase(),taxAmount:fields.get('taxAmount').replace(',','.'),
+      lines:[...form.querySelectorAll('[data-invoice-match-line]')].map(row=>({
+        lineNo:Number(row.dataset.invoiceMatchLine),qty:row.querySelector('[name="qty"]').value.replace(',','.'),
+        netAmount:row.querySelector('[name="netAmount"]').value.replace(',','.'),
+      })),
+    }};
+    const serialized=JSON.stringify(payload);
+    if(serialized!==lastPayload){lastPayload=serialized;requestKey=crypto.randomUUID();}
+    problem.hidden=true;
+    setActionBusy(submit,true);
+    inputs.forEach(input=>{input.disabled=true;});
+    try{
+      const {data}=await window.ErpSystemData.action('purchasing/purchase-orders',order.id,'post-invoice',payload,requestKey);
+      toast(t('purchase.invoicePosted',{docNo:payload.docNo,total:cash(data.total)}),'ok');
+      if(modal.isConnected){ closeModal(); await navigate('supplier-invoices'); }
+    }catch(error){
+      const issue=error?.error||error;
+      problem.textContent=issue?.code?.startsWith('invoice_match_')
+        ?t('error.'+issue.code,issue.params):t('common.operationFailed');
+      problem.hidden=false;
+    }finally{
+      inputs.forEach(input=>{input.disabled=false;});
+      setActionBusy(submit,false);
+    }
+  });
 }
 
 /* ---------------- GOODS RECEIPTS ---------------- */
@@ -925,14 +978,13 @@ registerPurchasingTransactionList({
     {label:'Supplier', align:'l', w:'minmax(160px,1.6fr)', render:i=>suppCell(i.supplier,i.code)},
     {label:'PO · GRN', align:'l', w:'minmax(150px,1.4fr)', render:i=>`<span class="mono" style="font-size:11.5px" data-business-text>${esc(i.po||'—')}${i.grn?' · '+esc(i.grn):''}</span>`},
     {label:'Due', align:'l', w:'minmax(96px,0.9fr)', render:i=>`<span style="color:${i.status==='Overdue'?'var(--danger)':'var(--muted)'}">${esc(i.due)}</span>`},
-    {label:'Match', align:'l', cls:'cap-cell', w:'minmax(106px,1fr)', render:i=>cap(i.match, i.match==='Matched'?'ok':i.match==='Mismatch'?'danger':i.match==='No GRN'?'warn':'info')},
+    {label:()=>t('purchase.match.status'), align:'l', cls:'cap-cell', w:'minmax(106px,1fr)', render:i=>cap(t(i.threeWayMatch?'purchase.match.matched':'purchase.match.unverified'),i.threeWayMatch?'ok':'neutral')},
     {label:'Total', align:'r', sortable:true, w:'minmax(108px,1fr)', render:i=>`<b class="tnum">${money(i.total,i.currency)}</b>${i.currency!=='USD'?`<div style="font-size:11px;color:var(--muted)">${i.currency}</div>`:''}`},
     {label:'Status', align:'l', cls:'cap-cell', w:'minmax(128px,1.2fr)', render:i=>cap(i.status,SINV_TONE[i.status])},
     {label:'', align:'c', w:'52px', render:()=>transactionRowMenuButton()},
   ],
   rowMenu:(i)=>[
     {id:'view',icon:'ext',label:'Open invoice',run:()=>openSINV(i)},
-    {id:'match',icon:'flow',label:'Open 3-way match',run:()=>openSINV(i)},
     {id:'pay',icon:'coins',label:'Schedule payment',run:()=>navigate('payment-voucher')},
   ],
   rowAction:{

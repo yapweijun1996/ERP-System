@@ -271,8 +271,9 @@ async function runPurchasingScenario(db: DB) {
   const stockAfterReceipt = await getStockQty(db, SCOPE, widgetId, wh.id); // 20
   const movementsAfterReceipt = await countMovements(db, SCOPE, widgetId, wh.id); // 1
 
+  const evidence = { currency: 'SGD', taxAmount: '10.80', lines: [{ lineNo: 1, qty: '20', netAmount: '120.00' }] };
   const inv = await postSupplierInvoice(db, SCOPE, {
-    purchaseOrderId: po.orderId, docNo: 'SINV-1', invoiceDate: '2024-06-06',
+    purchaseOrderId: po.orderId, docNo: 'SINV-1', invoiceDate: '2024-06-06', evidence,
   });
   const gl = await glBalance(db, inv.invDocNo);
 
@@ -291,7 +292,7 @@ async function runPurchasingScenario(db: DB) {
   let duplicateInvoiceErr = '';
   try {
     await postSupplierInvoice(db, SCOPE, {
-      purchaseOrderId: po.orderId, docNo: 'SINV-1-DUP', invoiceDate: '2024-06-06',
+      purchaseOrderId: po.orderId, docNo: 'SINV-1-DUP', invoiceDate: '2024-06-06', evidence,
     });
   } catch (e) {
     duplicateInvoiceErr = (e as Error).name;
@@ -308,7 +309,7 @@ async function runPurchasingScenario(db: DB) {
   });
   let earlyInvoiceErr = '';
   try {
-    await postSupplierInvoice(db, SCOPE, { purchaseOrderId: po2.orderId, docNo: 'SINV-2', invoiceDate: '2024-06-06' });
+    await postSupplierInvoice(db, SCOPE, { purchaseOrderId: po2.orderId, docNo: 'SINV-2', invoiceDate: '2024-06-06', evidence });
   } catch (e) {
     earlyInvoiceErr = (e as Error).name;
   }
@@ -325,12 +326,13 @@ async function runPurchasingScenario(db: DB) {
   await receiveGoods(db, SCOPE, {
     purchaseOrderId: po3.orderId, warehouseId: wh.id, docNo: 'GR-3', receivedDate: '2024-06-05',
   });
+  const raceEvidence = { currency: 'SGD', taxAmount: '1.62', lines: [{ lineNo: 1, qty: '3', netAmount: '18.00' }] };
   const invoiceRace = await Promise.allSettled([
     postSupplierInvoice(db, SCOPE, {
-      purchaseOrderId: po3.orderId, docNo: 'SINV-3-A', invoiceDate: '2024-06-06',
+      purchaseOrderId: po3.orderId, docNo: 'SINV-3-A', invoiceDate: '2024-06-06', evidence: raceEvidence,
     }),
     postSupplierInvoice(db, SCOPE, {
-      purchaseOrderId: po3.orderId, docNo: 'SINV-3-B', invoiceDate: '2024-06-06',
+      purchaseOrderId: po3.orderId, docNo: 'SINV-3-B', invoiceDate: '2024-06-06', evidence: raceEvidence,
     }),
   ]);
   const [invoiceRaceCount] = await db.select({ n: sql<number>`count(*)::int` })

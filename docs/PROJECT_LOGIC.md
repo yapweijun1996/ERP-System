@@ -2074,6 +2074,26 @@ the net adjustment between 1400 and 5800 in one transaction. The audit log
 captures creation, preview save and posting. See
 `src/modules/inventory/adjustment.ts` and `src/modules/inventory/valuation.ts`.
 
+## Supplier invoice three-way match
+
+Posting requires the supplier invoice currency, tax and each invoice line's
+quantity and net amount. The purchase order must be received, and its posted
+receipt movements must cover the order quantities. Current receipts identify
+their purchase order lines. Retained receipts that lack line references match
+their product totals. The invoice must cover each order line with the same
+quantity, use the order currency and match its approved tax amount.
+
+Net amounts may differ by up to 0.01 in the transaction currency per line and
+for the invoice net total. Posting clears the order amount from GRNI for valued
+receipts, records the supplier's invoice amount in AP and posts any accepted
+price difference to Inventory Variance (5800). The match snapshot, invoice,
+journal and audit are saved atomically. Returns against a line with an accepted
+price difference apportion the remaining invoiced value and approved tax over
+the remaining quantity. Earlier invoices retain their accounting
+facts and display an unverified match status. See
+`src/modules/purchasing/supplierInvoiceMatch.ts` and
+`src/modules/purchasing/postSupplierInvoice.ts`.
+
 ## Warehouse replenishment
 
 Each product and warehouse can have one rule with a minimum, a target maximum,

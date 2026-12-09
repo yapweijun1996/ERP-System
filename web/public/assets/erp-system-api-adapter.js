@@ -177,6 +177,7 @@
         (body&&body.message)||
         ('ERP API request failed (HTTP '+res.status+').'));
       error.code=(detail&&detail.code)||(body&&body.error)||'http_'+res.status;
+      error.params=(detail&&detail.params)||null;
       error.fieldErrors=(detail&&detail.fieldErrors)||null;
       error.requestId=(detail&&detail.requestId)||res.headers.get('x-request-id')||null;
       error.status=res.status;

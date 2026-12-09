@@ -145,7 +145,7 @@ export async function listPurchasingAnalyticsWithin(
         eq(purchaseOrder.companyFn, supplierInvoice.companyFn),
       )).where(and(
         invoiceTenant, ne(supplierInvoice.status, 'cancelled'),
-        sql`${supplierInvoice.totalAmount} <> ${purchaseOrder.totalAmount}`,
+        sql`${supplierInvoice.threeWayMatch} is null and ${supplierInvoice.totalAmount} <> ${purchaseOrder.totalAmount}`,
       )),
     exec.select({
       period: sql<string>`to_char(${supplierInvoice.invoiceDate}, 'YYYY-MM')`,

@@ -14546,3 +14546,6 @@ END $$;
 --> statement-breakpoint
 
 CREATE INDEX IF NOT EXISTS "idx_inventory_adjustment_kind" ON "inventory_adjustment" USING btree ("master_fn","company_fn","kind","id");
+
+-- 0127_great_nicolaos
+ALTER TABLE "supplier_invoice" ADD COLUMN IF NOT EXISTS "three_way_match" jsonb;

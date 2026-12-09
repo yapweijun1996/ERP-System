@@ -4572,6 +4572,42 @@ export const DEMO_SCHEMA_LINEAGE = {
           "count": 29
         }
       }
+    },
+    {
+      "version": 127,
+      "tag": "0127_great_nicolaos",
+      "sqlHash": "5f0d1f1b60472e1b217638e3105fd058b61290389797c8b263f24e12dbcb4c3d",
+      "structuralHash": "ae65be7588dd2b67f4af93f6a904e1017fd1380dd64e661a4622c6cc6ed86223",
+      "categories": {
+        "tables": {
+          "hash": "bfd623f34a3a3b38b03de2b09f244ae4f36d516b0e310be045e55a4efc8e5949",
+          "count": 274
+        },
+        "columns": {
+          "hash": "916693ae8152451ae24040d87a30b725310393c7015ab9aafd6787915b974572",
+          "count": 3760
+        },
+        "constraints": {
+          "hash": "c6c2277037517134217ce0c2e57bfcb5cf965e652abaeded823414f4e958955f",
+          "count": 4872
+        },
+        "indexes": {
+          "hash": "447bc233a745b5d39d1ca0f88563f57f4e897e032fc7b71143e91e813aae194c",
+          "count": 856
+        },
+        "sequences": {
+          "hash": "39f980e4ad9a0ea4f563e97b15ef9ecf984543cdf9b2edf9c857078f737e3ded",
+          "count": 252
+        },
+        "triggers": {
+          "hash": "fc967c1fc3d0d62df9ad4a362eec603491702d5a4fa3d38f95a988c851882f55",
+          "count": 68
+        },
+        "functions": {
+          "hash": "d3b4f75ac34fc6b4b6c821d8778203536fef3de7b7560e2aabfb2ee3fc965b1d",
+          "count": 29
+        }
+      }
     }
   ],
   "ownedTables": [
@@ -4882,8 +4918,8 @@ export const DEMO_SCHEMA_LINEAGE = {
     "prevent_tax_evidence_fact_change()"
   ],
   "assetHashes": {
-    "erp-system-schema.sql": "20ae2e4a2e95bd07ce08c0bb4313bef1b32bef08ed10d4b244c9f16d89e216b3",
-    "erp-system-migrations.sql": "9c0e645a304b157f59a51b9bbdbb8cec26ee1bfafe0607325a3c4f042c268b5b"
+    "erp-system-schema.sql": "8d63a990eed635f4a57ab3fef4b1378407bb142d6896938156ac8d658e3ec496",
+    "erp-system-migrations.sql": "082d4506022e577d8055186b44c79c42e26782d8f9de809d69cb7c4e5620ef9e"
   },
   "legacyRoleRepair": {
     "absentSinceVersion": 73,

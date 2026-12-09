@@ -33,6 +33,12 @@ bin and product filters, recorded quantities, exact cost previews, and audited
 atomic stock, valuation and GL posting. The count workflow supports untracked
 stock, including retained balances assigned to the default bin.
 
+TASK-296 adds a three-way match before posting supplier invoices. The purchase
+order, goods receipt and invoice quantities must agree. The invoice uses the
+order currency and approved tax. A one-cent net variance per line and in total
+is allowed and recorded in 5800. Posting saves the match evidence and balanced
+supplier invoice journal in the same transaction.
+
 Local verification covered 60 focused tests including the retained v121 upgrade,
 125 ordered migrations, PGlite/PostgreSQL 16 transaction parity, and Playwright at
 1440 and 375 px. The browser received 10 units, transferred 4, delivered 1,

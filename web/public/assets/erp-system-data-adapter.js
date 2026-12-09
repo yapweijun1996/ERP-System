@@ -37,7 +37,7 @@
   var PG_DATA_DIR = 'idb://erp-system-demo';
   var PG_IDB_NAME = '/pglite/erp-system-demo';
   var BOOT_TIMEOUT_MS = 45000;
-  var DEMO_SCHEMA_VERSION = 126;
+  var DEMO_SCHEMA_VERSION = 127;
   var DEMO_PACK_VERSION = '17';
   var DEMO_IMPERSONATOR_KEY = 'aria-demo-impersonator-email';
 
@@ -654,7 +654,7 @@
       "join supplier s on s.id = po.supplier_id join warehouse w on w.id = gr.warehouse_id " +
       "where " + wc('gr') + " order by gr.id");
     var supplierInvoices = await rows(
-      "select si.id, si.version, si.order_id, si.supplier_id, si.project_id, si.doc_no, si.status, si.invoice_date::text as invoice_date, si.currency, " +
+      "select si.id, si.version, si.order_id, si.supplier_id, si.project_id, si.doc_no, si.status, si.invoice_date::text as invoice_date, si.currency, si.three_way_match, " +
       "si.net_amount::float as net, si.tax_amount::float as tax, si.total_amount::float as total, " +
       "s.name as supplier, s.code as supplier_code, po.doc_no as po_no " +
       "from supplier_invoice si join supplier s on s.id = si.supplier_id " +
@@ -962,7 +962,7 @@
         id: i.id, version: i.version, orderId: i.order_id, supplierId: i.supplier_id, projectId: i.project_id,
         no: i.doc_no, date: i.invoice_date, supplier: i.supplier, code: i.supplier_code,
         po: i.po_no, grn: null, net: i.net, tax: i.tax, total: i.total, currency: i.currency,
-        due: i.invoice_date, match: 'Matched', status: i.status === 'paid' ? 'Paid' : 'Posted',
+        due: i.invoice_date, match: i.three_way_match?'Matched':'Unverified', status: i.status === 'paid' ? 'Paid' : 'Posted',
         rawStatus: i.status, outstanding: i.status === 'unpaid' ? Number(i.total || 0) : 0,
       };
     });
@@ -1498,8 +1498,9 @@
   /* Balanced GL (Dr Inventory + Dr Input Tax = Cr
      Accounts Payable), gated on the PO already being 'received' — invoicing
      goods you haven't received is rejected inside the shared command. */
-  async function postSupplierInvoice(poDocNo){
+  async function postSupplierInvoice(poDocNo,evidence){
     if (!state.initialized || state.mode !== 'pglite' || !state.db) throw new Error('Demo database unavailable (offline fallback) — Post invoice needs PGlite.');
+    if(!userHasAnyPermission(['purchasing.write'])) throw new Error('Permission denied');
     var result = await state.db.transaction(async function(tx){
       var po = (await tx.query(
         'select id from purchase_order where master_fn=$1 and company_fn=$2 and doc_no=$3',
@@ -1514,7 +1515,10 @@
           purchaseOrderId: po.id,
           docNo: docNo,
           invoiceDate: new Date().toISOString().slice(0, 10),
+          evidence:evidence,
         });
+      await state.runtime.commands.appendDemoAudit(state.runtime.createOrm(tx),SCOPE,state.activeUserId,
+        'purchasing/purchase-orders',po.id,'post-invoice',undefined,posted);
       return Object.assign({ docNo: docNo }, posted);
     });
     await refresh();
@@ -2890,7 +2894,8 @@
   }
   async function action(resource,id,name,payload){
     var result=await actionInner(resource,id,name,payload);
-    if(normalizeResource(resource)!=='inventory/adjustments') await recordDemoAudit(normalizeResource(resource), id, name);
+    var key=normalizeResource(resource);
+    if(key!=='inventory/adjustments'&&name!=='post-invoice') await recordDemoAudit(key,id,name);
     return result;
   }
 
@@ -3547,19 +3552,24 @@
       return {data:await receiveGoods(id),meta:{}};
     }
     if((key==='purchasing/orders'||key==='purchasing/purchase-orders')&&name==='post-invoice'){
+      if(!userHasAnyPermission(['purchasing.write'])) throw new Error('Permission denied');
       if(payload&&payload.docNo){
-        var canonicalInvoice = await requireDemoDb().transaction(function(tx){
-          return state.runtime.commands.postSupplierInvoiceWithin(
-            state.runtime.createOrm(tx), SCOPE, {
+        var canonicalInvoice = await requireDemoDb().transaction(async function(tx){
+          var db=state.runtime.createOrm(tx);
+          var posted=await state.runtime.commands.postSupplierInvoiceWithin(db,SCOPE,{
               purchaseOrderId:Number(id),
               docNo:payload.docNo,
               invoiceDate:payload.invoiceDate,
+              evidence:payload.evidence,
             });
+          await state.runtime.commands.appendDemoAudit(db,SCOPE,state.activeUserId,'purchasing/purchase-orders',
+            Number(id),'post-invoice',undefined,posted);
+          return posted;
         });
         await refresh();
         return {data:Object.assign({docNo:payload.docNo},canonicalInvoice),meta:{}};
       }
-      return {data:await postSupplierInvoice(id),meta:{}};
+      return {data:await postSupplierInvoice(id,payload?.evidence),meta:{}};
     }
     if(key==='purchasing/purchase-returns'&&name==='ship-and-credit'){
       payload=payload||{};

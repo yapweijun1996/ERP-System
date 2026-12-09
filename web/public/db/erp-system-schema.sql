@@ -9687,3 +9687,6 @@ ALTER TABLE "inventory_adjustment_line" ADD COLUMN "bin_id" bigint;--> statement
 ALTER TABLE "inventory_adjustment" ADD CONSTRAINT "inventory_adjustment_bin_id_warehouse_bin_id_fk" FOREIGN KEY ("bin_id") REFERENCES "public"."warehouse_bin"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "inventory_adjustment_line" ADD CONSTRAINT "inventory_adjustment_line_bin_id_warehouse_bin_id_fk" FOREIGN KEY ("bin_id") REFERENCES "public"."warehouse_bin"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "idx_inventory_adjustment_kind" ON "inventory_adjustment" USING btree ("master_fn","company_fn","kind","id");
+
+-- 0127_great_nicolaos
+ALTER TABLE "supplier_invoice" ADD COLUMN "three_way_match" jsonb;

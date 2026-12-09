@@ -112,6 +112,7 @@ export async function createPurchaseReturnWithin(
     id: supplierInvoice.id,
     orderId: supplierInvoice.orderId,
     status: supplierInvoice.status,
+    threeWayMatch: supplierInvoice.threeWayMatch,
   }).from(supplierInvoice).where(and(
     eq(supplierInvoice.masterFn, scope.masterFn),
     eq(supplierInvoice.companyFn, scope.companyFn),
@@ -149,15 +150,19 @@ export async function createPurchaseReturnWithin(
 
   let netTotal = new Decimal(0);
   let taxTotal = new Decimal(0);
+  const invoiceLines = new Map((sourceInvoice.threeWayMatch?.lines ?? []).map(line => [line.lineNo, line]));
   for (let index = 0; index < input.lines.length; index += 1) {
     const requested = input.lines[index];
     const qty = positive(requested.qty, 'Return quantity');
     const [source] = await exec.select({
       id: purchaseOrderLine.id,
+      lineNo: purchaseOrderLine.lineNo,
       orderId: purchaseOrderLine.orderId,
       productId: purchaseOrderLine.productId,
       orderedQty: purchaseOrderLine.qty,
       unitCost: purchaseOrderLine.unitCost,
+      netAmount: purchaseOrderLine.netAmount,
+      taxAmount: purchaseOrderLine.taxAmount,
       taxCode: purchaseOrderLine.taxCode,
       taxRate: purchaseOrderLine.taxRate,
       taxClassification: purchaseOrderLine.taxClassification,
@@ -172,6 +177,8 @@ export async function createPurchaseReturnWithin(
     }
     const [returned] = await exec.select({
       qty: sql<string>`coalesce(sum(${purchaseReturnLine.qty}), 0)`,
+      net: sql<string>`coalesce(sum(${purchaseReturnLine.netAmount}), 0)`,
+      tax: sql<string>`coalesce(sum(${purchaseReturnLine.taxAmount}), 0)`,
     }).from(purchaseReturnLine).innerJoin(
       purchaseReturn,
       and(
@@ -185,13 +192,20 @@ export async function createPurchaseReturnWithin(
       eq(purchaseReturnLine.purchaseOrderLineId, source.id),
       ne(purchaseReturn.status, 'rejected'),
     ));
-    if (new Decimal(returned?.qty ?? 0).plus(qty).gt(source.orderedQty)) {
+    const remainingQty = new Decimal(source.orderedQty).minus(returned.qty);
+    if (qty.gt(remainingQty)) {
       throw new PurchaseReturnError('Return quantity exceeds the received quantity.');
     }
     const unitCost = new Decimal(source.unitCost);
     const rate = new Decimal(source.taxRate);
-    const net = qty.mul(unitCost).toDecimalPlaces(2);
-    const tax = net.mul(rate).div(100).toDecimalPlaces(2);
+    const invoiceLine = invoiceLines.get(source.lineNo);
+    const hasPriceDifference = invoiceLine && !new Decimal(invoiceLine.netAmount).eq(source.netAmount);
+    const remainingShare = (amount: string, credited: string) =>
+      new Decimal(amount).minus(credited).mul(qty).div(remainingQty).toDecimalPlaces(2);
+    const net = hasPriceDifference ? remainingShare(invoiceLine.netAmount, returned.net)
+      : qty.mul(unitCost).toDecimalPlaces(2);
+    const tax = hasPriceDifference ? remainingShare(source.taxAmount, returned.tax)
+      : net.mul(rate).div(100).toDecimalPlaces(2);
     await exec.insert(purchaseReturnLine).values({
       masterFn: scope.masterFn,
       companyFn: scope.companyFn,

@@ -6,7 +6,7 @@
 // supplier invoice (GL impact, src/modules/purchasing/postSupplierInvoice.ts).
 // See docs/DATA_MODEL.md.
 import {
-  pgTable, text, bigint, integer, numeric, date, timestamp, boolean, index, uniqueIndex, check,
+  pgTable, text, bigint, integer, numeric, date, timestamp, boolean, index, uniqueIndex, check, jsonb,
 } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 import { tenant, timestamps } from './_shared';
@@ -334,6 +334,16 @@ export const goodsReceipt = pgTable('goods_receipt', {
   index('idx_gr_order').on(t.masterFn, t.companyFn, t.orderId),
 ]);
 
+export interface SupplierInvoiceMatchSnapshot {
+  receiptId: number;
+  receiptDocNo: string;
+  currency: string;
+  taxAmount: string;
+  priceTolerance: string;
+  priceDifference: string;
+  lines: Array<{ lineNo: number; qty: string; netAmount: string }>;
+}
+
 export const supplierInvoice = pgTable('supplier_invoice', {
   id: bigint('id', { mode: 'number' }).generatedAlwaysAsIdentity().primaryKey(),
   ...tenant,
@@ -348,6 +358,7 @@ export const supplierInvoice = pgTable('supplier_invoice', {
   netAmount: numeric('net_amount', { precision: 18, scale: 2 }).notNull(),
   taxAmount: numeric('tax_amount', { precision: 18, scale: 2 }).notNull(),
   totalAmount: numeric('total_amount', { precision: 18, scale: 2 }).notNull(),
+  threeWayMatch: jsonb('three_way_match').$type<SupplierInvoiceMatchSnapshot>(),
   ...timestamps,
 }, (t) => [
   uniqueIndex('uq_si_docno').on(t.masterFn, t.companyFn, t.docNo),

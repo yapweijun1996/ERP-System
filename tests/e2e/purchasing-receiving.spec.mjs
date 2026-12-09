@@ -206,6 +206,39 @@ async function runViewport(browser, viewport, company, taxRate, taxCode) {
     assert(!/Pending QC|Open inspection|Partially received|Partial receiving/i.test(registerContent),
       'goods-receipt register still advertises unsupported partial/QC controls');
 
+    await page.evaluate(() => window.navigate('purchase-orders'));
+    const receivedOrder = page.locator('[data-list-table] [data-row]').filter({ hasText: docNo });
+    await receivedOrder.locator('.transaction-row-menu').click();
+    await page.locator('[data-list-menu-id="inv"]').click();
+    const match = page.getByRole('dialog', { name: 'Match supplier invoice' });
+    const invoiceNo = `SINV-MATCH-${docNo}`;
+    await match.locator('[name="docNo"]').fill(invoiceNo);
+    await match.locator('[name="qty"]').fill('2');
+    await match.locator('[name="netAmount"]').fill('6.01');
+    await match.locator('[name="taxAmount"]').fill(snapshot.tax.toFixed(2));
+    const postInvoice = match.getByRole('button', { name: 'Match and post' });
+    if (viewport.width === 375) {
+      assert((await postInvoice.boundingBox()).height >= 44, 'Match and post touch target is under 44px');
+    }
+    await postInvoice.click();
+    await match.getByRole('alert').filter({ hasText: 'The expected quantity is 1' }).waitFor();
+    const unposted = await page.evaluate(async journalRef => {
+      const { data } = await window.ErpSystemData.list('finance/gl-entries', { journalRef });
+      return data.length;
+    }, invoiceNo);
+    assert(unposted === 0, 'Mismatch created an invoice journal');
+    await match.locator('[name="qty"]').fill('1');
+    await postInvoice.click();
+    const invoiceRow = page.locator('[data-list-table] [data-row]').filter({ hasText: invoiceNo });
+    await invoiceRow.getByText('Matched', { exact: true }).waitFor();
+    await invoiceRow.click();
+    await page.locator('[data-purchasing-detail="supplier-invoice"][data-journal-balanced="true"]').waitFor();
+    const evidence = await page.evaluate(async no => {
+      const { data } = await window.ErpSystemData.list('purchasing/supplier-invoices');
+      return data.find(row => row.docNo === no)?.threeWayMatch;
+    }, invoiceNo);
+    assert(evidence.priceDifference === '0.01', 'Accepted tolerance was not saved with the invoice');
+
     const layout = await page.evaluate(() => ({
       documentWidth: document.documentElement.clientWidth,
       scrollWidth: document.documentElement.scrollWidth,
@@ -215,7 +248,7 @@ async function runViewport(browser, viewport, company, taxRate, taxCode) {
         `mobile horizontal overflow ${layout.scrollWidth}>${layout.documentWidth}`);
     }
     assert(browserErrors.length === 0, browserErrors.join('; '));
-    console.log(`PASS purchasing receiving: ${viewport.width}px approval → review → full receipt → register`);
+    console.log(`PASS purchasing: ${viewport.width}px approval → receipt → mismatch blocked → matched invoice and balanced GL`);
   } finally {
     await context.close();
   }
@@ -231,7 +264,7 @@ async function main() {
     await browser.close();
     preview.kill();
   }
-  console.log('Purchasing receiving E2E passed: desktop and mobile full-receipt workflow.');
+  console.log('Purchasing receiving and invoice matching E2E passed on desktop and mobile.');
 }
 
 main().catch((error) => {

@@ -11,3 +11,15 @@ export class PostingError extends Error {
 export class InvalidPurchaseOrderStateError extends Error {
   constructor(message: string) { super(message); this.name = 'InvalidPurchaseOrderStateError'; }
 }
+
+export class SupplierInvoiceMatchError extends PostingError {
+  constructor(
+    readonly code: 'invoice_match_fields' | 'invoice_match_currency' | 'invoice_match_receipt'
+      | 'invoice_match_quantity' | 'invoice_match_line_amount' | 'invoice_match_total' | 'invoice_match_tax',
+    message: string,
+    readonly params?: Record<string, string | number>,
+  ) {
+    super(message);
+    this.name = 'SupplierInvoiceMatchError';
+  }
+}

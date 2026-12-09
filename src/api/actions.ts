@@ -1056,6 +1056,7 @@ const ACTIONS: Record<string, ActionDefinition> = {
         purchaseOrderId: input.resourceId,
         docNo: payload.docNo,
         invoiceDate: payload.invoiceDate,
+        evidence: payload.evidence,
       });
     },
   },

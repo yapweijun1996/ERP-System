@@ -1,0 +1,110 @@
+import Decimal from 'decimal.js';
+import { and, eq } from 'drizzle-orm';
+import type { DB } from '../../data/db';
+import type { Scope } from '../../data/repo';
+import { goodsReceipt, stockMovement, stockValuationLayer } from '../../data/schema';
+import { SupplierInvoiceMatchError } from './errors';
+
+export interface SupplierInvoiceEvidence {
+  currency: string;
+  taxAmount: string;
+  lines: Array<{ lineNo: number; qty: string; netAmount: string }>;
+}
+
+interface OrderLine {
+  id: number;
+  lineNo: number;
+  productId: number;
+  qty: string;
+  netAmount: string;
+}
+
+const priceTolerance = '0.01';
+const quantity = /^\d{1,14}(?:\.\d{1,4})?$/;
+const money = /^\d{1,16}(?:\.\d{1,2})?$/;
+
+function invalidEvidence() {
+  return new SupplierInvoiceMatchError('invoice_match_fields', 'Enter the currency, tax and quantity and net amount for every invoice line.');
+}
+
+export async function matchSupplierInvoiceWithin(
+  exec: DB, scope: Scope,
+  order: { id: number; currency: string; netAmount: string; taxAmount: string },
+  lines: OrderLine[], evidence: SupplierInvoiceEvidence,
+) {
+  if (!evidence || !Array.isArray(evidence.lines) || evidence.lines.length !== lines.length
+    || typeof evidence.taxAmount !== 'string' || !money.test(evidence.taxAmount)) throw invalidEvidence();
+  if (evidence.currency !== order.currency) {
+    throw new SupplierInvoiceMatchError('invoice_match_currency', `Invoice currency must be ${order.currency}.`, { currency: order.currency });
+  }
+
+  const receipts = await exec.select({ id: goodsReceipt.id, docNo: goodsReceipt.docNo, warehouseId: goodsReceipt.warehouseId })
+    .from(goodsReceipt).where(and(
+      eq(goodsReceipt.masterFn, scope.masterFn), eq(goodsReceipt.companyFn, scope.companyFn), eq(goodsReceipt.orderId, order.id),
+    )).limit(2);
+  if (receipts.length !== 1) {
+    throw new SupplierInvoiceMatchError('invoice_match_receipt', 'Exactly one posted goods receipt with matching quantities is required.');
+  }
+  const receipt = receipts[0];
+  const movements = await exec.select({ productId: stockMovement.productId, qty: stockMovement.qty,
+    layerId: stockValuationLayer.id, sourceLineId: stockValuationLayer.sourceLineId,
+  }).from(stockMovement).leftJoin(stockValuationLayer, and(
+    eq(stockValuationLayer.masterFn, scope.masterFn), eq(stockValuationLayer.companyFn, scope.companyFn),
+    eq(stockValuationLayer.movementId, stockMovement.id),
+  )).where(and(
+    eq(stockMovement.masterFn, scope.masterFn), eq(stockMovement.companyFn, scope.companyFn),
+    eq(stockMovement.refType, 'goods_receipt'), eq(stockMovement.refId, receipt.id),
+    eq(stockMovement.direction, 'in'), eq(stockMovement.warehouseId, receipt.warehouseId),
+  ));
+
+  // Older receipts only identify the product. Recent receipts identify the PO line.
+  const byLine = movements.some(movement => movement.sourceLineId != null);
+  const orderProducts = new Map(lines.map(line => [line.id, line.productId]));
+  const received = new Map<number, Decimal>();
+  for (const movement of movements) {
+    const key = byLine ? movement.sourceLineId : movement.productId;
+    if (key == null || (byLine && orderProducts.get(key) !== movement.productId)) {
+      throw new SupplierInvoiceMatchError('invoice_match_receipt', 'Receipt has inconsistent purchase order line references.');
+    }
+    received.set(key, (received.get(key) ?? new Decimal(0)).plus(movement.qty));
+  }
+  const ordered = new Map<number, Decimal>();
+  for (const line of lines) {
+    const key = byLine ? line.id : line.productId;
+    ordered.set(key, (ordered.get(key) ?? new Decimal(0)).plus(line.qty));
+  }
+  if (ordered.size !== received.size || [...ordered].some(([key, qty]) => !qty.eq(received.get(key) ?? 0))) {
+    throw new SupplierInvoiceMatchError('invoice_match_receipt', `Received quantities on ${receipt.docNo} differ from the purchase order.`);
+  }
+
+  const invoiced = new Map(evidence.lines.map(line => [line?.lineNo, line]));
+  let net = new Decimal(0);
+  const matchedLines = lines.map(line => {
+    const actual = invoiced.get(line.lineNo);
+    if (typeof actual?.qty !== 'string' || !quantity.test(actual.qty)
+      || typeof actual.netAmount !== 'string' || !money.test(actual.netAmount)) throw invalidEvidence();
+    if (!new Decimal(actual.qty).eq(line.qty)) {
+      throw new SupplierInvoiceMatchError('invoice_match_quantity', `Invoice line ${line.lineNo}: expected quantity ${line.qty}, received ${actual.qty} on the invoice.`,
+        { line: line.lineNo, expected: new Decimal(line.qty).toFixed(), actual: actual.qty });
+    }
+    const amount = new Decimal(actual.netAmount);
+    if (amount.minus(line.netAmount).abs().gt(priceTolerance)) {
+      throw new SupplierInvoiceMatchError('invoice_match_line_amount', `Invoice line ${line.lineNo}: net amount differs from ${line.netAmount} by more than ${priceTolerance} ${order.currency}.`,
+        { line: line.lineNo, expected: line.netAmount, actual: amount.toFixed(2), currency: order.currency });
+    }
+    net = net.plus(amount);
+    return { lineNo: line.lineNo, qty: new Decimal(actual.qty).toFixed(4), netAmount: amount.toFixed(2) };
+  });
+  const priceDifference = net.minus(order.netAmount);
+  if (priceDifference.abs().gt(priceTolerance)) {
+    throw new SupplierInvoiceMatchError('invoice_match_total', `Invoice net total differs from ${order.netAmount} by more than ${priceTolerance} ${order.currency}.`,
+      { expected: order.netAmount, actual: net.toFixed(2), currency: order.currency });
+  }
+  if (!new Decimal(evidence.taxAmount).eq(order.taxAmount)) {
+    throw new SupplierInvoiceMatchError('invoice_match_tax', `Invoice tax must match the approved tax of ${order.taxAmount} ${order.currency}.`,
+      { expected: order.taxAmount, actual: new Decimal(evidence.taxAmount).toFixed(2), currency: order.currency });
+  }
+  return { net, priceDifference, valuedReceipt: movements.some(movement => movement.layerId != null),
+    evidence: { receiptId: receipt.id, receiptDocNo: receipt.docNo, currency: order.currency,
+      taxAmount: order.taxAmount, priceTolerance, priceDifference: priceDifference.toFixed(2), lines: matchedLines } };
+}

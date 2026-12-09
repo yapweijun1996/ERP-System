@@ -33,7 +33,7 @@ import {
 } from './purchaseReturn';
 import { receiveGoods } from './receiveGoods';
 
-async function fixture(db: DB, suffix = '1', fifo = false) {
+async function fixture(db: DB, suffix = '1', fifo = false, invoicedNet = '122.50') {
   const [item] = await db.insert(product).values({
     masterFn: SCOPE.masterFn,
     companyFn: SCOPE.companyFn,
@@ -104,6 +104,7 @@ async function fixture(db: DB, suffix = '1', fifo = false) {
     purchaseOrderId: order.orderId,
     docNo: `SI-RETURN-${suffix}`,
     invoiceDate: '2024-06-04',
+    evidence: { currency: 'SGD', taxAmount: '11.03', lines: [{ lineNo: 1, qty: '20', netAmount: invoicedNet }] },
   });
   const [line] = await db.select({ id: purchaseOrderLine.id }).from(purchaseOrderLine)
     .where(eq(purchaseOrderLine.orderId, order.orderId));
@@ -118,6 +119,28 @@ async function fixture(db: DB, suffix = '1', fifo = false) {
 }
 
 describe('purchase return and supplier credit note', () => {
+  it('credits the remaining payable when a matched invoice included an accepted cent discount', async () => {
+    const db = await freshDb();
+    const fx = await fixture(db, 'MATCHED', false, '122.49');
+    const first = await createPurchaseReturn(db, SCOPE, {
+      docNo: 'PRET-MATCHED-FIRST', goodsReceiptId: fx.receiptId, supplierInvoiceId: fx.invoiceId,
+      returnDate: '2024-06-05', reason: 'First return',
+      lines: [{ purchaseOrderLineId: fx.orderLineId, qty: '4' }],
+    });
+    const rest = await createPurchaseReturn(db, SCOPE, {
+      docNo: 'PRET-MATCHED-REST', goodsReceiptId: fx.receiptId, supplierInvoiceId: fx.invoiceId,
+      returnDate: '2024-06-05', reason: 'Return remaining quantity',
+      lines: [{ purchaseOrderLineId: fx.orderLineId, qty: '16' }],
+    });
+    const [initialCredit, finalCredit] = [
+      await shipAndCreditPurchaseReturn(db, SCOPE, first.id, { creditDocNo: 'SCN-MATCHED-FIRST', noteDate: '2024-06-06' }),
+      await shipAndCreditPurchaseReturn(db, SCOPE, rest.id, { creditDocNo: 'SCN-MATCHED-REST', noteDate: '2024-06-06' }),
+    ];
+    expect(initialCredit.totalAmount).toBe('26.71');
+    expect(finalCredit.totalAmount).toBe('106.81');
+    expect(await getStockQty(db, SCOPE, fx.itemId, fx.warehouseId)).toBe(0);
+  });
+
   it('creates a request with immutable Decimal cost and tax snapshots', async () => {
     const db = await freshDb();
     const fx = await fixture(db);

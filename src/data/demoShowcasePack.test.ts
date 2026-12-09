@@ -80,6 +80,7 @@ describe('deterministic enterprise Demo pack', () => {
     });
     const result = await postSupplierInvoice(db, scope, {
       purchaseOrderId: approvalOrder.id, docNo: 'SINV-APP-2026-0001', invoiceDate: '2026-07-22',
+      evidence: { currency: 'SGD', taxAmount: '31.50', lines: [{ lineNo: 1, qty: '50', netAmount: '350.00' }] },
     });
     expect(result.total).toBe(381.5);
     const invoices = await db.select({ id: schema.supplierInvoice.id })

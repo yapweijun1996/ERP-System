@@ -147,6 +147,10 @@ and [SCALABILITY.md](SCALABILITY.md).
 - **Purchasing and core transaction chains** (TASK-022/023 and later phases):
   supplier, purchase order + lines, goods receipt, supplier invoice, sales order,
   service-capable lines and balanced GL/stock effects are real in Demo/API modes.
+  Supplier invoice posting requires the order, receipt movements and invoice
+  quantities to match, with exact currency and tax and a net amount tolerance of
+  0.01 per line and per document in the transaction currency. The invoice and
+  balanced journal retain the actual payable and any permitted variance.
   Additional module breadth remains governed by the Canonical/Preview boundary in
   [STATUS.md](STATUS.md).
 

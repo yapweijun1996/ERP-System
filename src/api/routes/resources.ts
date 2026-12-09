@@ -56,6 +56,7 @@ import { InventoryTrackingError } from '../../modules/inventory/tracking';
 import {
   InvalidPurchaseOrderStateError,
   PostingError as PurchasingPostingError,
+  SupplierInvoiceMatchError,
 } from '../../modules/purchasing/errors';
 import { QualityInspectionError } from '../../modules/quality/inspection';
 import { ManufacturingWorkOrderError } from '../../modules/manufacturing/workOrder';
@@ -775,6 +776,10 @@ export function createResourceRouter(db: DB): Router {
       }
       if (error instanceof InventoryCountConflictError) {
         apiError(res, 409, error.code, error.message);
+        return;
+      }
+      if (error instanceof SupplierInvoiceMatchError) {
+        apiError(res, 409, error.code, error.message, undefined, { params: error.params });
         return;
       }
       if (

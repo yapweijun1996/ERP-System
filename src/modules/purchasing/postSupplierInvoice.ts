@@ -10,15 +10,17 @@ import Decimal from 'decimal.js';
 import type { DB } from '../../data/db';
 import type { Scope } from '../../data/repo';
 import {
-  account, company, glEntry, goodsReceipt, purchaseOrder, purchaseOrderLine, stockMovement, stockValuationLayer, supplierInvoice,
+  account, company, glEntry, purchaseOrder, purchaseOrderLine, supplierInvoice,
 } from '../../data/schema';
 import { InvalidPurchaseOrderStateError, PostingError } from './errors';
 import { resolveTaxPostingProfile } from '../localization/tax';
+import { matchSupplierInvoiceWithin, type SupplierInvoiceEvidence } from './supplierInvoiceMatch';
 
 export interface PostSupplierInvoiceInput {
   purchaseOrderId: number;
   docNo: string;
   invoiceDate: string; // YYYY-MM-DD
+  evidence: SupplierInvoiceEvidence;
 }
 
 async function accountIdByCode(exec: DB, scope: Scope, code: string): Promise<number> {
@@ -70,6 +72,11 @@ export async function postSupplierInvoiceWithin(exec: DB, scope: Scope, input: P
     eq(company.companyFn, scope.companyFn),
   )).limit(1);
   const lines = await exec.select({
+    id: purchaseOrderLine.id,
+    lineNo: purchaseOrderLine.lineNo,
+    productId: purchaseOrderLine.productId,
+    qty: purchaseOrderLine.qty,
+    netAmount: purchaseOrderLine.netAmount,
     taxAmount: purchaseOrderLine.taxAmount,
     taxClassification: purchaseOrderLine.taxClassification,
     inputTaxRecoverablePct: purchaseOrderLine.inputTaxRecoverablePct,
@@ -94,45 +101,35 @@ export async function postSupplierInvoiceWithin(exec: DB, scope: Scope, input: P
     nonRecoverableTax = nonRecoverableTax.plus(profile.nonRecoverableTax);
   }
 
-  const netDecimal = new Decimal(order.netAmount);
+  const orderedNet = new Decimal(order.netAmount);
   const taxDecimal = new Decimal(order.taxAmount);
-  const totalDecimal = new Decimal(order.totalAmount);
-  if (!netDecimal.plus(taxDecimal).eq(totalDecimal)
+  if (!orderedNet.plus(taxDecimal).eq(order.totalAmount)
+    || !lines.reduce((sum, line) => sum.plus(line.netAmount), new Decimal(0)).eq(orderedNet)
     || !recoverableTax.plus(nonRecoverableTax).eq(taxDecimal)) {
-    throw new PostingError('Purchase order tax snapshots do not reconcile with the header totals');
+    throw new PostingError('Purchase order line and tax snapshots do not reconcile with the header totals');
   }
-  const net = netDecimal.toNumber();
-  const tax = taxDecimal.toNumber();
-  const total = totalDecimal.toNumber();
+  const matched = await matchSupplierInvoiceWithin(exec, scope, order, lines, input.evidence);
+  const { net, priceDifference, valuedReceipt } = matched;
+  const total = net.plus(taxDecimal);
 
   const [inv] = await exec.insert(supplierInvoice).values({
     masterFn: scope.masterFn, companyFn: scope.companyFn,
     docNo: input.docNo, orderId: order.id, supplierId: order.supplierId, projectId: order.projectId,
     status: 'unpaid', invoiceDate: input.invoiceDate, currency: order.currency,
-    netAmount: netDecimal.toFixed(2), taxAmount: taxDecimal.toFixed(2), totalAmount: totalDecimal.toFixed(2),
+    netAmount: net.toFixed(2), taxAmount: taxDecimal.toFixed(2), totalAmount: total.toFixed(2),
+    threeWayMatch: matched.evidence,
   }).returning({ id: supplierInvoice.id });
 
   // GST recoverable tax is separated; non-recoverable SST (and any governed
   // non-recoverable GST portion) is capitalized into inventory instead of
   // being misclassified as recoverable Input Tax.
-  const [valuedReceipt] = await exec.select({ id: stockValuationLayer.id }).from(goodsReceipt)
-    .innerJoin(stockMovement, and(
-      eq(stockMovement.masterFn, scope.masterFn), eq(stockMovement.companyFn, scope.companyFn),
-      eq(stockMovement.refType, 'goods_receipt'), eq(stockMovement.refId, goodsReceipt.id),
-    )).innerJoin(stockValuationLayer, and(
-      eq(stockValuationLayer.masterFn, scope.masterFn), eq(stockValuationLayer.companyFn, scope.companyFn),
-      eq(stockValuationLayer.movementId, stockMovement.id),
-    )).where(and(
-      eq(goodsReceipt.masterFn, scope.masterFn), eq(goodsReceipt.companyFn, scope.companyFn),
-      eq(goodsReceipt.orderId, order.id),
-    )).limit(1);
   const invId = valuedReceipt ? await valuationAccountWithin(exec, scope, '2115')
     : await accountIdByCode(exec, scope, '1400');
   const apId = await accountIdByCode(exec, scope, '2100');    // Accounts Payable
   const legs = [
     {
       masterFn: scope.masterFn, companyFn: scope.companyFn, journalRef: input.docNo,
-      accountId: invId, debit: netDecimal.plus(nonRecoverableTax).toFixed(2), credit: '0',
+      accountId: invId, debit: orderedNet.plus(nonRecoverableTax).toFixed(2), credit: '0',
       memo: valuedReceipt ? 'Clear goods received not invoiced' : 'Legacy inventory receipt',
     },
   ];
@@ -143,13 +140,21 @@ export async function postSupplierInvoiceWithin(exec: DB, scope: Scope, input: P
       accountId: inputTaxId, debit: recoverableTax.toFixed(2), credit: '0', memo: 'Recoverable input tax',
     });
   }
+  if (!priceDifference.isZero()) {
+    legs.push({
+      ...scope, journalRef: input.docNo, accountId: await valuationAccountWithin(exec, scope, '5800'),
+      debit: Decimal.max(priceDifference, 0).toFixed(2), credit: Decimal.max(priceDifference.neg(), 0).toFixed(2),
+      memo: 'Supplier invoice price difference',
+    });
+  }
   legs.push({
     masterFn: scope.masterFn, companyFn: scope.companyFn, journalRef: input.docNo,
-    accountId: apId, debit: '0', credit: totalDecimal.toFixed(2), memo: 'AP',
+    accountId: apId, debit: '0', credit: total.toFixed(2), memo: 'AP',
   });
   await exec.insert(glEntry).values(legs);
 
-  return { invoiceId: inv.id, invDocNo: input.docNo, net, tax, total };
+  return { invoiceId: inv.id, invDocNo: input.docNo, net: net.toNumber(), tax: taxDecimal.toNumber(),
+    total: total.toNumber(), threeWayMatch: matched.evidence };
 }
 
 export async function postSupplierInvoice(db: DB, scope: Scope, input: PostSupplierInvoiceInput) {

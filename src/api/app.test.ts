@@ -903,15 +903,28 @@ describe('production API security contract', () => {
     expect(replay.status).toBe(200);
     expect(replay.headers.get('idempotency-replayed')).toBe('true');
 
+    const invoicePayload = {
+      docNo: 'SINV-API-1', invoiceDate: '2026-07-19',
+      evidence: { currency: 'SGD', taxAmount: '1.80', lines: [{ lineNo: 1, qty: '2', netAmount: '20.00' }] },
+    };
+    const mismatched = await fetch(
+      `${running.baseUrl}/api/purchasing/purchase-orders/${orderId}/actions/post-invoice`,
+      {
+        method: 'POST',
+        headers: { ...headers, 'idempotency-key': 'po-invoice-api-mismatch' },
+        body: JSON.stringify({ ...invoicePayload, evidence: { ...invoicePayload.evidence, taxAmount: '1.79' } }),
+      },
+    );
+    expect(mismatched.status).toBe(409);
+    expect((await mismatched.json()).error).toMatchObject({
+      code: 'invoice_match_tax', params: { expected: '1.80', actual: '1.79' },
+    });
     const invoiced = await fetch(
       `${running.baseUrl}/api/purchasing/purchase-orders/${orderId}/actions/post-invoice`,
       {
         method: 'POST',
         headers: { ...headers, 'idempotency-key': 'po-invoice-api-1' },
-        body: JSON.stringify({
-          docNo: 'SINV-API-1',
-          invoiceDate: '2026-07-19',
-        }),
+        body: JSON.stringify(invoicePayload),
       },
     );
     expect(invoiced.status).toBe(200);

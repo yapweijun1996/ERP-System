@@ -135,7 +135,7 @@ export async function listVendorPerformanceWithin(
     });
     const matchedInvoices = vendorInvoices.filter((invoice) => {
       const order = orderById.get(invoice.orderId);
-      return order && new Decimal(invoice.totalAmount).eq(order.totalAmount);
+      return invoice.threeWayMatch || (order && new Decimal(invoice.totalAmount).eq(order.totalAmount));
     }).length;
     const vendorLists = priceLists.filter((list) => list.supplierId === vendor.id);
     const vendorLines = orderLines.filter((line) => vendorOrderIds.has(line.orderId));

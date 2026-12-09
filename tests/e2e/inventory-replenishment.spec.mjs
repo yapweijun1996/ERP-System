@@ -146,6 +146,7 @@ async function runJourney(browser, width, method) {
       const invoiceNo = 'BILL-INVENTORY-E2E';
       await api.action('purchasing/purchase-orders', purchaseId, 'post-invoice', {
         docNo: invoiceNo, invoiceDate: '2026-07-27',
+        evidence: { currency: 'SGD', taxAmount: '7.20', lines: [{ lineNo: 1, qty: '10', netAmount: '80.00' }] },
       });
       const accounts = new Map((await api.list('finance/accounts')).data.map(row => [row.id, row.code]));
       const legs = async journalRef => (await api.list('finance/gl-entries', { journalRef })).data.map(row => (

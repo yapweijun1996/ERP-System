@@ -72,6 +72,7 @@ describe('purchase return API vertical slice', () => {
     });
     const invoice = await postSupplierInvoice(db, { masterFn: 'M1', companyFn: 'C-SG' }, {
       purchaseOrderId: order.orderId, docNo: 'SI-PRET-API', invoiceDate: '2026-07-21',
+      evidence: { currency: 'SGD', taxAmount: '5.85', lines: [{ lineNo: 1, qty: '10', netAmount: '65.00' }] },
     });
     const [line] = await db.select({ id: purchaseOrderLine.id }).from(purchaseOrderLine)
       .where(eq(purchaseOrderLine.orderId, order.orderId));

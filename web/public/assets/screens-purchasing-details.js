@@ -112,11 +112,15 @@ async function prepareSupplierInvoiceDetail(invoiceId){
     ...row,
     account:accountById.get(row.accountId)||{},
   }));
+  const matchedLines=new Map((invoice.threeWayMatch?.lines||[]).map(line=>[line.lineNo,line]));
   return {
     invoice,
     order:DB.purchaseOrders.find(row=>row.id===invoice.orderId)||{},
     receipt:DB.goodsReceipts.find(row=>row.orderId===invoice.orderId)||null,
-    lines:DB.purchaseOrderLines.filter(row=>row.orderId===invoice.orderId),
+    lines:DB.purchaseOrderLines.filter(row=>row.orderId===invoice.orderId).map(row=>{
+      const match=matchedLines.get(row.lineNo);
+      return match?{...row,net:Number(match.netAmount),qty:Number(match.qty)}:row;
+    }),
     entries,
   };
 }
@@ -238,7 +242,7 @@ SCREENS['supplier-invoice']=async function(root,params){
   root.innerHTML=`<div class="content full"><section class="master" data-purchasing-detail="supplier-invoice" data-doc-no="${esc(invoice.no)}" data-trace-count="${entries.length}" data-journal-balanced="${Math.abs(debit-credit)<0.001&&debit>0?'true':'false'}"><div class="scrollarea"><div class="docwrap"><div class="docpage">
     ${crumbs([DB.company.name,{label:s('purchasing'),route:'purchasing-home'},{label:s('invoices'),route:'supplier-invoices'},{cur:invoice.no}])}${purNav('supplier-invoices')}
     <div class="dochead"><div class="dh-row1"><div><h1 class="dt">${ic('receipt')} ${esc(s('invoice'))} <span class="dnum">${esc(invoice.no)}</span></h1><div style="color:var(--muted);font-size:13px;margin-top:4px">${esc(invoice.supplier)} · ${esc(invoice.po)}${receipt?` · ${esc(receipt.no)}`:''}</div></div><div class="dactions">${cap(purchasingDetailStatus(invoice.rawStatus),purchasingDetailTone(invoice.rawStatus))}</div></div>
-      <div class="docmeta"><div class="dm"><small>${esc(s('supplier'))}</small><b>${esc(invoice.supplier)}</b></div><div class="dm"><small>${esc(s('po'))}</small><b>${esc(invoice.po)}</b></div><div class="dm"><small>${esc(s('date'))}</small><b>${esc(invoice.date)}</b></div><div class="dm"><small>${esc(s('matched'))}</small><b>${esc(receipt&&receipt.no||'—')}</b></div><div class="dm"><small>${esc(s('settled'))}</small><b>${esc(purchasingDetailStatus(invoice.rawStatus))}</b></div></div>
+      <div class="docmeta"><div class="dm"><small>${esc(s('supplier'))}</small><b>${esc(invoice.supplier)}</b></div><div class="dm"><small>${esc(s('po'))}</small><b>${esc(invoice.po)}</b></div><div class="dm"><small>${esc(s('date'))}</small><b>${esc(invoice.date)}</b></div><div class="dm"><small>${esc(t('purchase.match.status'))}</small><b>${esc(t(invoice.threeWayMatch?'purchase.match.matched':'purchase.match.unverified'))}</b></div><div class="dm"><small>${esc(s('settled'))}</small><b>${esc(purchasingDetailStatus(invoice.rawStatus))}</b></div></div>
     </div>
     <div class="doclayout"><div class="docmain"><div class="panel"><div class="panel-h"><h3>${esc(s('lines'))}</h3><span style="margin-left:auto;font-size:12px;color:var(--muted)">${lines.length} ${esc(s('lineCount'))}</span></div><div class="tablewrap">${purchasingDetailLines(lines,invoice.currency,false)}</div></div>
       <div class="panel"><div class="panel-h"><h3>${esc(s('accountingTrace'))}</h3><span style="margin-left:auto;font-size:12px;color:var(--muted)">${entries.length} ${esc(s('traceCount'))}</span></div><div class="tablewrap">${entryRows}</div></div></div>
