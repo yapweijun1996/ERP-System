@@ -22,16 +22,24 @@ export function createPlacedDb(pools: TenantPoolManager, placement: TenantPlacem
       const client = await pool.connect();
       // Destroy a connection if its transaction framing fails or its state is
       // unknown. A normal SQL error followed by rollback can reuse the client.
+      let begun = false;
       let reusable = false;
       try {
         const db = drizzle(client, { schema });
         const result = await db.transaction(async (tx) => {
+          begun = true;
           await setTenantSearchPath(tx, placement.schema);
           if (scope) await setTenantContext(tx, scope);
           return command(tx, client);
         }, placement.state === 'read_only' ? { ...config, accessMode: 'read only' } : config);
         reusable = true;
         return result;
+      } catch (error) {
+        // A failed callback was rolled back by Drizzle. Verify the driver
+        // observed ReadyForQuery in idle state before returning the client.
+        const status = (client as typeof client & { getTransactionStatus?: () => string }).getTransactionStatus?.();
+        reusable = begun && status === 'I';
+        throw error;
       } finally {
         client.release(!reusable);
       }

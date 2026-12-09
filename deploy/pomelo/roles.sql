@@ -1,14 +1,18 @@
--- Run as the tenant database administrator. No passwords belong in this file.
-DO $$ BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'erp_app') THEN
-    CREATE ROLE erp_app LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
+-- Run in each ERP-enabled company database as its provisioning owner.
+-- Set the login password using Secret Manager and the control plane.
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'erp_app') THEN
+    CREATE ROLE erp_app LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;
   END IF;
-END $$;
+  EXECUTE format('REVOKE CONNECT, TEMPORARY ON DATABASE %I FROM PUBLIC', current_database());
+  EXECUTE format('GRANT CONNECT ON DATABASE %I TO erp_app', current_database());
+  EXECUTE format('REVOKE CREATE, TEMPORARY ON DATABASE %I FROM erp_app', current_database());
+  EXECUTE format('ALTER ROLE erp_app IN DATABASE %I SET search_path = erp', current_database());
+END
+$$;
+
 CREATE SCHEMA IF NOT EXISTS erp;
-SELECT format('GRANT CONNECT ON DATABASE %I TO erp_app', current_database()) \gexec
+REVOKE ALL ON SCHEMA erp FROM PUBLIC;
 GRANT USAGE, CREATE ON SCHEMA erp TO erp_app;
-ALTER ROLE erp_app SET search_path = erp, pg_catalog;
-GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA erp TO erp_app;
-GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA erp TO erp_app;
-ALTER DEFAULT PRIVILEGES IN SCHEMA erp GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO erp_app;
-ALTER DEFAULT PRIVILEGES IN SCHEMA erp GRANT USAGE, SELECT ON SEQUENCES TO erp_app;
+REVOKE ALL ON SCHEMA public FROM PUBLIC, erp_app;

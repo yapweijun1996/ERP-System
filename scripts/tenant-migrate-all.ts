@@ -1,11 +1,34 @@
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
+import { createTenantMigrator } from '../src/data/tenantMigration';
+import { createTenantPlacementResolver, TenantPlacementError } from '../src/data/tenantPlacement';
+import { TenantPoolManager } from '../src/data/tenantPool';
+import { provisionDevTenant, validateTenantProvisioning } from '../src/data/tenantProvisioning';
 
-const run = promisify(execFile);
-if (process.env.ERP_TENANT_PROVISIONING !== 'admin') throw new Error('Tenant migration requires ERP_TENANT_PROVISIONING=admin');
-const tenants = (process.env.ERP_TENANT_IDS ?? '').split(',').map((value) => value.trim()).filter(Boolean);
-if (tenants.length === 0) throw new Error('ERP_TENANT_IDS must list known company ids for tenant:migrate-all');
-for (const company of tenants) {
-  await run(process.execPath, ['--import', 'tsx', 'scripts/tenant-provision.ts', '--company', company], { env: process.env });
-  console.log(`Migrated ${company}`);
+async function main() {
+  validateTenantProvisioning();
+  const companies = new Set((process.env.ERP_TENANT_COMPANIES ?? '').split(',').map((value) => value.trim()).filter(Boolean));
+  if (!companies.size) throw new Error('ERP_TENANT_COMPANIES must list Pomelo company IDs separated by commas');
+
+  const resolver = createTenantPlacementResolver();
+  const pools = new TenantPoolManager();
+  try {
+    const migrate = createTenantMigrator(pools);
+    let failures = 0;
+    for (const companyId of companies) {
+      try {
+        const placement = await resolver.resolveTenantPlacement(companyId);
+        await provisionDevTenant(placement);
+        await migrate(placement);
+        console.log(`Current: ${JSON.stringify(companyId)}`);
+      } catch (error) {
+        const reason = error instanceof TenantPlacementError ? error.code : 'database_operation_failed';
+        console.error(`Failed: ${JSON.stringify(companyId)} (${reason})`);
+        failures++;
+      }
+    }
+    if (failures) process.exitCode = 1;
+  } finally {
+    await pools.close();
+  }
 }
+
+await main();
