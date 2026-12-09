@@ -130,7 +130,7 @@ async function postOrderWithin(
         productId: line.productId,
         warehouseId: line.warehouseId,
         qty: line.qty,
-        valuation: { offset: '5000', journalRef: deliveryDocNo! },
+        valuation: { offset: '5000', journalRef: deliveryDocNo!, sourceLineId: line.orderLineId },
         refType: 'sales_delivery',
         refId: delivery.id,
       });

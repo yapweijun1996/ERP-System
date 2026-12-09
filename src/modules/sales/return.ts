@@ -1,4 +1,4 @@
-import { and, eq, ne, sql } from 'drizzle-orm';
+import { and, eq, getTableColumns, ne, sql } from 'drizzle-orm';
 import Decimal from 'decimal.js';
 import type { DB } from '../../data/db';
 import type { Scope } from '../../data/repo';
@@ -228,7 +228,13 @@ export async function receiveAndCreditSalesReturnWithin(
     eq(invoice.id, header.invoiceId),
   ));
   if (!originalInvoice) throw new SalesReturnError('Original invoice is unavailable.');
-  const lines = await exec.select().from(salesReturnLine).where(and(
+  const lines = await exec.select({
+    ...getTableColumns(salesReturnLine), orderLineId: salesDeliveryLine.orderLineId,
+  }).from(salesReturnLine).innerJoin(salesDeliveryLine, and(
+    eq(salesDeliveryLine.masterFn, scope.masterFn),
+    eq(salesDeliveryLine.companyFn, scope.companyFn),
+    eq(salesDeliveryLine.id, salesReturnLine.deliveryLineId),
+  )).where(and(
     eq(salesReturnLine.masterFn, scope.masterFn),
     eq(salesReturnLine.companyFn, scope.companyFn),
     eq(salesReturnLine.returnId, header.id),
@@ -262,7 +268,10 @@ export async function receiveAndCreditSalesReturnWithin(
       binId: selection?.binId,
       lotId: selection?.lotId,
       serialId: selection?.serialId,
-      valuation: { journalRef: `STOCK-${creditDocNo}`, offset: '5000' },
+      valuation: {
+        journalRef: `STOCK-${creditDocNo}`, offset: '5000',
+        salesDelivery: { id: header.deliveryId, lineId: line.orderLineId },
+      },
       refType: 'sales_return',
       refId: header.id,
     });

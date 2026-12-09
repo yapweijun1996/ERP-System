@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import ExcelJS from 'exceljs';
+import Decimal from 'decimal.js';
 import { and, eq, inArray } from 'drizzle-orm';
 import type { DB } from '../../data/db';
 import {
@@ -10,6 +11,7 @@ import type { SessionData } from '../../auth/session';
 import { withTenantTransaction } from '../../data/tenantTransaction';
 import { appendAudit } from '../../api/audit';
 import { createEmployeeWithin } from '../hr/employee';
+import { lockValuationWithin, recordValuationWithin } from '../inventory/valuation';
 
 export const IMPORT_TARGETS = [
   'employee', 'customer', 'supplier', 'product', 'account', 'warehouse',
@@ -321,14 +323,24 @@ async function commitRows(
     ));
     const products = new Map(productRows.map((row) => [row.sku, row.id]));
     const warehouses = new Map(warehouseRows.map((row) => [row.code, row.id]));
-    for (const row of rows) {
-      const productId = products.get(row.sku)!;
-      const warehouseId = warehouses.get(row.warehouseCode)!;
-      await exec.insert(stockLevel).values({ ...tenant, productId, warehouseId, qty: row.quantity });
-      if (Number(row.quantity) > 0) await exec.insert(stockMovement).values({
-        ...tenant, productId, warehouseId, qty: row.quantity, direction: 'in',
+    const openingRows = rows.map(row => ({
+      row, productId: products.get(row.sku)!, warehouseId: warehouses.get(row.warehouseCode)!,
+    })).sort((left, right) => left.productId - right.productId);
+    for (const { row, productId, warehouseId } of openingRows) {
+      const position = await lockValuationWithin(exec, tenant, productId);
+      const [level] = await exec.insert(stockLevel).values({ ...tenant, productId, warehouseId, qty: row.quantity })
+        .returning({ qty: stockLevel.qty });
+      if (Number(level.qty) <= 0) continue;
+      const [movement] = await exec.insert(stockMovement).values({
+        ...tenant, productId, warehouseId, qty: level.qty, direction: 'in',
         movementGroup: `ONBOARDING-${jobId}`, refType: 'opening_inventory', refId: jobId,
-      });
+      }).returning({ id: stockMovement.id });
+      if (position.method === 'fifo') {
+        await recordValuationWithin(exec, tenant, position, {
+          productId, warehouseId, qty: level.qty, movementId: movement.id,
+          valuation: { acquisitionValue: new Decimal(level.qty).mul(row.unitCost) },
+        });
+      }
     }
   } else {
     const accountRows = await exec.select({ id: account.id, code: account.code }).from(account).where(and(

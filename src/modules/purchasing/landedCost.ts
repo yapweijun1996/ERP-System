@@ -12,7 +12,9 @@ import {
   purchaseOrderLine,
 } from '../../data/schema';
 
-import { lockValuationWithin, recordValuationWithin, valuationAccountWithin } from '../inventory/valuation';
+import {
+  capitalizeFifoLandedCostWithin, lockValuationWithin, recordValuationWithin, valuationAccountWithin,
+} from '../inventory/valuation';
 
 export class LandedCostError extends Error {
   constructor(message: string) {
@@ -206,29 +208,42 @@ export async function allocateLandedCostWithin(exec: DB, scope: Scope, landedCos
     throw new LandedCostError('Allocation lines do not equal the landed-cost total.');
   }
 
-  const productIds = [...new Set(lines.map((line) => line.productId))];
-  const allocationByProduct = new Map<number, Decimal>();
-  lines.forEach((line) => allocationByProduct.set(
-    line.productId,
-    (allocationByProduct.get(line.productId) ?? new Decimal(0)).plus(line.allocatedAmount),
-  ));
+  const linesByProduct = new Map<number, typeof lines>();
+  for (const line of lines) {
+    const productLines = linesByProduct.get(line.productId) ?? [];
+    productLines.push(line);
+    linesByProduct.set(line.productId, productLines);
+  }
 
   let capitalized = new Decimal(0);
-  for (const productId of productIds.sort((a, b) => a - b)) {
+  let fifoExpense = new Decimal(0);
+  for (const [productId, productLines] of [...linesByProduct].sort(([left], [right]) => left - right)) {
     const position = await lockValuationWithin(exec, scope, productId);
     const onHand = position.qty;
-    if (onHand.lte(0)) {
+    if (position.method !== 'fifo' && onHand.lte(0)) {
       throw new LandedCostError(`Product ${productId} has no on-hand quantity to revalue.`);
     }
     const before = position.unitCost;
-    const allocated = allocationByProduct.get(productId) ?? new Decimal(0);
-    const after = position.method === 'average' ? position.value.plus(allocated).div(onHand) : before;
-    if (position.method === 'average') {
-      await recordValuationWithin(exec, scope, position, {
-        productId, qty: 0, valuation: { carriedValue: allocated, journalRef: header.docNo },
-      });
-      capitalized = capitalized.plus(allocated);
+    let addedValue = new Decimal(0);
+    for (const line of productLines) {
+      const allocated = new Decimal(line.allocatedAmount);
+      if (position.method === 'fifo') {
+        const held = await capitalizeFifoLandedCostWithin(exec, scope, productId, {
+          id: header.goodsReceiptId, lineId: line.purchaseOrderLineId,
+        }, allocated);
+        addedValue = addedValue.plus(held);
+        fifoExpense = fifoExpense.plus(allocated.minus(held));
+      } else if (position.method === 'average') {
+        addedValue = addedValue.plus(allocated);
+      }
     }
+    if (position.method === 'average' || addedValue.gt(0)) {
+      await recordValuationWithin(exec, scope, position, {
+        productId, qty: 0, valuation: { carriedValue: addedValue, journalRef: header.docNo },
+      });
+      capitalized = capitalized.plus(addedValue);
+    }
+    const after = addedValue.gt(0) ? position.value.plus(addedValue).div(onHand) : before;
     await exec.update(landedCostLine).set({
       onHandQtyAtAllocation: onHand.toFixed(4),
       averageCostBefore: before.toFixed(8),
@@ -242,16 +257,20 @@ export async function allocateLandedCostWithin(exec: DB, scope: Scope, landedCos
     ));
   }
 
-  const inventoryId = capitalized.gt(0) ? await accountId(exec, scope, '1400') : null;
+  const inventoryId = capitalized.gt(0) ? await valuationAccountWithin(exec, scope, '1400') : null;
   const accrualId = await accountId(exec, scope, '2300');
   await exec.insert(glEntry).values([
     ...(inventoryId ? [{
       ...scope, journalRef: header.docNo, accountId: inventoryId,
       debit: capitalized.toFixed(2), credit: '0', memo: 'Capitalized landed cost',
     }] : []),
-    ...(!capitalized.eq(header.totalAddedCost) ? [{
+    ...(fifoExpense.gt(0) ? [{
+      ...scope, journalRef: header.docNo, accountId: await valuationAccountWithin(exec, scope, '5000'),
+      debit: fifoExpense.toFixed(2), credit: '0', memo: 'Landed cost of issued inventory',
+    }] : []),
+    ...(!capitalized.plus(fifoExpense).eq(lineTotal) ? [{
       ...scope, journalRef: header.docNo, accountId: await valuationAccountWithin(exec, scope, '5800'),
-      debit: lineTotal.minus(capitalized).toFixed(2), credit: '0', memo: 'Standard cost landed expense',
+      debit: lineTotal.minus(capitalized).minus(fifoExpense).toFixed(2), credit: '0', memo: 'Standard cost landed expense',
     }] : []),
     {
       masterFn: scope.masterFn,

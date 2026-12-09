@@ -177,11 +177,38 @@ export const stockValuationLayer = pgTable('stock_valuation_layer', {
   value: numeric('value', { precision: 22, scale: 2 }).notNull(),
   costingMethod: text('costing_method').notNull(),
   journalRef: text('journal_ref'),
+  sourceLineId: bigint('source_line_id', { mode: 'number' }),
+  remainingQty: numeric('remaining_qty', { precision: 18, scale: 4 }),
+  remainingValue: numeric('remaining_value', { precision: 22, scale: 2 }),
   ...timestamps,
 }, (t) => [
   uniqueIndex('uq_stock_valuation_movement').on(t.masterFn, t.companyFn, t.movementId),
   index('idx_stock_valuation_product').on(t.masterFn, t.companyFn, t.productId, t.id),
-  check('ck_stock_valuation_method', sql`${t.costingMethod} in ('standard', 'average')`),
+  index('idx_stock_valuation_fifo_open').on(t.masterFn, t.companyFn, t.productId, t.id)
+    .where(sql`${t.remainingQty} > 0`),
+  index('idx_stock_valuation_source_line').on(t.masterFn, t.companyFn, t.sourceLineId)
+    .where(sql`${t.sourceLineId} is not null`),
+  check('ck_stock_valuation_method', sql`${t.costingMethod} in ('standard', 'average', 'fifo')`),
+  check('ck_stock_valuation_remaining', sql`
+    (${t.remainingQty} is null and ${t.remainingValue} is null) or
+    (${t.costingMethod} = 'fifo' and ${t.qty} > 0
+      and ${t.remainingQty} is not null and ${t.remainingValue} is not null
+      and ${t.remainingQty} between 0 and ${t.qty} and ${t.remainingValue} >= 0
+      and (${t.remainingQty} > 0 or ${t.remainingValue} = 0))
+  `),
+]);
+
+export const stockValuationConsumption = pgTable('stock_valuation_consumption', {
+  ...tenant,
+  issueLayerId: bigint('issue_layer_id', { mode: 'number' }).notNull().references(() => stockValuationLayer.id),
+  sourceLayerId: bigint('source_layer_id', { mode: 'number' }).notNull().references(() => stockValuationLayer.id),
+  qty: numeric('qty', { precision: 18, scale: 4 }).notNull(),
+  value: numeric('value', { precision: 22, scale: 2 }).notNull(),
+  returnedQty: numeric('returned_qty', { precision: 18, scale: 4 }).notNull().default('0'),
+}, (t) => [
+  uniqueIndex('uq_stock_valuation_consumption')
+    .on(t.masterFn, t.companyFn, t.issueLayerId, t.sourceLayerId),
+  check('ck_stock_valuation_consumption', sql`${t.qty} > 0 and ${t.value} >= 0 and ${t.returnedQty} between 0 and ${t.qty}`),
 ]);
 
 export const inventoryAdjustment = pgTable('inventory_adjustment', {

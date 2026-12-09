@@ -54,6 +54,7 @@ export async function receiveGoodsWithin(exec: DB, scope: Scope, input: ReceiveG
 
   const lines = await exec
     .select({
+      id: purchaseOrderLine.id,
       productId: purchaseOrderLine.productId,
       qty: purchaseOrderLine.qty,
       netAmount: purchaseOrderLine.netAmount,
@@ -91,7 +92,7 @@ export async function receiveGoodsWithin(exec: DB, scope: Scope, input: ReceiveG
       productId: ln.productId,
       warehouseId,
       qty: Number(ln.qty),
-      valuation: { acquisitionValue, offset: '2115', journalRef: input.docNo },
+      valuation: { acquisitionValue, offset: '2115', journalRef: input.docNo, sourceLineId: ln.id },
       refType: 'goods_receipt',
       refId: receipt.id,
       movementGroup: `goods_receipt:${receipt.id}`,

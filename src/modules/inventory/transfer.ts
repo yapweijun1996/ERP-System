@@ -167,13 +167,14 @@ export async function completeStockTransferWithin(exec: DB, scope: Scope, transf
       refType: 'stock_transfer',
       refId: header.id,
       movementGroup,
+      valuation: { preserveFifoLayers: true },
     });
     const inbound = await receiveStockWithin(exec, scope, {
       productId: line.productId,
       warehouseId: header.toWarehouseId,
       binId: line.toBinId, lotId: line.lotId, serialId: line.serialId,
       qty,
-      valuation: { carriedValue: new Decimal(out.value).neg() },
+      valuation: { carriedValue: new Decimal(out.value).neg(), preserveFifoLayers: true },
       refType: 'stock_transfer',
       refId: header.id,
       movementGroup,

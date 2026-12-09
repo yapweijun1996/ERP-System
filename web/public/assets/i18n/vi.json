@@ -1930,6 +1930,7 @@
   "inv.cost.method": "Phương pháp tính giá",
   "inv.cost.standard": "Giá tiêu chuẩn",
   "inv.cost.average": "Bình quân gia quyền",
+  "inv.cost.fifo": "Nhập trước, xuất trước (FIFO)",
   "inv.cost.emptyRequired": "Có thể đổi phương pháp tính giá khi tồn kho bằng không.",
   "inv.cost.save": "Lưu phương pháp tính giá",
   "inv.cost.saveError": "Không thể lưu phương pháp tính giá.",

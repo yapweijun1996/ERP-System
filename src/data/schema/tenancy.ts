@@ -38,7 +38,7 @@ export const company = pgTable('company', {
 }, (t) => [
   index('idx_company_master').on(t.masterFn),
   uniqueIndex('uq_company_master_company').on(t.masterFn, t.companyFn),
-  check('ck_company_inventory_costing', sql`${t.inventoryCostingMethod} in ('standard', 'average')`),
+  check('ck_company_inventory_costing', sql`${t.inventoryCostingMethod} in ('standard', 'average', 'fifo')`),
   check('ck_company_time_zone',
     sql`char_length(${t.timeZone}) between 1 and 80 and ${t.timeZone} !~ '[[:space:]]'`),
 ]);

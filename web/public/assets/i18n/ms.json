@@ -1940,6 +1940,7 @@
   "inv.cost.method": "Kaedah pengekosan",
   "inv.cost.standard": "Kos piawai",
   "inv.cost.average": "Purata wajaran",
+  "inv.cost.fifo": "Masuk dahulu, keluar dahulu (FIFO)",
   "inv.cost.emptyRequired": "Kaedah pengekosan boleh diubah apabila stok di tangan sifar.",
   "inv.cost.save": "Simpan kaedah pengekosan",
   "inv.cost.saveError": "Kaedah pengekosan tidak dapat disimpan.",

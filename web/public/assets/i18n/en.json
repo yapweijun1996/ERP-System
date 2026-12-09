@@ -1914,6 +1914,7 @@
   "inv.cost.method": "Costing method",
   "inv.cost.standard": "Standard cost",
   "inv.cost.average": "Weighted average",
+  "inv.cost.fifo": "First in, first out (FIFO)",
   "inv.cost.emptyRequired": "The costing method can change when on-hand stock is zero.",
   "inv.cost.save": "Save costing method",
   "inv.cost.saveError": "The costing method could not be saved.",

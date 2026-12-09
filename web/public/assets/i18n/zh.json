@@ -1940,6 +1940,7 @@
   "inv.cost.method": "计价方法",
   "inv.cost.standard": "标准成本",
   "inv.cost.average": "加权平均",
+  "inv.cost.fifo": "先进先出（FIFO）",
   "inv.cost.emptyRequired": "现存库存为零时可更改计价方法。",
   "inv.cost.save": "保存计价方法",
   "inv.cost.saveError": "无法保存计价方法。",

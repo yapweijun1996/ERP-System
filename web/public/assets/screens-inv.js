@@ -694,13 +694,13 @@ SCREENS['inv-valuation'] = async function(root){
   const formatValue=(value,maxDigits=2)=>new Intl.NumberFormat(document.documentElement.lang||'en',{
     style:'currency',currency,minimumFractionDigits:2,maximumFractionDigits:maxDigits,
   }).format(Number(value));
-  const methodLabel=method=>t(method==='standard'?'inv.cost.standard':'inv.cost.average');
+  const methodLabels={average:t('inv.cost.average'),standard:t('inv.cost.standard'),fifo:t('inv.cost.fifo')};
   const editPolicy=summary&&userHasAnyPermission(['settings.manage'])?{
     label:t('inv.cost.method'),icon:'edit',onClick:()=>{
       MasterDataEditor.open({
         title:t('inv.cost.method'),description:t('inv.cost.emptyRequired'),
         fields:[{key:'method',label:t('inv.cost.method'),type:'select',required:true,
-          options:['average','standard'].map(value=>({value,label:methodLabel(value)}))}],
+          options:['average','standard','fifo'].map(value=>({value,label:methodLabels[value]}))}],
         values:{method:summary.method},saveLabel:t('inv.cost.save'),cancelLabel:t('common.cancel'),
         errorMessage:t('inv.cost.saveError'),
         onSave:values=>window.ErpSystemData.action('inventory/valuation-summary',1,'set-costing-method',values,
@@ -724,7 +724,7 @@ SCREENS['inv-valuation'] = async function(root){
       {label:t('inv.kpi.value'),value:formatValue(summary.inventoryValue)},
       {label:t('inv.cost.gl'),value:formatValue(summary.glValue)},
       {label:t('inv.cost.difference'),value:formatValue(summary.difference),negative:Number(summary.difference)!==0},
-      {label:t('inv.cost.method'),value:methodLabel(summary.method)},
+      {label:t('inv.cost.method'),value:methodLabels[summary.method]},
     ]:[],
     note:summary&&Number(summary.difference)!==0?t('inv.cost.differenceNote'):'',
     columns:[

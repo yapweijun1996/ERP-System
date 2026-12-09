@@ -1,10 +1,13 @@
-import { and, eq } from 'drizzle-orm';
+import { and, asc, eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import type { DB } from '../../data/db';
 import {
   account,
+  company,
+  currency,
   customer,
   glEntry,
+  master,
   product,
   salesCreditNote,
   salesDeliveryLine,
@@ -12,11 +15,13 @@ import {
   salesReturnLine,
   stockLevel,
   stockMovement,
+  stockValuationLayer,
   taxRule,
   warehouse,
 } from '../../data/schema';
 import { freshDb, TEST_SCOPE as SCOPE } from '../../test/helpers';
-import { getStockQty, setStockQtyForFixture } from '../inventory/stock';
+import { getStockQty, receiveStock, setStockQtyForFixture } from '../inventory/stock';
+import { listStockValuationSummaryWithin, setInventoryCostingWithin } from '../inventory/valuation';
 import { confirmSalesOrder } from './confirmOrder';
 import {
   createSalesReturn,
@@ -24,7 +29,7 @@ import {
   SalesReturnError,
 } from './return';
 
-async function fixture(db: DB) {
+async function fixture(db: DB, fifo = false) {
   const [item] = await db.insert(product).values({
     masterFn: SCOPE.masterFn,
     companyFn: SCOPE.companyFn,
@@ -44,7 +49,22 @@ async function fixture(db: DB) {
     warehouseId: location.id,
     qty: '0',
   });
-  await setStockQtyForFixture(db, SCOPE, item.id, location.id, 10);
+  if (fifo) {
+    await db.insert(master).values({ masterFn: SCOPE.masterFn, name: 'Sales Group', loginCode: 'SALES' });
+    await db.insert(currency).values({ code: 'SGD', name: 'Singapore Dollar', symbol: 'S$' });
+    await db.insert(company).values({ ...SCOPE, name: 'Sales company', currency: 'SGD', country: 'SG', taxRegime: 'GST' });
+    await db.transaction(tx => setInventoryCostingWithin(tx, SCOPE, 'fifo'));
+    await receiveStock(db, SCOPE, {
+      productId: item.id, warehouseId: location.id, qty: 2,
+      valuation: { acquisitionValue: '0.01', offset: '2115', journalRef: 'RETURN-RECEIPT-1' },
+    });
+    await receiveStock(db, SCOPE, {
+      productId: item.id, warehouseId: location.id, qty: 8,
+      valuation: { acquisitionValue: '80.00', offset: '2115', journalRef: 'RETURN-RECEIPT-2' },
+    });
+  } else {
+    await setStockQtyForFixture(db, SCOPE, item.id, location.id, 10);
+  }
   const [buyer] = await db.insert(customer).values({
     masterFn: SCOPE.masterFn,
     companyFn: SCOPE.companyFn,
@@ -120,6 +140,28 @@ describe('sales return and credit note', () => {
     const legs = await db.select().from(glEntry).where(eq(glEntry.journalRef, 'CN-RMA-1'));
     expect(legs.reduce((sum, row) => sum + Number(row.debit), 0)).toBe(21.8);
     expect(legs.reduce((sum, row) => sum + Number(row.credit), 0)).toBe(21.8);
+  });
+
+  it('restores the original FIFO slices over multiple credits at the exact issued cost', async () => {
+    const db = await freshDb();
+    const fx = await fixture(db, true);
+    for (const [index, quantity] of [1, 3, 1].entries()) {
+      const created = await createSalesReturn(db, SCOPE, {
+        docNo: `RMA-FIFO-${index}`, deliveryId: fx.posted.deliveryId!, invoiceId: fx.posted.invoiceId,
+        warehouseId: fx.location.id, returnDate: '2024-06-02', reason: 'Returned for restock',
+        lines: [{ deliveryLineId: fx.deliveryLine.id, qty: quantity }],
+      });
+      await receiveAndCreditSalesReturn(db, SCOPE, created.id, {
+        creditDocNo: `CN-FIFO-${index}`, noteDate: '2024-06-02',
+      });
+    }
+    const layers = await db.select().from(stockValuationLayer).orderBy(asc(stockValuationLayer.id));
+    expect(layers.map(row => [row.value, row.remainingQty, row.remainingValue])).toEqual([
+      ['0.01', '2.0000', '0.01'], ['80.00', '8.0000', '80.00'], ['-30.01', null, null],
+      ['0.01', null, null], ['20.00', null, null], ['10.00', null, null],
+    ]);
+    const { data: [summary] } = await listStockValuationSummaryWithin(db, SCOPE, { cursor: 0 });
+    expect(summary).toMatchObject({ inventoryValue: '80.01', glValue: '80.01', difference: '0.00' });
   });
 
   it('prevents cumulative over-return and rolls the second request back', async () => {

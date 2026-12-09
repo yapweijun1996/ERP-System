@@ -1,3 +1,4 @@
+import { actionDefinitionFor } from './actions';
 import { listReplenishmentWithin } from '../modules/inventory/replenishment';
 import { listDefaultWarehouseWithin } from '../modules/inventory/warehouse';
 import { listStockValuationSummaryWithin, listStockValuationWithin } from '../modules/inventory/valuation';
@@ -686,6 +687,8 @@ for (const [resource, definition] of Object.entries(RESOURCE_DEFINITIONS)) {
   for (const action of definition.allowedActions) {
     registerRoutePermission(canonicalPermissionForResource(resource, action, definition.readPermission));
     registerRoutePermission(canonicalPermissionForAction(resource, action, definition.readPermission));
+    const actionPermission = actionDefinitionFor(resource, action)?.permission;
+    if (actionPermission) registerRoutePermission(canonicalPermissionForAction(resource, action, actionPermission));
   }
 }
 

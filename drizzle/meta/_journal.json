@@ -876,6 +876,13 @@
       "when": 1796824939894,
       "tag": "0124_free_marten_broadcloak",
       "breakpoints": true
+    },
+    {
+      "idx": 125,
+      "version": "7",
+      "when": 1796834817816,
+      "tag": "0125_inventory_fifo",
+      "breakpoints": true
     }
   ]
 }

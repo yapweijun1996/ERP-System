@@ -2,6 +2,7 @@
 // deduct stock_level + append stock_movement atomically, with a row lock so concurrent
 // issues cannot over-sell. See docs/DATA_MODEL.md §4.
 import { and, eq, sql } from 'drizzle-orm';
+import Decimal from 'decimal.js';
 import type { DB } from '../../data/db';
 import type { Scope } from '../../data/repo';
 import { lockValuationWithin, recordValuationWithin, type MovementValuation } from './valuation';
@@ -77,8 +78,9 @@ async function seedLegacyUntrackedLocation(
  * MUST be called inside a transaction (so a failure rolls the whole unit of work back).
  */
 export async function issueStockWithin(exec: DB, scope: Scope, args: IssueArgs) {
-  if (!Number.isFinite(args.qty) || args.qty <= 0) {
-    throw new RangeError('Stock issue quantity must be greater than zero');
+  const qty = Number.isFinite(args.qty) ? new Decimal(args.qty).toDecimalPlaces(4).toNumber() : 0;
+  if (!Number.isFinite(qty) || qty <= 0) {
+    throw new RangeError('Stock issue quantity must be greater than zero at four decimal places');
   }
   const valuation = await lockValuationWithin(exec, scope, args.productId);
   const [level] = await exec
@@ -93,11 +95,12 @@ export async function issueStockWithin(exec: DB, scope: Scope, args: IssueArgs) 
     .for('update'); // ← row lock: a concurrent issuer waits here until we commit
 
   const available = level ? Number(level.qty) : 0;
-  if (!level || available < args.qty) {
-    throw new InsufficientStockError(args.productId, available, args.qty); // → ROLLBACK
+  if (!level || available < qty) {
+    throw new InsufficientStockError(args.productId, available, qty); // → ROLLBACK
   }
   const tracking = await resolveTrackingWithin(exec, scope, {
     ...args,
+    qty,
     direction: 'out',
   });
   if (tracking.trackingType === 'none') {
@@ -119,16 +122,16 @@ export async function issueStockWithin(exec: DB, scope: Scope, args: IssueArgs) 
     eq(stockLocationBalance.trackingKey, tracking.trackingKey),
   )).for('update');
   const locationAvailable = location ? Number(location.qty) : 0;
-  if (!location || locationAvailable < args.qty) {
-    throw new InsufficientStockError(args.productId, locationAvailable, args.qty);
+  if (!location || locationAvailable < qty) {
+    throw new InsufficientStockError(args.productId, locationAvailable, qty);
   }
 
   await exec
     .update(stockLevel)
-    .set({ qty: sql`${stockLevel.qty} - ${args.qty}`, updatedAt: sql`now()` })
+    .set({ qty: sql`${stockLevel.qty} - ${qty}`, updatedAt: sql`now()` })
     .where(and(eq(stockLevel.masterFn, scope.masterFn), eq(stockLevel.companyFn, scope.companyFn), eq(stockLevel.id, level.id)));
   await exec.update(stockLocationBalance).set({
-    qty: sql`${stockLocationBalance.qty} - ${args.qty}`,
+    qty: sql`${stockLocationBalance.qty} - ${qty}`,
     updatedAt: sql`now()`,
   }).where(and(
     eq(stockLocationBalance.masterFn, scope.masterFn), eq(stockLocationBalance.companyFn, scope.companyFn),
@@ -146,7 +149,7 @@ export async function issueStockWithin(exec: DB, scope: Scope, args: IssueArgs) 
       lotId: tracking.lotId,
       serialId: tracking.serialId,
       movementGroup: args.movementGroup ?? null,
-      qty: String(args.qty),
+      qty: String(qty),
       direction: 'out',
       refType: args.refType ?? null,
       refId: args.refId ?? null,
@@ -154,14 +157,14 @@ export async function issueStockWithin(exec: DB, scope: Scope, args: IssueArgs) 
     .returning({ id: stockMovement.id });
   await setSerialMovementStatus(exec, scope, tracking.serialId, 'out');
   const value = await recordValuationWithin(exec, scope, valuation, {
-    ...args, movementId: mv.id, qty: -args.qty,
+    ...args, movementId: mv.id, qty: -qty,
   });
 
   return {
     movementId: mv.id,
     value,
-    remaining: available - args.qty,
-    locationRemaining: locationAvailable - args.qty,
+    remaining: available - qty,
+    locationRemaining: locationAvailable - qty,
   };
 }
 
@@ -171,8 +174,9 @@ export async function issueStockWithin(exec: DB, scope: Scope, args: IssueArgs) 
  * surrounding business transaction.
  */
 export async function receiveStockWithin(exec: DB, scope: Scope, args: ReceiveArgs) {
-  if (!Number.isFinite(args.qty) || args.qty <= 0) {
-    throw new RangeError('Stock receipt quantity must be greater than zero');
+  const qty = Number.isFinite(args.qty) ? new Decimal(args.qty).toDecimalPlaces(4).toNumber() : 0;
+  if (!Number.isFinite(qty) || qty <= 0) {
+    throw new RangeError('Stock receipt quantity must be greater than zero at four decimal places');
   }
   const valuation = await lockValuationWithin(exec, scope, args.productId);
   await exec.insert(stockLevel)
@@ -196,6 +200,7 @@ export async function receiveStockWithin(exec: DB, scope: Scope, args: ReceiveAr
   if (!current) throw new Error('Stock projection could not be initialized');
   const tracking = await resolveTrackingWithin(exec, scope, {
     ...args,
+    qty,
     direction: 'in',
     serialReentry: args.refType === 'stock_transfer' || args.refType === 'sales_return',
   });
@@ -207,7 +212,7 @@ export async function receiveStockWithin(exec: DB, scope: Scope, args: ReceiveAr
     });
   }
   await exec.update(stockLevel).set({
-    qty: sql`${stockLevel.qty} + ${args.qty}`,
+    qty: sql`${stockLevel.qty} + ${qty}`,
     updatedAt: sql`now()`,
   }).where(and(eq(stockLevel.masterFn, scope.masterFn), eq(stockLevel.companyFn, scope.companyFn), eq(stockLevel.id, current.id)));
   const [location] = await exec.insert(stockLocationBalance).values({
@@ -219,7 +224,7 @@ export async function receiveStockWithin(exec: DB, scope: Scope, args: ReceiveAr
     trackingKey: tracking.trackingKey,
     lotId: tracking.lotId,
     serialId: tracking.serialId,
-    qty: String(args.qty),
+    qty: String(qty),
   }).onConflictDoUpdate({
     target: [
       stockLocationBalance.masterFn,
@@ -230,7 +235,7 @@ export async function receiveStockWithin(exec: DB, scope: Scope, args: ReceiveAr
       stockLocationBalance.trackingKey,
     ],
     set: {
-      qty: sql`${stockLocationBalance.qty} + ${args.qty}`,
+      qty: sql`${stockLocationBalance.qty} + ${qty}`,
       updatedAt: sql`now()`,
     },
   }).returning({ qty: stockLocationBalance.qty });
@@ -244,18 +249,18 @@ export async function receiveStockWithin(exec: DB, scope: Scope, args: ReceiveAr
     lotId: tracking.lotId,
     serialId: tracking.serialId,
     movementGroup: args.movementGroup ?? null,
-    qty: String(args.qty),
+    qty: String(qty),
     direction: 'in',
     refType: args.refType ?? null,
     refId: args.refId ?? null,
   }).returning({ id: stockMovement.id });
   await setSerialMovementStatus(exec, scope, tracking.serialId, 'in');
-  const value = await recordValuationWithin(exec, scope, valuation, { ...args, movementId: mv.id });
+  const value = await recordValuationWithin(exec, scope, valuation, { ...args, movementId: mv.id, qty });
 
   return {
     movementId: mv.id,
     value,
-    remaining: Number(current.qty) + args.qty,
+    remaining: Number(current.qty) + qty,
     locationRemaining: Number(location.qty),
   };
 }

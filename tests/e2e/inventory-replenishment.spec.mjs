@@ -23,7 +23,8 @@ async function waitForPreview() {
   throw new Error('Vite preview did not start');
 }
 
-async function runJourney(browser, width) {
+async function runJourney(browser, width, method) {
+  const fifo = method === 'fifo';
   const context = await browser.newContext({ viewport: { width, height: 900 }, serviceWorkers: 'block' });
   const page = await context.newPage();
   page.setDefaultTimeout(timeout);
@@ -44,6 +45,7 @@ async function runJourney(browser, width) {
   };
   try {
     await page.addInitScript(() => {
+      if (localStorage.getItem('aria-demo-auth')) return;
       localStorage.setItem('aria-setup-wizard-complete', '1');
       localStorage.setItem('aria-active-company-fn', 'C-SG');
       localStorage.setItem('aria-active-user-email', 'admin@acme.co');
@@ -56,14 +58,56 @@ async function runJourney(browser, width) {
     await page.waitForFunction(() => window.ErpSystemData?.mode === 'pglite' || window.__ERP_DEMO_FAILURE__);
     assert.equal(await page.evaluate(() => window.__ERP_DEMO_FAILURE__?.code ?? null), null);
     await screen('inv-valuation').locator('[data-list-route="inv-valuation"]').waitFor();
+    if (fifo) {
+      stage = 'switch empty company to FIFO';
+      await page.evaluate(async () => {
+        const api = window.ErpSystemData;
+        const email = 'inventory-owner@example.test';
+        const password = 'Fictional-inventory-owner';
+        const company = await api.completeSetup({
+          companyName: 'Inventory Test', organizationCode: 'INVENTORY-QA', country: 'SG',
+          adminName: 'Inventory Test Owner', adminUsername: 'inventory-owner',
+          adminEmail: email, adminPassword: password,
+          moduleKeys: api.setupModuleCatalog().filter(module => module.available).map(module => module.key),
+        });
+        await api.login(email, password);
+        await api.create('inventory/warehouses', { code: 'FIFO-MAIN', name: 'FIFO Main Warehouse' });
+        await api.create('inventory/warehouses', { code: 'FIFO-RESERVE', name: 'FIFO Reserve Warehouse' });
+        await api.create('sales/customers', { code: 'FIFO-BUYER', name: 'FIFO Customer' });
+        // Seed an explicit business approval grant for the disposable test actor.
+        await api.db.transaction(async tx => {
+          const scope = [company.masterFn, company.companyFn];
+          await tx.query(
+            'insert into supplier (master_fn, company_fn, code, name) values ($1, $2, $3, $4)',
+            [...scope, 'FIFO-VENDOR', 'FIFO Supplier'],
+          );
+          const { rows: [role] } = await tx.query(
+            "insert into role (master_fn, company_fn, name) values ($1, $2, 'Inventory test approver') returning role_id",
+            scope,
+          );
+          await tx.query(
+            "insert into role_permission (master_fn, role_id, permission_key) values ($1, $2, 'purchasing.approve'), ($1, $2, 'sales.approve')",
+            [company.masterFn, role.role_id],
+          );
+          await tx.query('insert into user_company_role (user_id, company_fn, role_id) values ($1, $2, $3)',
+            [company.userId, company.companyFn, role.role_id]);
+        });
+      });
+      await go('inv-valuation');
+      await screen('inv-valuation').getByRole('button', { name: 'Costing method', exact: true }).click();
+      await field('method').selectOption('fifo');
+      await page.getByRole('button', { name: 'Save costing method', exact: true }).click();
+      await screen('inv-valuation').locator('[data-list-kpis]').getByText('First in, first out (FIFO)', { exact: true }).waitFor();
+    }
+
     stage = 'seed test records';
-    const fixture = await page.evaluate(async () => {
+    const fixture = await page.evaluate(async fifo => {
       const api = window.ErpSystemData;
       const [warehouses, customers, suppliers] = await Promise.all([
         api.list('inventory/warehouses'), api.list('sales/customers'), api.list('purchasing/suppliers'),
       ]);
-      const main = warehouses.data.find(row => row.code === 'WH-SALES');
-      const reserve = warehouses.data.find(row => row.code === 'DEMO-SG-RESERVE');
+      const main = warehouses.data.find(row => row.code === (fifo ? 'FIFO-MAIN' : 'WH-SALES'));
+      const reserve = warehouses.data.find(row => row.code === (fifo ? 'FIFO-RESERVE' : 'DEMO-SG-RESERVE'));
       const vendor = suppliers.data.find(row => row.code === 'SUPP1') ?? suppliers.data[0];
       const item = (await api.create('inventory/products', {
         sku: 'INV-E2E', name: 'Inventory journey item', uom: 'unit', category: 'Components',
@@ -79,7 +123,7 @@ async function runJourney(browser, width) {
         main: main.id, reserve: reserve.id, vendorId: vendor.id, itemId: item.id,
         purchaseId: order.id, customerId: customers.data[0].id,
       };
-    });
+    }, fifo);
 
     stage = 'warehouse pickers';
     await go('new-purchase-order');
@@ -126,6 +170,22 @@ async function runJourney(browser, width) {
     await rowWith('stock-transfers', 'INV-E2E').getByText('Completed', { exact: true }).waitFor();
     await checkLayout();
 
+    if (fifo) {
+      stage = 'receive a newer FIFO layer';
+      await page.evaluate(async ({ vendorId, itemId, reserve }) => {
+        const api = window.ErpSystemData;
+        const order = (await api.create('purchasing/purchase-orders', {
+          docNo: 'PO-FIFO-NEWER', supplierId: vendorId, warehouseId: reserve,
+          orderDate: '2026-07-28', currency: 'SGD',
+          lines: [{ productId: itemId, qty: 2, unitCost: 12, taxCode: 'SR' }],
+        })).data;
+        await api.action('purchasing/purchase-orders', order.id, 'approve', { note: 'FIFO test approval' });
+        await api.action('purchasing/purchase-orders', order.id, 'receive', {
+          warehouseId: reserve, docNo: 'GR-FIFO-NEWER', receivedDate: '2026-07-28',
+        });
+      }, fixture);
+    }
+
     stage = 'deliver';
     const salesOrderId = await page.evaluate(async ({ itemId, customerId, reserve }) => {
       const api = window.ErpSystemData;
@@ -141,7 +201,8 @@ async function runJourney(browser, width) {
     assert.equal(await page.locator('[data-so-warehouse]').inputValue(), String(fixture.reserve));
     await page.locator('[data-act="confirm-order"]').click();
     await page.locator('[data-so-delivery]').click();
-    await screen('delivery-order').getByText('Singapore Reserve Warehouse', { exact: true }).first().waitFor();
+    await screen('delivery-order').getByText(fifo ? 'FIFO Reserve Warehouse' : 'Singapore Reserve Warehouse',
+      { exact: true }).first().waitFor();
     await checkLayout();
     const deliveryJournal = await page.evaluate(async orderId => {
       const api = window.ErpSystemData;
@@ -154,14 +215,16 @@ async function runJourney(browser, width) {
 
     stage = 'valuation';
     await go('inv-valuation');
-    const main = rowWith('inv-valuation', 'INV-E2E').filter({ hasText: 'WH-SALES' });
-    const reserve = rowWith('inv-valuation', 'INV-E2E').filter({ hasText: 'DEMO-SG-RESERVE' });
+    const main = rowWith('inv-valuation', 'INV-E2E').filter({ hasText: fifo ? 'FIFO-MAIN' : 'WH-SALES' });
+    const reserve = rowWith('inv-valuation', 'INV-E2E').filter({ hasText: fifo ? 'FIFO-RESERVE' : 'DEMO-SG-RESERVE' });
     await main.getByText('6', { exact: true }).waitFor();
-    await reserve.getByText('3', { exact: true }).waitFor();
-    await reserve.getByText(/8\.00$/).waitFor();
-    assert.match(await main.innerText(), /48\.00/);
-    assert.match(await reserve.innerText(), /24\.00/);
+    await reserve.getByText(fifo ? '5' : '3', { exact: true }).waitFor();
+    await main.getByText(fifo ? /52\.36$/ : /48\.00$/).waitFor();
+    await reserve.getByText(fifo ? /43\.64$/ : /24\.00$/).waitFor();
+    const reconcile = screen('inv-valuation').locator('[data-list-kpis] .so-kpi').filter({ hasText: 'Reconciliation difference' });
+    await reconcile.getByText(/0\.00$/).waitFor();
     const summary = await page.evaluate(async () => (await window.ErpSystemData.list('inventory/valuation-summary')).data[0]);
+    assert.equal(summary.method, method);
     assert.equal(summary.difference, '0.00');
     assert.equal(Number(summary.inventoryValue), Number(summary.glValue));
     await checkLayout();
@@ -172,7 +235,7 @@ async function runJourney(browser, width) {
     for (const [key, id] of [['productId', fixture.itemId], ['warehouseId', fixture.reserve], ['supplierId', fixture.vendorId]]) {
       await field(key).selectOption(String(id));
     }
-    for (const [key, value] of [['minQty', '5'], ['maxQty', '11'], ['multipleQty', '5'], ['unitCost', '8']]) {
+    for (const [key, value] of [['minQty', fifo ? '7' : '5'], ['maxQty', fifo ? '13' : '11'], ['multipleQty', '5'], ['unitCost', '8']]) {
       await field(key).fill(value);
     }
     await page.locator('[data-master-editor-save]').click();
@@ -200,12 +263,12 @@ async function runJourney(browser, width) {
     await rowWith('purchase-orders', drafts[0].docNo).waitFor();
     await checkLayout();
     assert.deepEqual(errors, []);
-    console.log(`PASS ${width}px: receive 10 → transfer 4 → deliver 1 → valuation 48 + 24, GL difference 0 → draft PO 10; console errors 0`);
+    console.log(`PASS ${width}px ${method}: receipt, transfer, delivery at 8.00, GL difference 0.00, draft PO 10; console errors 0`);
   } catch (error) {
-    console.error(`Inventory journey ${width}px failed at ${stage} (${page.url()})`, errors, await page.evaluate(() => ({
+    console.error(`Inventory journey ${width}px ${method} failed at ${stage} (${page.url()})`, errors, await page.evaluate(() => ({
       mode: window.ErpSystemData?.mode,
       screen: document.querySelector('#viewRoot')?.dataset.screenRoute,
-      text: document.body.innerText.slice(0, 600),
+      text: document.querySelector('#viewRoot')?.innerText.slice(0, 800),
     })));
     throw error;
   } finally {
@@ -217,7 +280,9 @@ try {
   await waitForPreview();
   const browser = await chromium.launch({ headless: true });
   try {
-    for (const width of [1440, 375]) await runJourney(browser, width);
+    for (const width of [1440, 375]) {
+      for (const method of ['average', 'fifo']) await runJourney(browser, width, method);
+    }
   } finally {
     await browser.close();
   }

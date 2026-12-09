@@ -2010,7 +2010,7 @@ not a production migration or release.
 
 ## Perpetual inventory valuation
 
-The current Company selects standard or moving weighted-average costing. The
+The Company selects standard, moving weighted-average, or FIFO costing. The
 policy can change when Company on-hand is zero. A stock command locks the product
 pool, appends a signed valuation layer with its movement, and updates the pool in
 the same transaction. Receipts debit Inventory (1400), credit GRNI (2115) for
@@ -2018,6 +2018,18 @@ acquisition cost including governed non-recoverable tax, and post standard cost
 differences to Inventory Variance (5800). Invoices tied to valued receipts clear
 GRNI. Deliveries debit COGS (5000) and credit Inventory. Transfers carry the exact
 same cents into the destination without a GL journal.
+
+FIFO uses one receipt queue per Company and product, ordered by layer ID under
+the product valuation lock. Each receipt holds its remaining quantity and value
+in cents. An issue records the contributing slices and fully clears the residual
+value when it exhausts a receipt. Transfers carry a balanced pair of valuation
+facts and preserve the original FIFO queue. Under FIFO, a sales return linked to
+a FIFO issue restores its original slices at their posted cost and age. A supplier return
+against a FIFO receipt withdraws from that receipt and requires enough of its
+layer quantity. Historical returns without FIFO source facts use the active
+costing policy. FIFO landed costs capitalize the open share of each referenced
+receipt line and charge the rest to COGS. Imported FIFO opening stock uses
+the supplied opening unit cost and the existing separate GL opening import.
 
 The valuation report allocates the product's company-wide pool by warehouse
 quantity and compares the total to account 1400. Retained databases preserve

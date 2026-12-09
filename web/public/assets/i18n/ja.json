@@ -1930,6 +1930,7 @@
   "inv.cost.method": "原価計算方法",
   "inv.cost.standard": "標準原価",
   "inv.cost.average": "加重平均",
+  "inv.cost.fifo": "先入先出法（FIFO）",
   "inv.cost.emptyRequired": "手持在庫がゼロの場合に原価計算方法を変更できます。",
   "inv.cost.save": "原価計算方法を保存",
   "inv.cost.saveError": "原価計算方法を保存できませんでした。",

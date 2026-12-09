@@ -6,6 +6,11 @@ post their balanced inventory journals in the stock transaction. Supplier invoic
 clear GRNI for valued receipts. The reconciliation explicitly reports historical
 differences on retained Demo databases.
 
+TASK-291 adds Company-wide FIFO costing with receipt balances in quantity and
+cents, exact-cost sales returns, receipt-specific supplier returns and landed
+costs, and a preserved queue across warehouse transfers. The method picker
+supports FIFO when Company on-hand is zero.
+
 TASK-289 adds persisted PO/SO warehouse selection, warehouse and location
 creation, and a transfer register. Existing receipt and confirmation workflows
 default to the document warehouse, with the Company default as a fallback.

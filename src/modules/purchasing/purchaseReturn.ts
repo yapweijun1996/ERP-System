@@ -323,7 +323,10 @@ export async function shipAndCreditPurchaseReturnWithin(
       binId: selection?.binId,
       lotId: selection?.lotId,
       serialId: selection?.serialId,
-      valuation: { journalRef: creditDocNo },
+      valuation: {
+        journalRef: creditDocNo,
+        purchaseReceipt: { id: header.goodsReceiptId, lineId: line.purchaseOrderLineId },
+      },
       refType: 'purchase_return',
       refId: header.id,
       movementGroup: `purchase-return:${header.id}`,

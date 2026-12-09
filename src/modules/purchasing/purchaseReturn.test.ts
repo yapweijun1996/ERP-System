@@ -3,7 +3,10 @@ import { describe, expect, it } from 'vitest';
 import type { DB } from '../../data/db';
 import {
   account,
+  company,
+  currency,
   glEntry,
+  master,
   product,
   purchaseOrderLine,
   purchaseReturn,
@@ -18,7 +21,8 @@ import {
 } from '../../data/schema';
 import { freshDb, TEST_SCOPE as SCOPE } from '../../test/helpers';
 import { markPurchaseOrderApprovedForFixture } from '../../test/purchasing';
-import { getStockQty, issueStock } from '../inventory/stock';
+import { getStockQty, issueStock, receiveStock } from '../inventory/stock';
+import { listStockValuationSummaryWithin, setInventoryCostingWithin } from '../inventory/valuation';
 import { createPurchaseOrder } from './createPurchaseOrder';
 import { postSupplierInvoice } from './postSupplierInvoice';
 import {
@@ -29,7 +33,7 @@ import {
 } from './purchaseReturn';
 import { receiveGoods } from './receiveGoods';
 
-async function fixture(db: DB, suffix = '1') {
+async function fixture(db: DB, suffix = '1', fifo = false) {
   const [item] = await db.insert(product).values({
     masterFn: SCOPE.masterFn,
     companyFn: SCOPE.companyFn,
@@ -72,6 +76,16 @@ async function fixture(db: DB, suffix = '1') {
     { masterFn: SCOPE.masterFn, companyFn: SCOPE.companyFn, code: '1200', name: 'Input Tax', type: 'asset' },
     { masterFn: SCOPE.masterFn, companyFn: SCOPE.companyFn, code: '2100', name: 'Accounts Payable', type: 'liability' },
   ]).onConflictDoNothing();
+  if (fifo) {
+    await db.insert(master).values({ masterFn: SCOPE.masterFn, name: 'Purchase Group', loginCode: 'PURCHASE' });
+    await db.insert(currency).values({ code: 'SGD', name: 'Singapore Dollar', symbol: 'S$' });
+    await db.insert(company).values({ ...SCOPE, name: 'Purchase company', currency: 'SGD', country: 'SG', taxRegime: 'GST' });
+    await db.transaction(tx => setInventoryCostingWithin(tx, SCOPE, 'fifo'));
+    await receiveStock(db, SCOPE, {
+      productId: item.id, warehouseId: location.id, qty: 20,
+      valuation: { acquisitionValue: '40.00', offset: '2115', journalRef: 'GR-OLDER-RECEIPT' },
+    });
+  }
   const order = await createPurchaseOrder(db, SCOPE, {
     docNo: `PO-RETURN-${suffix}`,
     supplierId: vendor.id,
@@ -165,6 +179,25 @@ describe('purchase return and supplier credit note', () => {
     const [sourceInvoice] = await db.select({ status: supplierInvoice.status })
       .from(supplierInvoice).where(eq(supplierInvoice.id, fx.invoiceId));
     expect(sourceInvoice.status).toBe('unpaid');
+  });
+
+  it('credits the selected FIFO receipt instead of the older stock on hand', async () => {
+    const db = await freshDb();
+    const fx = await fixture(db, 'FIFO', true);
+    const request = await createPurchaseReturn(db, SCOPE, {
+      docNo: 'PRET-FIFO', goodsReceiptId: fx.receiptId, supplierInvoiceId: fx.invoiceId,
+      returnDate: '2024-06-06', reason: 'Return selected receipt',
+      lines: [{ purchaseOrderLineId: fx.orderLineId, qty: 2 }],
+    });
+    await shipAndCreditPurchaseReturn(db, SCOPE, request.id, {
+      creditDocNo: 'SCN-FIFO', noteDate: '2024-06-06',
+    });
+    const inventory = await db.select({ credit: glEntry.credit }).from(glEntry)
+      .innerJoin(account, eq(glEntry.accountId, account.id))
+      .where(and(eq(account.code, '1400'), eq(glEntry.journalRef, 'SCN-FIFO')));
+    expect(inventory).toEqual([{ credit: '12.25' }]);
+    const { data: [summary] } = await listStockValuationSummaryWithin(db, SCOPE, { cursor: 0 });
+    expect(summary).toMatchObject({ inventoryValue: '150.25', glValue: '150.25', difference: '0.00' });
   });
 
   it('prevents cumulative over-return and rejects duplicate source lines', async () => {

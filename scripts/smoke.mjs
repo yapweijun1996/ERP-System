@@ -707,10 +707,10 @@ async function checkViewport(browser, viewport) {
         'select country, currency, tax_regime, locale from company where master_fn=$1 and company_fn=$2',
         ['M1', setup.companyFn],
       )).rows[0];
-      const setupAccountCount = Number((await adapter.db.query(
-        'select count(*)::int as n from account where master_fn=$1 and company_fn=$2',
+      const setupAccounts = (await adapter.db.query(
+        'select code from account where master_fn=$1 and company_fn=$2 order by code',
         ['M1', setup.companyFn],
-      )).rows[0].n);
+      )).rows.map(row => row.code);
       const setupAdmin = (await adapter.db.query(
         `select app_user.username, app_user.password_hash, app_user.language,
                 master.login_code,
@@ -809,7 +809,7 @@ async function checkViewport(browser, viewport) {
           && setupCompany?.currency === 'MYR'
           && setupCompany?.tax_regime === 'SST'
           && setupCompany?.locale === 'vi'
-          && setupAccountCount === 11
+          && setupAccounts.join(',') === '1100,1200,1400,1450,2100,2115,2200,2300,3000,4000,5000,5800'
           && setupAdmin?.username === 'smoke.admin'
           && setupAdmin?.login_code === 'SMOKE-ORG'
           && Number(setupAdmin?.role_count) === 1
