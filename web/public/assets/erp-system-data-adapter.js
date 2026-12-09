@@ -234,9 +234,11 @@
       seeded = m.rows[0].n > 0;
     }
     if (!seeded) {
-      var schema = await fetchSql('erp-system-schema.sql');
+      var [schema, txn] = await Promise.all([
+        fetchSql('erp-system-schema.sql'),
+        fetchSql('erp-system-demo-txn.sql'),
+      ]);
       await state.runtime.assertDemoSchemaAsset('erp-system-schema.sql',schema);
-      var txn = await fetchSql('erp-system-demo-txn.sql');
       await state.runtime.initializeDemoDatabase(db,async function(tx){
         await execBootStatement(tx, 'erp-system-schema.sql', schema);
         try { await state.runtime.commands.seedDemo(state.runtime.createOrm(tx)); }
@@ -1265,8 +1267,12 @@
       reportBootProgress(12,'Preparing base demo records','Creating the canonical sample schema when needed…','loading');
       await runtime.preflightDemoBootstrap(db);
       var freshlySeeded = await ensureSeeded(db);
-      reportBootProgress(28,'Checking database compatibility','Applying safe local schema migrations…','loading');
-      await runtime.upgradeDemoSchema(db,ensureSchemaUpToDate);
+      // Fresh initialization already verified the current structural identity
+      // inside the transaction that installed the checked schema asset.
+      if(!freshlySeeded){
+        reportBootProgress(28,'Checking database compatibility','Applying safe local schema migrations…','loading');
+        await runtime.upgradeDemoSchema(db,ensureSchemaUpToDate);
+      }
       // Table/column presence and version markers do not prove ON CONFLICT arbiters exist.
       await runtime.ensureDemoUniqueIndexes(db);
       await optionalTopUp('ensureDemoDrafts',function(){ return ensureDemoDrafts(db); },freshlySeeded);
@@ -1291,7 +1297,7 @@
       await optionalTopUp('ensureSalesPricingFixture',function(){ return ensureSalesPricingFixture(db); },freshlySeeded);
       await optionalTopUp('ensureSalesCreditFixture',function(){ return ensureSalesCreditFixture(db); },freshlySeeded);
       reportBootProgress(98,'Reading demo workspace','Preparing the sign-in screen…','loading');
-      var payload = await readPayload(db);
+      var payload = await db.transaction(readPayload);
       if (!payload.master) throw new Error('PGlite payload empty (no master row)');
       var wasFallback = appliedMode === 'fallback';
       state.initialized = true;
@@ -1349,7 +1355,9 @@
      Call after any write so the next render shows fresh data. */
   async function refresh(){
     if (!state.initialized || !state.db) return null;
-    var payload = await readPayload(state.db);
+    // Use one PGlite transaction for the scoped read instead of synchronizing
+    // the browser filesystem after each standalone query.
+    var payload = await state.db.transaction(readPayload);
     applyData(payload, 'pglite');
     return payload;
   }

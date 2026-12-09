@@ -19,10 +19,22 @@ try {
   // Real unmodified first boot: no setup/session flags or response fixtures.
   const fresh = await context('allow');
   const page = await fresh.newPage();
+  await page.addInitScript(() => {
+    window.observedDemoBootProgress = [];
+    window.addEventListener('erp:demo-progress', event => window.observedDemoBootProgress.push(event.detail.progress));
+  });
   page.on('console', message => { if (['error', 'warning'].includes(message.type())) console.log('browser', message.text()); });
   page.on('pageerror', error => console.log('pageerror', error.message));
   await page.goto(url, { waitUntil: 'domcontentloaded' });
   await ready(page);
+  const freshIdentity = await page.evaluate(async () => {
+    const db = window.ErpSystemData.db;
+    const marker = (await db.query('select max(version) as version from "_erp_demo_migration"')).rows[0].version;
+    const identity = (await db.query('select version from "_erp_demo_schema_identity" where version=$1', [marker])).rows[0]?.version;
+    return { marker, identity, progress: window.observedDemoBootProgress };
+  });
+  assert.ok(freshIdentity.marker > 0 && freshIdentity.identity === freshIdentity.marker, 'fresh boot records the validated schema identity');
+  assert.ok(!freshIdentity.progress.includes(28), 'fresh boot skips the retained database upgrade');
   assert.equal(await page.evaluate(() => typeof window.ErpSystemData.ready?.then), 'function', 'preserve the existing adapter readiness Promise contract');
   assert.equal(await page.evaluate(() => localStorage.getItem('aria-setup-wizard-complete')), null);
   const entryLabels = { en: 'Open the complete sample demo', zh: '打开完整示例演示', ms: 'Buka demo contoh lengkap', ja: '完全なサンプルデモを開く', vi: 'Mở bản demo mẫu đầy đủ' };
@@ -46,6 +58,7 @@ try {
   });
   await page.reload({ waitUntil: 'domcontentloaded' });
   await ready(page);
+  assert.ok(await page.evaluate(() => window.observedDemoBootProgress.includes(28)), 'retained boot still runs compatibility checks');
   await page.locator('#loginShowcase').click();
   try { await page.locator('#globalSearch').waitFor({ timeout: 180000 }); }
   catch (error) {
