@@ -22,7 +22,9 @@
     ISSUER: endpoint('pomelo-issuer', 'https://app.pomelostem.com'),
     GATEWAY: endpoint('pomelo-gateway', 'https://gateway.pomelostem.com/v1'),
     FEATURE: appId,
-    SCOPES: Object.freeze(['pomelo.read']),
+    SCOPES: Object.freeze(['pomelo.read', 'pomelo.tickets.report']),
+    COMPANY_MCP_URL: meta('pomelo-company-mcp-url'),
+    COMPANY_MCP_COMPANY_ID: meta('pomelo-company-mcp-company-id'),
     BASE_PATH: basePath,
     MOCK: mock,
     // TK-1225: the issuer must accept satellite clients before standalone sign-in opens.

@@ -36,7 +36,12 @@ Pomelo company binding. That deployment exposes no satellite feedback flow.
   Agent bearer credential and an `X-Pomelo-Token` for its accountable owner.
   ERP uses the verified Pomelo token to select the company database and checks
   its subject binding against the active Agent grant owner. Submit uses
-  `product_case.submit` and read uses `product_case.read_own`. Reads return
+  `product_case.submit` and read uses `product_case.read_own` on `product/cases`.
+  Grant `kind`, `subject` and `body` for submit, plus `priority`, `pageUrl`
+  and `screenshots` for any optional inputs the Agent may send. Read fields
+  include `id`, `kind`, `subject`, `source`, `ticketId`, `ticketNumber`,
+  `ticketUrl`, `status`, and `createdAt`. Existing field allowlists must be
+  explicitly updated before they can cover the new inputs. Reads return
   only the Agent's own references, filtered to granted fields. No browser
   session, body-supplied identity, or receipt dispatcher participates.
 - Demo uses the same form, submission contract and reference storage in
@@ -57,9 +62,11 @@ The company endpoint is `${POMELO_ISSUER}/mcp/c/<company slug>`. Take
 absent from the documented account contract. Until it is provided, operators
 may configure `ERP_POMELO_COMPANY_MCP_URL` with a fixed company endpoint or
 a template using `{company_id}` (only when the ID is also the company slug)
-or `{company_slug}` (requires the verified field). Keep the endpoint on the
-issuer origin. Static Demo builds can supply the equivalent
-`pomelo-company-mcp-url` HTML setting. Request fields never control routing.
+or `{company_slug}` (requires the verified field). For a fixed endpoint without
+`company_slug`, pin the verified company ID in
+`ERP_POMELO_COMPANY_MCP_COMPANY_ID`. Keep the endpoint on the issuer origin.
+Static Demo builds can supply the equivalent `pomelo-company-mcp-url` and
+`pomelo-company-mcp-company-id` HTML settings. Request fields never control routing.
 
 Send explicit kind (`bug`, `feedback`, or `question`), subject (1–200),
 description (1–8000), optional page URL (up to 2000), and up to three PNG,
@@ -68,7 +75,7 @@ JPEG, or WebP screenshots (512 KiB each before base64). Priority is
 The API expects `Idempotency-Key` (16–128 safe ASCII characters). Reuse the
 same key and payload for retries. ERP reserves the key within the company,
 submitter and source, and replays the existing reference on success. A changed
-payload with the same key returns `409 feedback_idempotency_conflict`.
+normalized payload with the same key returns `409 feedback_idempotency_conflict`.
 ERP forwards a stable derived key in `Idempotency-Key` and uses it as the
 JSON-RPC request ID. It automatically retries a transport failure once with
 the same key. Crash recovery and ambiguous transport failures depend on Pomelo

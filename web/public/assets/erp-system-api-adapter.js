@@ -1029,6 +1029,15 @@
     create:create,
     update:update,
     action:action,
+    submitFeedback:function(input,key){
+      return apiRequest('feedback',{
+        method:'POST',body:input,
+        headers:{'X-Pomelo-Token':window.PomeloSession.getToken(),'Idempotency-Key':key},
+      });
+    },
+    listFeedback:function(before){
+      return apiRequest('feedback'+queryString(before?{before:before}:{}));
+    },
     productCases:productCases,
     productCase:productCase,
     transitionProductCase:transitionProductCase,

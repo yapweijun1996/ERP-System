@@ -37,7 +37,7 @@
   var PG_DATA_DIR = 'idb://erp-system-demo';
   var PG_IDB_NAME = '/pglite/erp-system-demo';
   var BOOT_TIMEOUT_MS = 45000;
-  var DEMO_SCHEMA_VERSION = 120;
+  var DEMO_SCHEMA_VERSION = 121;
   var DEMO_PACK_VERSION = '16';
   var DEMO_IMPERSONATOR_KEY = 'aria-demo-impersonator-email';
 
@@ -5267,7 +5267,24 @@
     },
   };
 
+  function feedbackSession(){
+    requireDemoDb();
+    var config=window.PomeloConfig;
+    return {
+      localUserId:Number(state.activeUserId),issuer:config.ISSUER,token:window.PomeloSession.getToken(),
+      template:config.COMPANY_MCP_URL,fixedCompanyId:config.COMPANY_MCP_COMPANY_ID,
+    };
+  }
+
   var adapter = {
+    submitFeedback:function(input,key){
+      var session=feedbackSession();
+      return state.runtime.feedback.submit(state.orm,{...SCOPE},session,input,key);
+    },
+    listFeedback:function(before){
+      var session=feedbackSession();
+      return state.runtime.feedback.list(state.orm,{...SCOPE},session,before);
+    },
     ready: ready,
     reset: reset,
     refresh: refresh,

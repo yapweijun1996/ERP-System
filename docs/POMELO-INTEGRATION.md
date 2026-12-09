@@ -29,8 +29,8 @@ for local UI checks. The mock company displays 25,000 points.
 
 Standalone sign-in uses authorization code with PKCE S256 and validates
 `state` before exchanging a code. The callback is the current origin plus the
-configured base path. The resource is `{issuer}/apps/erp` and the scope is
-`pomelo.read`. The client strips OAuth parameters from the history entry and
+configured base path. The resource is `{issuer}/apps/erp` and the scopes are
+`pomelo.read` and `pomelo.tickets.report`. The client strips OAuth parameters from the history entry and
 stores its own session at `erp.pomelo-session.v1` in localStorage. Refresh starts
 two minutes before expiry when the issuer supplies a refresh token. Sign-out
 clears the local session and attempts to revoke the refresh token, or the access
@@ -72,3 +72,11 @@ build retains its existing public Demo session and inference protocol.
 
 See [Hosting ERP on Pomelo Cloud Run](HOSTING-POMELO.md) for the root build,
 local smoke checks and the Cloud Run deploy command.
+
+
+## Product feedback
+
+Human and ERP Agent feedback uses the company's Pomelo `report_ticket` tool.
+ERP stores a scoped ticket reference. The [approved feedback spec](PRODUCT_FEEDBACK_PLAN.md)
+defines token and grant checks, company MCP URL configuration, draft behavior,
+privacy and the replay guarantees that need confirmation when TK-1225 goes live.

@@ -36,6 +36,24 @@ export async function getPomeloUser(db: DB, scope: Scope, userId: number): Promi
   return user ? { ...user, accountState: 'active', passwordChangeRequired: false } : null;
 }
 
+export function pomeloCompanyScope(companyId: string): Scope {
+  const companyDigest = hashSecret(companyId).slice(0, 26).toUpperCase();
+  return { masterFn: `M-P${companyDigest}`, companyFn: `C-P${companyDigest}` };
+}
+
+function pomeloSubjectKey(subject: string): string {
+  return `pomelo_subject:${hashSecret(subject)}`;
+}
+
+export async function getBoundPomeloUser(db: DB, scope: Scope, identity: PomeloIdentity) {
+  const [binding] = await db.select({ value: systemState.value }).from(systemState)
+    .where(eq(systemState.key, WORKSPACE_KEY)).limit(1);
+  if (binding?.value !== identity.company_id) return null;
+  const [subject] = await db.select({ value: systemState.value }).from(systemState)
+    .where(eq(systemState.key, pomeloSubjectKey(identity.sub))).limit(1);
+  return typeof subject?.value === 'number' ? getPomeloUser(db, scope, subject.value) : null;
+}
+
 export async function provisionPomeloIdentityWithin(
   tx: DB,
   identity: PomeloIdentity,
@@ -43,10 +61,9 @@ export async function provisionPomeloIdentityWithin(
 ): Promise<SessionData> {
   const { country, readOnly, requestId } = options;
   const templateKey = pomeloRoleTemplate(identity.role);
-  const companyDigest = hashSecret(identity.company_id).slice(0, 26).toUpperCase();
-  const scope = { masterFn: `M-P${companyDigest}`, companyFn: `C-P${companyDigest}` };
+  const scope = pomeloCompanyScope(identity.company_id);
   const subjectDigest = hashSecret(identity.sub);
-  const identityKey = `pomelo_subject:${subjectDigest}`;
+  const identityKey = pomeloSubjectKey(identity.sub);
   if (!readOnly) await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('erp:pomelo-provisioning', 0))`);
   await setTenantContext(tx, scope);
 
@@ -59,7 +76,7 @@ export async function provisionPomeloIdentityWithin(
     if (readOnly) throw workspaceUpdating();
     const [existing] = await tx.select({ masterFn: master.masterFn }).from(master).limit(1);
     if (existing) throw new PomeloAuthError(403, 'workspace_placement_mismatch', 'This workspace placement could not be verified.');
-    await insertMasterWithin(tx, { masterFn: scope.masterFn, name: identity.company_name, loginCode: `PM${companyDigest}` });
+    await insertMasterWithin(tx, { masterFn: scope.masterFn, name: identity.company_name, loginCode: `PM${scope.masterFn.slice(3)}` });
     await insertCompanyWithin(tx, { ...scope, name: identity.company_name, country, language: 'en' });
     await tx.insert(systemState).values({ key: WORKSPACE_KEY, value: identity.company_id });
   }

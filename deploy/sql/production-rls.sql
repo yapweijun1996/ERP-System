@@ -92,7 +92,7 @@ DECLARE
     'tax_evidence_pack_legal_hold_event',
     'project', 'progress_claim', 'project_time_entry',
     'service_contract', 'service_ticket',
-    'product_case', 'product_case_evidence', 'product_case_event',
+    'product_case', 'product_case_evidence', 'product_case_event', 'feedback_reference',
     'payroll_run', 'payroll_run_line', 'payroll_leave_source', 'payroll_run_leave_source',
     'app_notification',
     'integration_connector',

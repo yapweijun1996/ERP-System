@@ -46,7 +46,7 @@ export interface AgentCredentialAuthenticator {
  * identity contract as an external adapter. Business authorization still
  * rechecks the principal, owner and grant after this lookup.
  */
-export function createDatabaseAgentCredentialAuthenticator(db: DB): AgentCredentialAuthenticator {
+export function createDatabaseAgentCredentialAuthenticator(db: DB, { trackUsage = true } = {}): AgentCredentialAuthenticator {
   return {
     async authenticate(input): Promise<AuthenticatedAgentIdentity | null> {
       const token = input.bearerToken?.trim();
@@ -80,8 +80,10 @@ export function createDatabaseAgentCredentialAuthenticator(db: DB): AgentCredent
           ))
           .limit(1);
         if (!row) return null;
-        await tx.update(agentCredential).set({ lastUsedAt: now, updatedAt: now })
-          .where(eq(agentCredential.id, row.credentialId));
+        if (trackUsage) {
+          await tx.update(agentCredential).set({ lastUsedAt: now, updatedAt: now })
+            .where(eq(agentCredential.id, row.credentialId));
+        }
         return {
           agentPrincipalId: row.agentPrincipalId,
           masterFn: row.masterFn,

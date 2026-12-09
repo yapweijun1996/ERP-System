@@ -73,6 +73,7 @@ const RESOURCE_FIELDS: Readonly<Record<string, readonly string[]>> = {
     'id', 'caseType', 'title', 'description', 'routeKey', 'referenceId',
     'status', 'resolution', 'resolutionCode', 'releaseRevision', 'verifiedAt',
     'version', 'createdAt', 'updatedAt', 'events', 'evidence', 'kind', 'summary', 'contentDigest',
+    'subject', 'source', 'ticketId', 'ticketNumber', 'ticketUrl', 'body', 'priority', 'pageUrl', 'screenshots',
   ],
 };
 

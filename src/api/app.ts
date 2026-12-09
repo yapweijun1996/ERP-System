@@ -146,6 +146,9 @@ export function createApp(platformDb: DB, options: AppOptions = {}): Express {
     if (webDist) res.setHeader('Content-Security-Policy', "frame-ancestors 'self' https://os.pomelostem.com");
     next();
   });
+  if (options.pomelo) {
+    app.use(['/api/feedback', '/api/agent/feedback'], express.json({ limit: '2200kb' }));
+  }
   app.use('/api/agent/cases', express.json({ limit: '8kb' }));
   app.use(express.json({ limit: '1mb' }));
 
@@ -155,6 +158,7 @@ export function createApp(platformDb: DB, options: AppOptions = {}): Express {
       res.json({ authMode: 'pomelo', sessionCookiePresent: Boolean(parseCookies(req.headers.cookie)[SESSION_COOKIE]) });
     });
     app.use('/api', options.pomelo.router, options.pomelo.gate);
+    app.use('/api/feedback', options.pomelo.feedback);
   }
 
 

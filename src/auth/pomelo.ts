@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 export interface PomeloIdentity {
   sub: string;
   company_id: string;
+  company_slug?: string;
   company_name: string;
   role: string;
   app_id: 'erp';
@@ -25,7 +26,7 @@ export class PomeloVerifier {
   private readonly cache = new Map<string, { expiresAt: number; identity: PomeloIdentity }>();
 
   constructor(
-    private readonly issuer = process.env.POMELO_ISSUER ?? 'https://app.pomelostem.com',
+    readonly issuer = process.env.POMELO_ISSUER ?? 'https://app.pomelostem.com',
     private readonly fetcher: typeof fetch = fetch,
     private readonly now: () => number = Date.now,
   ) {
@@ -64,6 +65,7 @@ export class PomeloVerifier {
     }
     const identity: PomeloIdentity = {
       app_id: body.app_id, sub: body.sub, company_id: body.company_id,
+      company_slug: typeof body.company_slug === 'string' ? body.company_slug : undefined,
       company_name: body.company_name, role: body.role, scopes: body.scopes,
       name: typeof body.name === 'string' ? body.name.trim().slice(0, 160) || undefined : undefined,
       credit: typeof body.credit === 'number' ? body.credit : undefined,

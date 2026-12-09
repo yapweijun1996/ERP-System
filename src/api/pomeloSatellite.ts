@@ -15,6 +15,8 @@ import { TenantPoolManager } from '../data/tenantPool';
 import { provisionDevTenant } from '../data/tenantProvisioning';
 import { getPomeloUser, provisionPomeloIdentityWithin } from '../modules/setup/pomeloProvisioning';
 import { apiError, context } from './http';
+import { createAgentFeedbackRouter, createFeedbackRouter } from './routes/feedback';
+import { createPomeloTicketClient } from '../modules/product/pomeloTicket';
 
 export interface PomeloSatelliteOptions {
   verifier?: PomeloVerifier;
@@ -22,6 +24,9 @@ export interface PomeloSatelliteOptions {
   pools?: TenantPoolManager;
   country?: 'SG' | 'MY';
   secureCookies?: boolean;
+  companyMcpUrl?: string;
+  companyMcpCompanyId?: string;
+  ticketFetch?: typeof fetch;
 }
 
 const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
@@ -32,6 +37,11 @@ function sessionCookie(req: Request): string | undefined {
 
 export function createPomeloSatellite(platformDb: DB, options: PomeloSatelliteOptions = {}) {
   const verifier = options.verifier ?? new PomeloVerifier();
+  const client = createPomeloTicketClient(verifier.issuer, {
+    template: options.companyMcpUrl ?? process.env.ERP_POMELO_COMPANY_MCP_URL,
+    fixedCompanyId: options.companyMcpCompanyId ?? process.env.ERP_POMELO_COMPANY_MCP_COMPANY_ID,
+    fetcher: options.ticketFetch,
+  });
   const resolver = options.resolver ?? createTenantPlacementResolver();
   const country = options.country ?? process.env.ERP_POMELO_DEFAULT_COUNTRY ?? 'SG';
   if (country !== 'SG' && country !== 'MY') throw new Error('ERP_POMELO_DEFAULT_COUNTRY must be SG or MY');
@@ -86,11 +96,21 @@ export function createPomeloSatellite(platformDb: DB, options: PomeloSatelliteOp
     res.json({ data: { ok: true }, meta: {} });
   });
 
+  router.use('/agent/feedback', createAgentFeedbackRouter({
+    verifier, client,
+    async resolveDb(identity, scope, write) {
+      const placement = await resolve(identity.company_id);
+      assertTenantAvailable(placement, write);
+      await migrate(placement, true);
+      return createPlacedDb(pools, placement, scope);
+    },
+  }));
+
   const gate: RequestHandler = async (req, res, next) => {
     const route = req.path.toLowerCase().replace(/\/+$/, '');
     // Legacy Platform/password endpoints and independent machine issuers have
     // their own authentication boundaries. The satellite is a human SSO realm.
-    if (/^\/(?:agent|mcp|platform|setup)(?:\/|$)/.test(route)
+    if (/^\/(?:agent|mcp|platform|setup|product-cases)(?:\/|$)/.test(route)
       || (/^\/auth(?:\/|$)/.test(route) && route !== '/auth/session')) {
       apiError(res, 404, 'route_not_found', 'API route not found.');
       return;
@@ -129,7 +149,7 @@ export function createPomeloSatellite(platformDb: DB, options: PomeloSatelliteOp
     run(tenantDb, next);
   };
 
-  return { db, router, gate, close: () => pools.close() };
+  return { db, router, gate, feedback: createFeedbackRouter(db, { verifier, client }), close: () => pools.close() };
 }
 
 export function sendPomeloError(res: import('express').Response, error: unknown): boolean {

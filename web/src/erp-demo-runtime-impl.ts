@@ -1,3 +1,4 @@
+import { createDemoFeedbackCommands, type DemoFeedbackSession } from '../../src/modules/product/demoFeedback';
 import { assertDemoSchemaAsset, ensureDemoMigrationIdentity, initializeDemoDatabase, preflightDemoBootstrap, upgradeDemoSchema } from '../../src/demo/migrationIdentity';
 import { ensureDemoUniqueIndexes } from '../../src/demo/schemaIntegrity';
 import { listOrganizationWithin, saveOrganizationWithin, assignEmployeeOrganizationWithin, OrganizationError, type OrganizationKind } from '../../src/modules/hr/organization';
@@ -571,7 +572,17 @@ const receiptIntentCommands = createAgentExecutionIntentCommands({
   isPackError: (error) => error instanceof CompanyReceiptPackError,
 });
 
+const demoFeedback = createDemoFeedbackCommands();
+
 export const erpDemoRuntime = Object.freeze({
+  feedback: {
+    submit(db: DemoOrm, scope: Scope, session: DemoFeedbackSession, input: unknown, key: string) {
+      return demoFeedback.submit(asDomainDb(db), scope, session, input, key);
+    },
+    list(db: DemoOrm, scope: Scope, session: DemoFeedbackSession, before?: number) {
+      return demoFeedback.list(asDomainDb(db), scope, session, before);
+    },
+  },
   openDatabase(dataDir: string) {
     const client = new PGlite(dataDir);
     return { client, orm: createOrm(client) };

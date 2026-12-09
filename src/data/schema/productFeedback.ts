@@ -166,3 +166,37 @@ export const productCaseEvent = pgTable('product_case_event', {
   check('ck_product_case_event_evidence', sql`${t.eventType} not in ('evidence_added', 'verified', 'verification_failed') or ${t.evidenceId} is not null`),
   check('ck_product_case_event_release', sql`${t.eventType} <> 'released' or (${t.releaseRevision} is not null and ${t.releaseRevision} ~ '^[a-f0-9]{40}$' and ${t.releaseProofDigest} is not null and ${t.releaseProofDigest} ~ '^[a-f0-9]{64}$')`),
 ]);
+
+// Satellite references carry no local triage state or submitted evidence.
+export const feedbackReference = pgTable('feedback_reference', {
+  id: bigint('id', { mode: 'number' }).generatedAlwaysAsIdentity().primaryKey(),
+  ...tenant,
+  source: text('source').notNull(),
+  submitter: text('submitter').notNull(),
+  kind: text('kind').notNull(),
+  subject: text('subject').notNull(),
+  idempotencyHash: text('idempotency_hash').notNull(),
+  payloadDigest: text('payload_digest').notNull(),
+  evidenceSummary: text('evidence_summary').notNull(),
+  ticketId: text('ticket_id'),
+  ticketNumber: text('ticket_number'),
+  status: text('status'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  foreignKey({
+    columns: [t.masterFn, t.companyFn],
+    foreignColumns: [company.masterFn, company.companyFn],
+    name: 'fk_feedback_reference_company',
+  }),
+  uniqueIndex('uq_feedback_reference_submitter_key').on(t.masterFn, t.companyFn, t.source, t.submitter, t.idempotencyHash),
+  index('idx_feedback_reference_company').on(t.masterFn, t.companyFn, t.id),
+  index('idx_feedback_reference_submitter').on(t.masterFn, t.companyFn, t.source, t.submitter, t.id),
+  check('ck_feedback_reference_source', sql`${t.source} in ('human', 'agent')`),
+  check('ck_feedback_reference_kind', sql`${t.kind} in ('bug', 'feedback', 'question')`),
+  check('ck_feedback_reference_subject', sql`char_length(${t.subject}) between 1 and 200`),
+  check('ck_feedback_reference_evidence', sql`char_length(${t.evidenceSummary}) <= 160`),
+  check('ck_feedback_reference_receipt', sql`
+    (${t.ticketId} is null and ${t.ticketNumber} is null and ${t.status} is null)
+    or (${t.ticketId} is not null and ${t.ticketNumber} is not null and ${t.status} is not null)
+  `),
+]);
