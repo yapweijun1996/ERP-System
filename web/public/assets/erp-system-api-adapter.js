@@ -749,11 +749,13 @@
     var m = payload.metrics || {};
     DB.dashboardMetrics = {
       /* Existing non-monetary placeholders; monetary KPIs use API facts or unavailable. */
-      approvals: 0, glIssues: 0, openDeliveries: 0, goodsReceipts: 0,
+      approvals: 0, openDeliveries: 0, goodsReceipts: 0,
       pickTasks: 0, leaveRequests: 0, cash: m.cash ?? null, cleared: 0,
       /* real, from GET /api/dashboard */
       stockAlerts: m.stockAlertCount || 0,
-      arOpen: m.arOpen || 0,
+      glIssues: m.glIssues,
+      firstGlIssue: m.firstGlIssue,
+      arOverdue: m.arOverdue,
       openOrderValue: m.openOrderValue ?? null,
       mtdSales: m.mtdRevenue ?? null,
     };

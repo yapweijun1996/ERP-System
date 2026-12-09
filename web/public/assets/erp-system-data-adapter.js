@@ -684,7 +684,10 @@
 
     var setupModuleCatalog = await state.runtime.commands.readSetupModuleCatalogWithin(
       state.runtime.createOrm(db), SCOPE.masterFn);
-    return { setupModuleCatalog: setupModuleCatalog, master: master, companies: companies, users: users, products: products,
+    var dashboardDate=state.demoPack?.businessDate;
+    var financeExceptions=await state.runtime.readDashboardFinanceExceptions(
+      state.runtime.createOrm(db),SCOPE,dashboardDate?new Date(dashboardDate+'T12:00:00Z'):new Date(),'UTC');
+    return { financeExceptions: financeExceptions, setupModuleCatalog: setupModuleCatalog, master: master, companies: companies, users: users, products: products,
              warehouses: warehouses, stockLevels: stockLevels, bins: bins, lots: lots,
              serials: serials, locationBalances: locationBalances, customers: customers,
              accounts: accounts, taxRules: taxRules, orders: orders, orderLines: orderLines,
@@ -1206,9 +1209,8 @@
 
     DB.dashboardMetrics = {
       approvals: DB.approvals.length,
-      glIssues: 0,
+      ...d.financeExceptions,
       stockAlerts: DB.items.filter(function(it){ return it.onHand - it.alloc <= it.reorder; }).length,
-      arOpen: DB.salesInvoices.reduce(function(sum, i){ return sum + Math.max(0, i.total - (i.paid || 0)); }, 0),
       openDeliveries: DB.deliveries.filter(function(dd){ return dd.status !== 'Delivered' && dd.status !== 'Cancelled'; }).length,
       goodsReceipts: 0,
       pickTasks: 0,

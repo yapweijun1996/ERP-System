@@ -1,3 +1,4 @@
+import { readDashboardFinanceExceptions } from '../../src/modules/finance/dashboardExceptions';
 import { createDemoFeedbackCommands, type DemoFeedbackSession } from '../../src/modules/product/demoFeedback';
 import { assertDemoSchemaAsset, ensureDemoMigrationIdentity, initializeDemoDatabase, preflightDemoBootstrap, upgradeDemoSchema } from '../../src/demo/migrationIdentity';
 import { ensureDemoUniqueIndexes } from '../../src/demo/schemaIntegrity';
@@ -576,6 +577,9 @@ const receiptIntentCommands = createAgentExecutionIntentCommands({
 const demoFeedback = createDemoFeedbackCommands();
 
 export const erpDemoRuntime = Object.freeze({
+  readDashboardFinanceExceptions(db: DemoOrm, scope: Scope, asOf: Date, timeZone: string) {
+    return readDashboardFinanceExceptions(asDomainDb(db), scope, asOf, timeZone);
+  },
   feedback: {
     submit(db: DemoOrm, scope: Scope, session: DemoFeedbackSession, input: unknown, key: string) {
       return demoFeedback.submit(asDomainDb(db), scope, session, input, key);

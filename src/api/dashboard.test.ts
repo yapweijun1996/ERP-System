@@ -50,13 +50,24 @@ describe('dashboard monetary metrics', () => {
     expect(after.metrics.openOrderValue! - before.metrics.openOrderValue!).toBe(30);
     expect(after.metrics.cash! - before.metrics.cash!).toBe(50);
     expect(after.metrics.mtdRevenue! - before.metrics.mtdRevenue!).toBe(25);
+    expect(after.metrics.glIssues).toBe(0);
+
+    // Simulate imported ledger damage in the test database.
+    await db.insert(glEntry).values({
+      ...scope, journalRef: 'DASH-IMBALANCED', accountId: accountId('1100'),
+      debit: '0.01', credit: '0', postedAt: asOf,
+    });
+    const exception = await buildDashboard(db, scope.masterFn, scope.companyFn, access, asOf);
+    expect(exception.metrics).toMatchObject({ glIssues: 1, firstGlIssue: 'DASH-IMBALANCED' });
+    const otherCompany = await buildDashboard(db, scope.masterFn, 'C-MY', access, asOf);
+    expect(otherCompany.metrics.glIssues).toBe(0);
 
     const restricted = await buildDashboard(db, scope.masterFn, scope.companyFn, {
       sales: false, finance: false, inventory: false,
     }, asOf);
     expect(restricted.metrics).toMatchObject({
       openOrders: null, openOrderValue: null, openInvoices: null, arOpen: null,
-      cash: null, mtdRevenue: null, productCount: null, stockAlertCount: null,
+      cash: null, glIssues: null, arOverdue: null, mtdRevenue: null, productCount: null, stockAlertCount: null,
     });
     expect(restricted.stockAlerts).toEqual([]);
   });

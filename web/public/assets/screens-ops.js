@@ -17,10 +17,10 @@ SCREENS['dashboard'] = function(root){
     .map(a=>({...a,route:approvalRouteForUser(a)}));
   const visibleLeaveRequests=visibleApprovals.filter(a=>a.route==='leave-approval').length;
   const approvalModuleCount=new Set(visibleApprovals.map(a=>ROUTE_MODULE[a.route]||a.route).filter(Boolean)).size;
-  const wc = (o)=>`<button class="wcard ${o.span?'span2':''}" data-route="${o.route||''}">
+  const wc = (o)=>`<button class="wcard ${o.span?'span2':''}" data-route="${o.route||''}" data-route-params="${esc(JSON.stringify(o.params||{}))}">
     <div class="wc-top"><span class="wc-ic ${o.tone}">${ic(o.icon)}</span><h4>${esc(o.title)}</h4>${o.meta?`<span class="wc-meta">${esc(o.meta)}</span>`:''}</div>
     ${o.num!=null?`<div class="wc-num"><b class="tnum">${o.num}</b>${o.delta?`<span class="wc-delta ${o.deltaDir}">${esc(o.delta)}</span>`:''}</div>`:''}
-    <p>${o.body}</p>
+    ${o.body?`<p>${esc(o.body)}</p>`: ''}
     ${o.list?o.list:''}
     <div class="wc-act">${esc(o.cta)} ${ic('arrowR')}</div>
   </button>`;
@@ -28,12 +28,18 @@ SCREENS['dashboard'] = function(root){
   const visibleCards=cards=>cards.filter(card=>(!card.route||routeAllowed(card.route))
     &&(!card.permission||userHasAnyPermission(card.permission))).map(wc);
   const attention=visibleCards([
-    {tone:visibleApprovals.length>0?'danger':'ok',icon:'flow',title:t('dash.c.approvals'),num:fmt(visibleApprovals.length),meta:erpDemo?t('dash.demo.approvals.meta'):t('dash.c.approvals.meta'),body:erpDemo?t(visibleApprovals.length===(DB.approvals||[]).length?'dash.demo.approvals.body':'dash.demo.approvals.filteredBody'):t('dash.c.approvals.body'),cta:t('dash.c.approvals.cta'),route:'approval-inbox'},
-    {tone:(m.glIssues||0)>0?'danger':'ok',icon:'error',title:erpDemo?t('dash.demo.gl.title'):t('dash.c.gl'),num:fmt(m.glIssues??0),body:erpDemo?t('dash.demo.gl.body'):t('dash.c.gl.body'),cta:t('dash.c.gl.cta'),route:'journal-entry'},
-    {tone:(m.stockAlerts||0)>0?'warn':'ok',icon:'box',title:t('dash.c.stock'),num:fmt(m.stockAlerts??0),meta:erpDemo?t('dash.demo.stock.meta'):t('dash.c.stock.meta'),body:erpDemo?t('dash.demo.stock.body'):t('dash.c.stock.body'),cta:t('dash.c.stock.cta'),route:'stock-on-hand'},
-    {tone:(m.arOpen||0)>0?'warn':'ok',icon:'receipt',title:t('dash.c.ar'),num:money(m.arOpen??0,DB.company.currency),deltaDir:'up',delta:erpDemo?'':DB.company.currency,body:erpDemo?t('dash.demo.ar.body'):t('dash.c.ar.body'),cta:t('dash.c.ar.cta'),route:'ar-aging'},
-  ]);
+    visibleApprovals.length>0&&{tone:'danger',icon:'flow',title:t('dash.c.approvals'),
+      num:fmt(visibleApprovals.length),cta:t('dash.c.approvals.cta'),route:'approval-inbox'},
+    m.glIssues>0&&{tone:'danger',icon:'error',title:t('dash.gl.unbalanced'),
+      num:fmt(m.glIssues),cta:t('dash.gl.review'),route:'journal-entry',params:{no:m.firstGlIssue}},
+    m.stockAlerts>0&&{tone:'warn',icon:'box',title:t('dash.c.stock'),
+      num:fmt(m.stockAlerts),cta:t('dash.c.stock.cta'),route:'stock-on-hand'},
+    m.arOverdue>0&&{tone:'warn',icon:'receipt',title:t('dash.c.ar'),
+      num:money(m.arOverdue,DB.company.currency),cta:t('dash.c.ar.cta'),route:'ar-aging'},
+  ].filter(Boolean));
   const ops=visibleCards([
+    ...(m.glIssues===0?[{tone:'ok',icon:'checkc',title:t('dash.demo.gl.title'),
+      body:t('dash.gl.balanced'),cta:t('dash.gl.open'),route:'journal-entry'}]:[]),
     {tone:'accent',icon:'truck',title:t('dash.c.deliver'),num:fmt(m.openDeliveries??0),body:erpDemo?t('dash.demo.deliver.body'):t('dash.c.deliver.body'),cta:t('dash.c.deliver.cta'),route:'sales-orders'},
     {tone:'accent',icon:'receive',title:t('dash.c.grn'),num:fmt(m.goodsReceipts??0),body:erpDemo?t('dash.demo.grn.body'):t('dash.c.grn.body'),cta:t('dash.c.grn.cta'),route:'purchase-orders'},
     {tone:'teal',icon:'warehouse',title:t('dash.c.pick'),num:fmt(m.pickTasks??0),meta:erpDemo?t('dash.demo.pick.meta'):t('dash.c.pick.meta'),body:erpDemo?t('dash.demo.pick.body'):t('dash.c.pick.body'),cta:t('dash.c.pick.cta'),route:'picking'},
@@ -72,8 +78,8 @@ SCREENS['dashboard'] = function(root){
           </div>
         </div>`:'';
   const attentionSection=attention.length?`
-        <div class="dash-sectitle"><span>${esc(t('dash.sec.attention'))}</span><span class="ln"></span><span style="color:var(--danger)">${attention.length} ${esc(t('dash.items'))}</span></div>
-        <div class="dashgrid">${attention.join('')}</div>`:'';
+        <div class="dash-sectitle"><span>${esc(t('dash.sec.attention'))}</span><span class="ln"></span><span data-dashboard-attention-count="${attention.length}" style="color:var(--danger)">${attention.length} ${esc(t('dash.items'))}</span></div>
+        <div class="dashgrid" data-dashboard-attention>${attention.join('')}</div>`:'';
   const operationsSection=ops.length?`
         <div class="dash-sectitle"><span>${esc(t('dash.sec.ops'))}</span><span class="ln"></span></div>
         <div class="dashgrid">${ops.join('')}</div>`:'';

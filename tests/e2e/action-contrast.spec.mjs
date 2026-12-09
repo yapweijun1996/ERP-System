@@ -162,6 +162,29 @@ async function main() {
             timeout: 30000,
           });
           await page.locator('.dashgrid').first().waitFor({ state: 'visible', timeout: TIMEOUT });
+          if (theme === 'light' && viewport.label === 'mobile') {
+            const baseline = await page.evaluate(() => {
+              const count = Number(document.querySelector('[data-dashboard-attention-count]')?.dataset.dashboardAttentionCount || 0);
+              const health = document.querySelector('.wcard[data-route="journal-entry"] .wc-act')?.textContent.trim();
+              return { count, health, issues: DB.dashboardMetrics.glIssues };
+            });
+            if (baseline.issues !== 0 || baseline.health !== 'Open journal'
+              || await page.locator('[data-dashboard-attention] [data-route="journal-entry"]').count()) {
+              throw new Error('A healthy ledger must have a neutral journal link outside attention.');
+            }
+            await page.evaluate(() => {
+              DB.dashboardMetrics.glIssues = 2;
+              DB.dashboardMetrics.firstGlIssue = 'FIXTURE-JOURNAL';
+              return window.navigate('dashboard');
+            });
+            const attention = page.locator('[data-dashboard-attention] [data-route="journal-entry"]');
+            if ((await attention.locator('.wc-num').innerText()).trim() !== '2'
+              || Number(await page.locator('[data-dashboard-attention-count]').getAttribute('data-dashboard-attention-count')) !== baseline.count + 1
+              || JSON.parse(await attention.getAttribute('data-route-params')).no !== 'FIXTURE-JOURNAL') {
+              throw new Error('Attention must count the live GL exception card once and link to the affected journal.');
+            }
+            console.log('PASS dashboard attention: healthy and unbalanced ledger');
+          }
           await page.evaluate((selectedTheme) => {
             document.documentElement.dataset.theme = selectedTheme;
             document.documentElement.style.colorScheme = selectedTheme;

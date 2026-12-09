@@ -1,6 +1,7 @@
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { DB } from '../data/db';
 import { listCompanies } from '../data/repo';
+import { readDashboardFinanceExceptions } from '../modules/finance/dashboardExceptions';
 import {
   account, glEntry, invoice, product, salesOrder, stockLevel,
 } from '../data/schema';
@@ -112,6 +113,9 @@ export async function buildDashboard(
   const revenue = access.sales
     ? await monthRevenueTotal(db, masterFn, companyFn, asOf, timeZone) : null;
   const cash = access.finance ? await cashPosition(db, masterFn, companyFn) : null;
+  const financeExceptions = access.finance
+    ? await readDashboardFinanceExceptions(db, { masterFn, companyFn }, asOf, timeZone)
+    : { glIssues: null, firstGlIssue: null, arOverdue: null };
   const alerts = access.inventory ? await stockAlerts(db, masterFn, companyFn) : [];
   return {
     scope: { masterFn, companyFn },
@@ -123,6 +127,7 @@ export async function buildDashboard(
       openInvoices: receivables?.count ?? null,
       arOpen: receivables?.value ?? null,
       cash,
+      ...financeExceptions,
       mtdRevenue: revenue,
       stockAlertCount: access.inventory ? alerts.length : null,
     },
