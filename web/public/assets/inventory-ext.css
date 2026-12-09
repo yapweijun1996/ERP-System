@@ -17,7 +17,7 @@
 .count-preview>p:first-child{padding:0 0 12px;}
 .count-table{overflow:auto;max-width:100%;}
 .count-table .count-item small{display:block;color:var(--muted);margin-top:3px;}
-.count-table input{width:110px;text-align:right;font-variant-numeric:tabular-nums;}
+.count-table input{width:110px;text-align:right;font-variant-numeric:tabular-nums;border-color:var(--border);background:var(--surface-2);}
 .count-action{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;padding-bottom:14px;}
 .count-action .count-error{flex-basis:100%;}
 .count-error,.count-preview .count-error{color:var(--danger);}

@@ -86,7 +86,7 @@ async function runJourney(browser, width, height, counted, expectedImpact) {
     if (process.env.ERP_CAPTURE_STOCK_COUNT === '1') {
       await mkdir(screenshots, { recursive: true });
       await input.blur();
-      await previewButton.scrollIntoViewIfNeeded();
+      await previewButton.evaluate(button => button.scrollIntoView({ block: 'center' }));
       await page.screenshot({ path: new URL(`count-${width}.jpg`, screenshots).pathname, quality: 88 });
     }
 
