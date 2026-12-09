@@ -67,8 +67,11 @@ describe('completeDemoSetup', () => {
       eq(taxRule.companyFn, 'C-MY-NEW'),
       eq(taxRule.taxCode, 'SV'),
     ))).toMatchObject([{ rate: '8.000', validFrom: '2025-07-01' }]);
-    expect(await db.select().from(account)
-      .where(eq(account.companyFn, 'C-MY-NEW'))).toHaveLength(11);
+    const accounts = await db.select().from(account).where(and(
+      eq(account.masterFn, 'M1'), eq(account.companyFn, 'C-MY-NEW'),
+    ));
+    expect(accounts).toHaveLength(12);
+    expect(accounts).toContainEqual(expect.objectContaining({ code: '2115', type: 'liability' }));
     const [admin] = await db.select().from(appUser)
       .where(eq(appUser.email, 'new.admin@example.test'));
     expect(admin.passwordHash).toBe(PASSWORD_HASH);

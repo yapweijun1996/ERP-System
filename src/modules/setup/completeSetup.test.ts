@@ -46,7 +46,9 @@ describe('production setup command', () => {
       username: 'admin',
       email: 'admin@example.test',
     });
-    expect(await db.select().from(account)).toHaveLength(11);
+    const accounts = await db.select().from(account);
+    expect(accounts).toHaveLength(12);
+    expect(accounts).toContainEqual(expect.objectContaining({ code: '2115', type: 'liability' }));
     expect(await db.select().from(taxRule)).toHaveLength(1);
     expect((await db.select().from(role))[0]).toMatchObject({
       name: 'Company Owner',

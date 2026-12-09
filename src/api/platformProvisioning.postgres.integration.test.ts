@@ -196,8 +196,9 @@ suite('Platform provisioning PostgreSQL FORCE RLS proof', () => {
     expect(visibleFirstOnboarding[0].completedSteps).toEqual([
       'company', 'fiscal', 'warehouse', 'roles', 'staff', 'import', 'opening_balance', 'uat',
     ]);
-    expect(await withTenantTransaction(db, firstScope, (tx) => tx.select().from(schema.account)))
-      .toHaveLength(11);
+    const visibleFirstAccounts = await withTenantTransaction(db, firstScope, (tx) => tx.select().from(schema.account));
+    expect(visibleFirstAccounts).toHaveLength(12);
+    expect(visibleFirstAccounts).toContainEqual(expect.objectContaining({ code: '2115', type: 'liability' }));
     expect(await withTenantTransaction(db, firstScope, (tx) => tx.select().from(schema.account)
       .where(eq(schema.account.companyFn, secondCompany.companyFn))))
       .toHaveLength(0);
