@@ -111,8 +111,29 @@ async function runViewport(browser, viewport, company, taxRate, taxCode) {
     await page.locator('#wNext').click();
     await page.locator('#wCreate').waitFor({ state: 'visible', timeout: TIMEOUT });
     assert((await page.locator('#wizBody').innerText()).includes(docNo), 'PO review lost the draft document number');
+    await page.evaluate(() => {
+      const adapter = window.ErpSystemData;
+      const original = adapter.create;
+      const hold = new Promise((resolve) => { window.releasePoWrite = resolve; });
+      window.poWrites = 0;
+      adapter.create = async function (resource, ...args) {
+        if (resource === 'purchasing/purchase-orders') {
+          window.poWrites++;
+          await hold;
+        }
+        return original.call(this, resource, ...args);
+      };
+    });
     await page.locator('#wCreate').click();
-    await page.locator('#viewRoot[data-screen-route="purchase-orders"]').waitFor({ state: 'visible', timeout: TIMEOUT });
+    assert(await page.locator('#wCreate').isDisabled(), 'Create PO must stay disabled while pending');
+    assert((await page.locator('#wCreate').innerText()).includes('Creating PO'), 'The submit label should show progress');
+    assert(await page.getByRole('status').filter({ hasText: 'Submitting for approval' }).isVisible(),
+      'The pending write should have an announced status');
+    assert(await page.locator('#wBack').isDisabled(), 'Back must stay disabled while pending');
+    assert(await page.evaluate(() => window.poWrites) === 1, 'The pending write was dispatched more than once');
+    await page.evaluate(() => window.releasePoWrite());
+    await page.locator('#viewRoot[data-screen-route="purchase-orders"] [data-list-table]').waitFor({ state: 'visible', timeout: TIMEOUT });
+    await page.locator('#toaster .toast').filter({ hasText: docNo }).waitFor({ state: 'visible' });
     const snapshot = await page.evaluate(async (no) => {
       const orders = await window.ErpSystemData.list('purchasing/purchase-orders');
       const order = orders.data.find((row) => row.docNo === no);

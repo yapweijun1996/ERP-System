@@ -18,7 +18,7 @@ SCREENS['new-purchase-order'] = async function(root, params){
   const S={ step:0, reached:0,
     supplier:(params&&params.supplier)||'', orderDate:TODAY,
     requisitionId:(params&&params.requisitionId)?Number(params.requisitionId):null,
-    projectId:null, taxRule:null,
+    projectId:null, taxRule:null, submitting:false,
     lines:[] /* {sku,name,uom,qty,price} */ };
   const sourceReq=S.requisitionId?(DB.purchaseReqs||[]).find(r=>r.id===S.requisitionId):null;
 
@@ -191,12 +191,13 @@ SCREENS['new-purchase-order'] = async function(root, params){
     const adv=canAdvance();
     const right=S.step<2
       ? btn('Continue',{icon:'arrowR',cls:'primary',sm:false,attrs:`id="wNext" ${adv?'':'disabled style="opacity:.5;pointer-events:none"'}`})
-      : btn('Create PO',{icon:'check',cls:'primary',sm:false,attrs:`id="wCreate" ${S.taxRule?'':'disabled'}`});
+      : btn(t('purchase.create'),{icon:'check',cls:'primary',sm:false,attrs:`id="wCreate" ${S.taxRule?'':'disabled'}`});
     const left=S.step>0?btn('Back',{icon:'chevL',cls:'soft',attrs:'id="wBack"'}):btn('Cancel',{cls:'soft',attrs:'id="wCancel"'});
     const hint=S.step===0?'Step 1 of 3 · choose who you’re buying from'
       :S.step===1?`Step 2 of 3 · ${S.lines.length} line${S.lines.length===1?'':'s'} added`
       :'Step 3 of 3 · review, then create';
-    return `<div style="font-size:12.5px;color:var(--muted)" class="hideonsmall">${hint}</div><div class="grow"></div>${left}${right}`;
+    return `<div style="font-size:12.5px;color:var(--muted)" class="hideonsmall">${hint}</div>
+      <span id="wSubmitStatus" role="status"></span><div class="grow"></div>${left}${right}`;
   }
   function body(){ return S.step===0?step1():S.step===1?step2():step3(); }
 
@@ -223,7 +224,7 @@ SCREENS['new-purchase-order'] = async function(root, params){
   }
   function updateFooter(){ const f=$('#wizFoot'); if(f){ f.innerHTML=footer(); wireShell(); } }
   function wireShell(){
-    $$('#viewRoot .step[data-step]').forEach(b=>b.addEventListener('click',()=>{ S.step=+b.dataset.step; render(); }));
+    $$('#viewRoot .step[data-step]').forEach(b=>b.addEventListener('click',()=>{ if(!S.submitting){S.step=+b.dataset.step; render();} }));
     const next=$('#wNext');
     next?.addEventListener('click',async()=>{
       if(!canAdvance())return;
@@ -241,10 +242,19 @@ SCREENS['new-purchase-order'] = async function(root, params){
     const back=$('#wBack'); back&&back.addEventListener('click',()=>{ S.step--; render(); });
     const cancel=$('#wCancel'); cancel&&cancel.addEventListener('click',()=>S.requisitionId?navigate('purchase-request',{requisitionId:S.requisitionId}):navigate('purchase-orders'));
     const create=$('#wCreate'); create&&create.addEventListener('click',async()=>{
+      if(S.submitting||!S.taxRule)return;
       const adapter=window.ErpSystemData;
       if(!adapter||typeof adapter.create!=='function'){ toast('ERP data adapter not loaded','warn'); return; }
       const s=sup();
+      const status=root.querySelector('#wSubmitStatus');
+      const label=create.querySelector('span');
+      const body=root.querySelector('#wizBody');
+      S.submitting=true;
       create.disabled=true;
+      back.disabled=true;
+      label.textContent=t('purchase.creating');
+      status.textContent=t('purchase.submitting');
+      body.setAttribute('aria-busy','true');
       try{
         const response=await adapter.create('purchasing/purchase-orders',{
           docNo:poDocNo,
@@ -261,11 +271,16 @@ SCREENS['new-purchase-order'] = async function(root, params){
           })),
         });
         const res=response.data;
-        await navigate('purchase-orders');
-        toast(`Purchase order ${poDocNo} created for ${s.name} · ${money0(res.total)} · submitted for approval`,'ok');
-      }catch(e){
-        toast((e&&e.message)||'Create PO failed','danger');
+        if(create.isConnected)await navigate('purchase-orders');
+        toast(t('purchase.submitted',{number:poDocNo,supplier:s.name,total:money(res.total)}),'ok');
+      }catch(error){
+        S.submitting=false;
         create.disabled=false;
+        back.disabled=false;
+        label.textContent=t('purchase.create');
+        status.textContent='';
+        body.removeAttribute('aria-busy');
+        toast(error?.message||t('purchase.createFailed'),'danger');
       }
     });
   }
