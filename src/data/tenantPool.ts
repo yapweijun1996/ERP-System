@@ -29,4 +29,3 @@ export class TenantPoolManager {
   private async evictOne(): Promise<void> { const first = this.entries.entries().next().value as [string, Entry] | undefined; if (!first) return; await first[1].pool.end(); this.entries.delete(first[0]); }
   private async evictIdle(idleMs: number): Promise<void> { const cutoff = Date.now() - idleMs; for (const [key, entry] of this.entries) if (entry.lastUsed < cutoff) { await entry.pool.end(); this.entries.delete(key); } }
 }
-

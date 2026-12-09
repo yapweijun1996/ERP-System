@@ -91,4 +91,3 @@ export function createTenantPlacementResolver(env: NodeJS.ProcessEnv = process.e
   }
   return new EnvTenantPlacementResolver(env);
 }
-
