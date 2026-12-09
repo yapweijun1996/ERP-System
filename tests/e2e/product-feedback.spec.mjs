@@ -207,8 +207,9 @@ try {
     assert(accountBounds.x >= 0 && accountBounds.x + accountBounds.width <= width + 1);
     await page.keyboard.press('Escape');
     await page.waitForFunction(() => document.activeElement?.id === 'pomeloAccountBtn');
-    assert.equal(await page.getByRole('button', { name: 'Account', exact: true }).count(), 1);
-    assert.equal(await page.getByRole('button', { name: 'Notifications', exact: true }).count(), 1);
+    const topbar = page.locator('.topbar');
+    assert.equal(await topbar.getByRole('button', { name: 'Account', exact: true }).count(), 1);
+    assert.equal(await topbar.getByRole('button', { name: 'Notifications', exact: true }).count(), 1);
     assert.equal(requests.length, 1);
     assert.deepEqual(errors, []);
     console.log(`Product feedback passed at ${width}px (five languages, draft, attachment, ticket and persisted list)`);
