@@ -136,6 +136,11 @@ Company timezone facts, and 0103 adds bounded document-processing dead-letter st
 - **Failure behavior:** Canonical routes show a retryable error state when their active
   adapter fails. Only routes explicitly marked Preview may render sample data.
 
+When schema and showcase changes add a Demo startup index, regenerate the
+schema and pack first, then run `generate:demo-indexes` followed by
+`generate:demo-lineage`. The lineage fingerprint excludes the indexes checked
+separately by the startup index validator.
+
 ## 4. Transaction design (the heart of the system)
 
 `confirmOrder` (both implementations) must keep this exact order inside ONE transaction:

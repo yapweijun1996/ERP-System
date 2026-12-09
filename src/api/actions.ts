@@ -1,3 +1,5 @@
+import { createReplenishmentOrdersWithin } from '../modules/inventory/replenishment';
+import { submitDraftPurchaseOrderWithin } from '../modules/purchasing/purchaseOrderApproval';
 import { authorizeWithin } from '../auth/authorization';
 import { setInventoryCostingWithin } from '../modules/inventory/valuation';
 import { ActionDispatchError, type ActionDefinition } from './actionDispatcher';
@@ -497,6 +499,15 @@ const ACTIONS: Record<string, ActionDefinition> = {
       return setInventoryCostingWithin(tx, scope, input.payload.method);
     },
   },
+  'inventory/replenishment/create-draft-orders': {
+    permission: 'purchasing.write',
+    idempotency: 'required',
+    audit: 'required',
+    execute(tx, scope, input) {
+      return createReplenishmentOrdersWithin(tx, scope,
+        input.payload as unknown as Parameters<typeof createReplenishmentOrdersWithin>[2]);
+    },
+  },
   'inventory/adjustments/post': {
     permission: 'inventory.adjust',
     idempotency: 'required',
@@ -977,6 +988,14 @@ const ACTIONS: Record<string, ActionDefinition> = {
         note,
         actorUserId: input.actorUserId,
       });
+    },
+  },
+  'purchasing/purchase-orders/submit': {
+    permission: 'purchasing.write',
+    idempotency: 'required',
+    audit: 'required',
+    execute(tx, scope, input) {
+      return submitDraftPurchaseOrderWithin(tx, scope, input.resourceId);
     },
   },
   'purchasing/purchase-orders/receive': {

@@ -465,7 +465,9 @@ WHERE assignment.user_id=app_user.user_id
 
 INSERT INTO warehouse (master_fn, company_fn, code, name)
 VALUES ('M1','C-SG','DEMO-SG-MAIN','Singapore Demo Main'),
-       ('M1','C-MY','DEMO-MY-MAIN','Malaysia Demo Main')
+       ('M1','C-MY','DEMO-MY-MAIN','Malaysia Demo Main'),
+       ('M1','C-SG','DEMO-SG-RESERVE','Singapore Reserve Warehouse'),
+       ('M1','C-MY','DEMO-MY-RESERVE','Malaysia Reserve Warehouse')
 ON CONFLICT (master_fn, company_fn, code) DO NOTHING;
 
 INSERT INTO account (master_fn, company_fn, code, name, type)
@@ -477,9 +479,11 @@ CROSS JOIN (VALUES
   ('1200','Input Tax','asset'),
   ('1400','Inventory','asset'),
   ('2100','Accounts Payable','liability'),
+  ('2115','Goods Received Not Invoiced','liability'),
   ('2200','Output Tax','liability'),
   ('2300','Landed Cost Accrual','liability'),
   ('4000','Revenue','income'),
+  ('5000','Cost of Goods Sold','expense'),
   ('5800','Inventory Variance','expense'),
   ('9900','Demo opening clearing','equity'),
   ('9990','Demo showcase activity','expense')
@@ -1158,8 +1162,24 @@ WHERE NOT EXISTS (
     AND ge.journal_ref='DEMO-JE-' || c.company_fn || '-' || lpad(g::text,4,'0')
 );
 
+INSERT INTO inventory_reorder_rule (master_fn, company_fn, product_id, warehouse_id, supplier_id, min_qty, max_qty, multiple_qty, unit_cost)
+SELECT 'M1', item.company_fn, item.id, reserve.id, preferred.id, settings.minimum, settings.maximum, settings.multiple, item.standard_cost
+FROM (VALUES
+  ('C-SG','SG','001',12,40,10),
+  ('C-SG','SG','002',6,20,5),
+  ('C-MY','MY','001',10,35,5),
+  ('C-MY','MY','002',4,20,4)
+) settings(company_fn, prefix, sku_suffix, minimum, maximum, multiple)
+JOIN product item ON item.master_fn='M1' AND item.company_fn=settings.company_fn
+  AND item.sku='DEMO-' || settings.prefix || '-P' || settings.sku_suffix
+JOIN warehouse reserve ON reserve.master_fn='M1' AND reserve.company_fn=settings.company_fn
+  AND reserve.code='DEMO-' || settings.prefix || '-RESERVE'
+JOIN supplier preferred ON preferred.master_fn='M1' AND preferred.company_fn=settings.company_fn
+  AND preferred.code='DEMO-' || settings.prefix || '-S001'
+ON CONFLICT (master_fn, company_fn, product_id, warehouse_id) DO NOTHING;
+
 INSERT INTO system_state (key, value, updated_at)
-VALUES ('demo_showcase_pack', '{"version":"16","businessDate":"2026-07-27","records":10436,"personas":12}'::jsonb, now())
+VALUES ('demo_showcase_pack', '{"version":"17","businessDate":"2026-07-27","records":10440,"personas":12}'::jsonb, now())
 ON CONFLICT (key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at;
 
 COMMIT;

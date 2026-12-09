@@ -104,8 +104,12 @@ and [SCALABILITY.md](SCALABILITY.md).
 
 ### 4.1 Implemented (canonical data)
 
-- **Inventory:** list products/warehouses/stock-on-hand; movement history with net
-  change per period. Stock never goes negative.
+- **Inventory:** list products, warehouse and location balances, and movement history.
+  Stock never goes negative. Standard or weighted-average valuation layers share
+  the stock transaction with any required Inventory, GRNI, or COGS entries.
+  Internal transfers preserve quantity and company value. A warehouse-specific
+  min/max rule can create stock-neutral draft POs grouped by supplier and
+  destination after accounting for incoming orders.
 - **Sales:** customer & order browse; order detail with lines, tax snapshot label,
   totals, status stepper; **Confirm** on draft orders runs invariant #2; over-stock
   order (seed SO-3) must fail with a visible error and full rollback.

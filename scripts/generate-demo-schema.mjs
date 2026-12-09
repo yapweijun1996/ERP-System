@@ -55,6 +55,7 @@ function compatibilitySql(entry) {
       /ALTER TABLE "([^"]+)" ADD COLUMN "(?!IF NOT EXISTS )/g,
       'ALTER TABLE "$1" ADD COLUMN IF NOT EXISTS "',
     )
+    .replace(/ALTER TABLE "([^"]+)" DROP CONSTRAINT "(?!IF EXISTS )/g, 'ALTER TABLE "$1" DROP CONSTRAINT IF EXISTS "')
     .replace(/DROP INDEX "(?!IF EXISTS )/g, 'DROP INDEX IF EXISTS "')
     .replace(/CREATE (UNIQUE )?INDEX "(?!IF NOT EXISTS )/g, 'CREATE $1INDEX IF NOT EXISTS "');
 

@@ -31,10 +31,10 @@ describe('deterministic enterprise Demo pack', () => {
         salesOrders: number; salesOrderLines: number; salesOrderApprovals: number;
         purchaseOrders: number; purchaseOrderLines: number; goodsReceipts: number;
         apStockMovements: number; supplierInvoices: number; apGlEntries: number;
-        total: number;
+        reorderRules: number; total: number;
       };
     };
-    expect(manifest.version).toBe('16');
+    expect(manifest.version).toBe('17');
     expect(manifest.personas).toBe(12);
     expect(createHash('sha256').update(packSql).digest('hex')).toBe(manifest.sha256);
     const client = new PGlite();
@@ -100,7 +100,7 @@ describe('deterministic enterprise Demo pack', () => {
       payroll_runs: number; payroll_lines: number;
       sales_orders: number; sales_order_lines: number; sales_order_approvals: number;
       purchase_orders: number; purchase_order_lines: number; goods_receipts: number;
-      ap_stock_movements: number; supplier_invoices: number; ap_gl_entries: number;
+      ap_stock_movements: number; supplier_invoices: number; ap_gl_entries: number; reorder_rules: number;
     }>(`
       select
         (select count(*)::int from activity where body like 'Deterministic showcase activity %') as activities,
@@ -118,7 +118,8 @@ describe('deterministic enterprise Demo pack', () => {
         (select count(*)::int from goods_receipt where doc_no like 'DEMO-AP-GR-%') as goods_receipts,
         (select count(*)::int from stock_movement where movement_group like 'DEMO-AP-RECEIPT-%') as ap_stock_movements,
         (select count(*)::int from supplier_invoice where doc_no like 'DEMO-AP-INV-%') as supplier_invoices,
-        (select count(*)::int from gl_entry where journal_ref like 'DEMO-AP-INV-%') as ap_gl_entries
+        (select count(*)::int from gl_entry where journal_ref like 'DEMO-AP-INV-%') as ap_gl_entries,
+        (select count(*)::int from inventory_reorder_rule where master_fn='M1') as reorder_rules
     `)).rows[0];
     expect(Number(counts.leave_requests)).toBe(manifest.records.leaveRequests);
     expect(Number(counts.leave_balance_entries)).toBe(manifest.records.leaveBalanceEntries);
@@ -133,6 +134,7 @@ describe('deterministic enterprise Demo pack', () => {
     expect(Number(counts.ap_stock_movements)).toBe(manifest.records.apStockMovements);
     expect(Number(counts.supplier_invoices)).toBe(manifest.records.supplierInvoices);
     expect(Number(counts.ap_gl_entries)).toBe(manifest.records.apGlEntries);
+    expect(Number(counts.reorder_rules)).toBe(manifest.records.reorderRules);
     expect(Number(counts.activities) + Number(counts.movements) + Number(counts.gl_entries)
       + Number(counts.leave_requests) + Number(counts.leave_balance_entries)
       + Number(counts.payroll_runs) + Number(counts.payroll_lines)
@@ -140,7 +142,7 @@ describe('deterministic enterprise Demo pack', () => {
       + Number(counts.sales_order_approvals)
       + Number(counts.purchase_orders) + Number(counts.purchase_order_lines)
       + Number(counts.goods_receipts) + Number(counts.ap_stock_movements)
-      + Number(counts.supplier_invoices) + Number(counts.ap_gl_entries))
+      + Number(counts.supplier_invoices) + Number(counts.ap_gl_entries) + Number(counts.reorder_rules))
       .toBe(manifest.records.total);
     const unbalanced = (await client.query(`
       select journal_ref from gl_entry where journal_ref like 'DEMO-JE-%'

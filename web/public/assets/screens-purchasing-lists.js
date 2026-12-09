@@ -708,11 +708,11 @@ registerPurchasingTransactionList({
   prepare:prepareCanonicalPurchasingData,
   sub:'Confirmed orders issued to suppliers after approval or supplier selection. Track approval, receiving, invoicing and payment status through to close.',
   rows:()=>DB.purchaseOrders, rowId:p=>p.no,
-  chips:[['all','All'],['pending','Pending approval'],['approved','Approved'],['done','Completed']],
-  filterFn:(p,f)=>f==='pending'?p.status==='Pending Approval':f==='approved'?p.status==='Approved':p.status==='Completed',
+  chips:[['all','All'],['draft',()=>t('inv.transfer.draft')],['pending','Pending approval'],['approved','Approved'],['done','Completed']],
+  filterFn:(p,f)=>f==='draft'?p.rawStatus==='draft':f==='pending'?p.status==='Pending Approval':f==='approved'?p.status==='Approved':p.status==='Completed',
   kpis:(r)=>[
-    {label:'Open POs', val:r.filter(p=>!['Completed','Cancelled'].includes(p.status)).length},
-    {label:'Open commitment', val:money0(r.filter(p=>!['Completed','Cancelled'].includes(p.status)).reduce((a,p)=>a+p.total,0))},
+    {label:'Open POs', val:r.filter(p=>['Pending Approval','Approved'].includes(p.status)).length},
+    {label:'Open commitment', val:money0(r.filter(p=>['Pending Approval','Approved'].includes(p.status)).reduce((a,p)=>a+p.total,0))},
     {label:'Pending approval', val:r.filter(p=>p.status==='Pending Approval').length, accent:true, f:'pending'},
   ],
   newBtn:{label:'New PO', onClick:()=>navigate('new-purchase-order')},
@@ -728,6 +728,7 @@ registerPurchasingTransactionList({
     {label:'', align:'c', w:'52px', render:()=>transactionRowMenuButton()},
   ],
   rowMenu:(p)=>[
+    ...(p.rawStatus==='draft'?[{id:'draft',icon:'ext',label:t('inv.replenish.openDraft'),run:()=>openPO(p)}]:[]),
     ...(p.approval?[{id:'view',icon:'ext',label:'Open PO',run:()=>openPO(p)}]:[]),
     ...(p.approval?[{id:'approve',icon:'flow',label:'Review approval',run:()=>navigate('po-approval',{purchaseOrderId:p.id})}]:[]),
     ...(p.status==='Approved'&&purchasingWriteAllowed()?[{id:'grn',icon:'receive',label:'Receive goods',run:()=>doReceiveGoods(p)}]:[]),
@@ -735,11 +736,35 @@ registerPurchasingTransactionList({
   ],
   rowAction:{
     label:p=>`${t('common.open')} ${p.no}`,
-    enabled:p=>Boolean(p.approval),
+    enabled:p=>Boolean(p.approval)||p.rawStatus==='draft',
     run:p=>openPO(p),
   },
 });
-function openPO(p){ if(p.approval) navigate('po-approval',{purchaseOrderId:p.id}); }
+function openPO(p){
+  if(p.approval){navigate('po-approval',{purchaseOrderId:p.id});return;}
+  if(p.rawStatus!=='draft') return;
+  const lines=(DB.purchaseOrderLines||[]).filter(line=>line.orderId===p.id);
+  appModal({
+    title:p.no,icon:'cart',
+    body:`<div class="field"><span>${esc(t('inv.replenish.supplier'))}</span><b>${esc(p.supp)}</b></div>
+      <div class="field"><span>${esc(t('common.warehouse'))}</span><b>${esc(p.warehouse||'—')}</b></div>
+      ${lines.map(line=>`<div class="field"><span>${esc(line.sku)} · ${esc(line.name)}</span><b>${num(line.qty)} ${esc(line.uom)}</b></div>`).join('')}`,
+    actions:btn(t('common.close'),{cls:'soft',attrs:'onclick="closeModal()"'})+
+      (purchasingWriteAllowed()?btn(t('inv.replenish.submit'),{icon:'flow',cls:'primary',attrs:'data-submit-replenishment-po'}):''),
+  });
+  document.querySelector('[data-submit-replenishment-po]')?.addEventListener('click',async event=>{
+    const button=event.currentTarget;
+    button.disabled=true;
+    try{
+      await window.ErpSystemData.action('purchasing/purchase-orders',p.id,'submit',{},`submit-po-${p.id}`);
+      closeModal();
+      await navigate('po-approval',{purchaseOrderId:p.id});
+    }catch{
+      button.disabled=false;
+      toast(t('inv.warehouse.saveError'),'danger');
+    }
+  });
+}
 
 function purchasingWriteAllowed(){
   return typeof userHasAnyPermission!=='function'||userHasAnyPermission('purchasing.write');

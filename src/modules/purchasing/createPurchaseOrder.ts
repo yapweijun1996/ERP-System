@@ -80,7 +80,9 @@ function positiveDecimal(value: number | string, label: string, allowZero = fals
 
 /** Create a purchase order. Returns a summary. Throws (and rolls back everything) if
  *  no tax rule covers a line's date. */
-export async function createPurchaseOrderWithin(exec: DB, scope: Scope, input: CreatePurchaseOrderInput) {
+async function writePurchaseOrderWithin(
+  exec: DB, scope: Scope, input: CreatePurchaseOrderInput, status: 'draft' | 'pending_approval',
+) {
   if (!input.lines.length) throw new PostingError('A purchase order requires at least one line');
   const [supplierRow] = await exec.select({ id: supplier.id }).from(supplier).where(and(
     eq(supplier.masterFn, scope.masterFn),
@@ -182,15 +184,9 @@ export async function createPurchaseOrderWithin(exec: DB, scope: Scope, input: C
   const [order] = await exec.insert(purchaseOrder).values({
     masterFn: scope.masterFn, companyFn: scope.companyFn,
     docNo: input.docNo, supplierId: input.supplierId, requisitionId, supplierQuotationId, projectId, warehouseId,
-    status: 'pending_approval', orderDate: input.orderDate, currency: input.currency,
+    status, orderDate: input.orderDate, currency: input.currency,
   }).returning({ id: purchaseOrder.id });
 
-  const [approval] = await exec.insert(purchaseOrderApproval).values({
-    masterFn: scope.masterFn,
-    companyFn: scope.companyFn,
-    orderId: order.id,
-    status: 'pending',
-  }).returning({ id: purchaseOrderApproval.id });
 
   let netTotal = new Decimal(0);
   let taxTotal = new Decimal(0);
@@ -233,13 +229,29 @@ export async function createPurchaseOrderWithin(exec: DB, scope: Scope, input: C
   return {
     id: order.id,
     orderId: order.id,
-    approvalId: approval.id,
-    status: 'pending_approval' as const,
+    status,
     net: netTotal.toNumber(),
     tax: taxTotal.toNumber(),
     total: grandTotal.toNumber(),
     lines: input.lines.length,
   };
+}
+
+export async function createPurchaseOrderWithin(exec: DB, scope: Scope, input: CreatePurchaseOrderInput) {
+  const order = await writePurchaseOrderWithin(exec, scope, input, 'pending_approval');
+  const approvalId = await createPurchaseOrderApprovalWithin(exec, scope, order.id);
+  return { ...order, approvalId, status: 'pending_approval' as const };
+}
+
+export function createDraftPurchaseOrderWithin(exec: DB, scope: Scope, input: CreatePurchaseOrderInput) {
+  return writePurchaseOrderWithin(exec, scope, input, 'draft');
+}
+
+export async function createPurchaseOrderApprovalWithin(exec: DB, scope: Scope, orderId: number) {
+  const [approval] = await exec.insert(purchaseOrderApproval).values({
+    ...scope, orderId, status: 'pending',
+  }).returning({ id: purchaseOrderApproval.id });
+  return approval.id;
 }
 
 export async function createPurchaseOrder(db: DB, scope: Scope, input: CreatePurchaseOrderInput) {

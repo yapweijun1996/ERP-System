@@ -12,9 +12,10 @@ const hrIdentity=DEMO_SCHEMA_LINEAGE.identities.find(identity=>identity.version=
 const priorSchema=schema.slice(0,schema.indexOf('-- 0118_classy_ronan'));
 const profileSql=readFileSync('drizzle/0119_company_profile.sql','utf8');
 const hrSchema=schema.slice(0,schema.indexOf('-- 0119_company_profile'));
-async function fixture(version=118,current: boolean|'hr'=false) {
+async function fixture(version=118,current: boolean|'hr'|'preInventory'=false) {
   const db=new PGlite();
-  await db.exec(current==='hr'?hrSchema:current?schema:priorSchema);
+  const inventoryStart = schema.search(/^-- 0122_/m);
+  await db.exec(current==='preInventory'?schema.slice(0,inventoryStart):current==='hr'?hrSchema:current?schema:priorSchema);
   await db.exec('create table "_erp_demo_migration"(version integer primary key,applied_at timestamptz not null default now())');
   await db.query('insert into "_erp_demo_migration"(version) values($1)',[version]);
   await db.exec(`
@@ -64,6 +65,32 @@ function orderedRunner() {
 }
 
 describe('identity-aware bounded retained Demo compatibility',()=>{
+  it('upgrades a retained v121 inventory and preserves stock, valuation inputs and pending orders', async () => {
+    const db = await fixture(121, 'preInventory');
+    try {
+      await db.exec(`
+        insert into product(master_fn,company_fn,sku,name,standard_cost,average_cost)
+          values('M-FIXTURE','C-FIXTURE','FICT-SKU','Retained stock',5,8);
+        insert into warehouse(master_fn,company_fn,code,name)
+          values('M-FIXTURE','C-FIXTURE','MAIN','Retained warehouse');
+        insert into stock_level(master_fn,company_fn,product_id,warehouse_id,qty)
+          select product.master_fn,product.company_fn,product.id,warehouse.id,9 from product cross join warehouse;
+        insert into supplier(master_fn,company_fn,code,name)
+          values('M-FIXTURE','C-FIXTURE','V-1','Retained supplier');
+        insert into purchase_order(master_fn,company_fn,doc_no,supplier_id,order_date,currency)
+          select master_fn,company_fn,'PO-RETAINED',id,'2026-06-01','SGD' from supplier;
+      `);
+      await upgradeDemoSchema(db, orderedRunner());
+      expect(await structure(db)).toBe(latestIdentity.structuralHash);
+      expect((await db.query('select sku, average_cost, inventory_value from product')).rows)
+        .toEqual([{ sku: 'FICT-SKU', average_cost: '8.00000000', inventory_value: null }]);
+      expect((await db.query('select qty from stock_level')).rows).toEqual([{ qty: '9.0000' }]);
+      expect((await db.query('select status, warehouse_id from purchase_order')).rows)
+        .toEqual([{ status: 'pending_approval', warehouse_id: null }]);
+    } finally {
+      await db.close();
+    }
+  });
   it.each(['historical118','historical118 plus exact legacy role','d29-repaired tracked118','advanced untracked118'])('upgrades exact source-backed CompanyProfile lineage %s without rewriting profile values/version/FK or authority',async scenario=>{
     const db=await historicalProfileFixture(scenario.includes('repaired')||scenario.includes('advanced'),scenario.includes('tracked')&&!scenario.includes('untracked'));
     try{

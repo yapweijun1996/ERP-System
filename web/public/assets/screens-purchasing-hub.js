@@ -204,7 +204,7 @@ async function prepareCanonicalPurchasingData(){
     balance:payableBySupplier.get(row.id)||0,
   }));
   const PO_STATUS_UI={
-    pending_approval:'Pending Approval',open:'Approved',received:'Completed',
+    draft:'Draft',pending_approval:'Pending Approval',open:'Approved',received:'Completed',
     rejected:'Rejected',cancelled:'Cancelled',
   };
   DB.purchaseOrders=purchaseOrders.map(row=>{

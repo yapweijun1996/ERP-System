@@ -1,3 +1,4 @@
+import { valuationAccountWithin } from '../inventory/valuation';
 // Purchasing — post a supplier invoice: balanced double-entry GL (Dr Inventory,
 // Dr Input Tax [recoverable], Cr Accounts Payable), mirroring confirmOrder.ts's
 // GL-posting discipline. Requires the PO to already be 'received' — posting AP for
@@ -127,7 +128,8 @@ export async function postSupplierInvoiceWithin(exec: DB, scope: Scope, input: P
       eq(goodsReceipt.masterFn, scope.masterFn), eq(goodsReceipt.companyFn, scope.companyFn),
       eq(goodsReceipt.orderId, order.id),
     )).limit(1);
-  const invId = await accountIdByCode(exec, scope, valuedReceipt ? '2115' : '1400');
+  const invId = valuedReceipt ? await valuationAccountWithin(exec, scope, '2115')
+    : await accountIdByCode(exec, scope, '1400');
   const apId = await accountIdByCode(exec, scope, '2100');    // Accounts Payable
   const legs = [
     {

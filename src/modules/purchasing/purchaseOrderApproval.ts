@@ -1,3 +1,4 @@
+import { createPurchaseOrderApprovalWithin } from './createPurchaseOrder';
 // Purchase-order approval is the gate between a commercial commitment and an
 // executable order. A decision changes only purchase_order and its approval row:
 // inventory and GL remain untouched until the existing receive/invoice commands.
@@ -154,4 +155,16 @@ export function decidePurchaseOrder(
   input: DecidePurchaseOrderInput,
 ) {
   return db.transaction((tx) => decidePurchaseOrderWithin(tx, scope, orderId, input));
+}
+
+export async function submitDraftPurchaseOrderWithin(exec: DB, scope: Scope, orderId: number) {
+  const [order] = await exec.update(purchaseOrder).set({
+    status: 'pending_approval', updatedAt: sql`now()`, version: sql`${purchaseOrder.version} + 1`,
+  }).where(and(
+    eq(purchaseOrder.masterFn, scope.masterFn), eq(purchaseOrder.companyFn, scope.companyFn),
+    eq(purchaseOrder.id, orderId), eq(purchaseOrder.status, 'draft'),
+  )).returning({ id: purchaseOrder.id, status: purchaseOrder.status });
+  if (!order) throw new PurchaseOrderApprovalError('Only a draft purchase order can be submitted');
+  const approvalId = await createPurchaseOrderApprovalWithin(exec, scope, orderId);
+  return { ...order, approvalId };
 }

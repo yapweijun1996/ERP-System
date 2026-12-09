@@ -9,6 +9,7 @@ const INVENTORY_SECTIONS = [
   { route:'stock-movement', labelKey:'inv.nav.movements', icon:'history' },
   { route:'inv-valuation', labelKey:'inv.nav.valuation', icon:'chart' },
   { route:'stock-transfers', labelKey:'route.stock-transfers', icon:'transfer' },
+  { route:'replenishment', labelKey:'route.replenishment', icon:'reorder' },
 ];
 const INVENTORY_ALIAS = { 'new-item':'item-master', 'new-stock-adjustment':'stock-movement' };
 
@@ -68,8 +69,8 @@ async function prepareCanonicalInventoryData(){
     throw new Error('The offline canonical inventory snapshot is unavailable.');
   }
   const pages=await Promise.all([
-    listPage('inventory/products'),
-    listPage('inventory/warehouses'),
+    listAllPages('inventory/products'),
+    listAllPages('inventory/warehouses'),
     listAllPages('inventory/stock-levels'),
     listPage('inventory/stock-movements'),
     listAllPages('inventory/bins'),
@@ -200,7 +201,7 @@ SCREENS['stock-on-hand'] = async function(root){
         <span class="grabber"></span>
         <button class="close" data-master-detail-close>${ic('chevL')}${esc(t('common.close'))}</button>
         <div class="dh-top"><div><h2>${esc(it.name)}</h2><span class="sub">${esc(it.sku)} · ${esc(it.cat)} · ${esc(t('inv.peruom'))} ${esc(it.uom)}</span></div><div style="margin-left:auto">${statusBadge(it.status)}</div></div>
-        <div class="dh-actions">${btn(t('inv.reorder'),{icon:'reorder',cls:'soft',attrs:'disabled title="Replenishment workflow is not implemented yet."'})}${btn(t('inv.receive'),{icon:'receive',cls:'soft',attrs:'disabled title="Use a canonical purchase receipt to receive stock."'})}${btn(t('inv.adjust'),{icon:'adjust',cls:'primary',attrs:'onclick="navigate(\'new-stock-adjustment\')"'})}</div>
+        <div class="dh-actions">${btn(t('inv.reorder'),{icon:'reorder',cls:'soft',attrs:'onclick="navigate(\'replenishment\')"'})}${btn(t('inv.receive'),{icon:'receive',cls:'soft',attrs:'disabled title="Use a canonical purchase receipt to receive stock."'})}${btn(t('inv.adjust'),{icon:'adjust',cls:'primary',attrs:'onclick="navigate(\'new-stock-adjustment\')"'})}</div>
         <div class="tabs" data-inventory-tabs><button class="tab on" data-t="overview">${esc(t('inv.tab.overview'))}</button><button class="tab" data-t="locations">${esc(t('inv.tab.locations'))}<span class="tc">${it.bins.length}</span></button><button class="tab" data-t="history">${esc(t('inv.tab.history'))}</button></div>
       </div>
       <div class="detail-body" data-inventory-tab-body>
@@ -761,7 +762,7 @@ SCREENS['stock-transfers'] = async function(root){
     editor('inv.transfer.new',[
       select('from','inv.transfer.from',warehouseChoices),select('to','inv.transfer.to',warehouseChoices),
       select('productId','inv.col.item',selectOptions(products,row=>`${row.sku} · ${row.name}`)),
-      {key:'qty',label:t('inv.col.onhand'),type:'number',min:0.0001,step:0.0001,required:true},
+      {key:'qty',label:t('inv.transfer.qty'),type:'number',min:0.0001,step:0.0001,required:true},
       select('fromBin','inv.transfer.fromBin',optionalChoices(binChoices),false),
       select('toBin','inv.transfer.toBin',optionalChoices(binChoices),false),
       select('lotId','inv.transfer.lot',optionalChoices(selectOptions(lots,row=>`${productById.get(row.productId)?.sku||''} · ${row.lotNo}`)),false),
@@ -827,4 +828,88 @@ SCREENS['stock-transfers'] = async function(root){
     window.ErpSystemData.action('inventory/transfers',id,'complete',{},`inventory-transfer-${id}`)
       .then(reload).catch(()=>{button.disabled=false;toast(t('inv.transfer.completeError'),'danger');});
   }
+};
+
+SCREENS['replenishment'] = async function(root){
+  const {data:rules}=await listAllPages('inventory/replenishment');
+  const canEdit=userHasAnyPermission(['inventory.write'])&&userHasAnyPermission(['purchasing.read']);
+  const canBuy=userHasAnyPermission(['purchasing.write','purchasing.create']);
+  const due=rules.filter(row=>Number(row.suggestedQty)>0);
+  const reload=()=>SCREENS['replenishment'](root);
+  const select=(key,label,rows,text)=>({
+    key,label:t(label),type:'select',required:true,
+    options:rows.map(row=>({value:String(row.id),label:text(row)})),
+  });
+  async function editRule(rule){
+    const [{data:items},{data:locations},{data:suppliers}]=await Promise.all([
+      listAllPages('inventory/products'),listAllPages('inventory/warehouses'),listAllPages('purchasing/suppliers'),
+    ]);
+    const named=row=>`${row.code||row.sku} · ${row.name}`;
+    const fields=[
+      select('productId','inv.col.item',items,named),select('warehouseId','common.warehouse',locations,named),
+      select('supplierId','inv.replenish.supplier',suppliers,named),
+      ...[['minQty','min',0],['maxQty','max',0],['multipleQty','multiple',0.0001],['unitCost','unitCost',0]]
+        .map(([key,label,min])=>({key,label:t('inv.replenish.'+label),type:'number',min,step:0.0001,required:true})),
+    ];
+    if(rule){
+      fields[0].options=fields[0].options.filter(option=>Number(option.value)===rule.productId);
+      fields[1].options=fields[1].options.filter(option=>Number(option.value)===rule.warehouseId);
+    }
+    MasterDataEditor.open({
+      title:t(rule?'inv.replenish.edit':'inv.replenish.new'),fields,
+      values:rule||{minQty:'0',maxQty:'0',multipleQty:'1',unitCost:'0'},
+      saveLabel:t('inv.warehouse.save'),cancelLabel:t('common.cancel'),errorMessage:t('inv.warehouse.saveError'),
+      onSave:input=>window.ErpSystemData.create('inventory/replenishment',{
+        ...input,productId:Number(input.productId),warehouseId:Number(input.warehouseId),supplierId:Number(input.supplierId),
+      },crypto.randomUUID()),
+      onSaved:reload,
+    });
+  }
+  const canCreate=canBuy&&due.length>0;
+  transactionListPage(root,{
+    module:'inventory',route:'replenishment',title:t('route.replenishment'),description:t('inv.replenish.description'),
+    rows:rules,rowId:row=>row.id,rowAction:null,initialFilter:'due',
+    filters:[['due',t('inv.replenish.due')],['all',t('common.all')]],
+    filterFn:row=>Number(row.suggestedQty)>0,
+    primaryAction:canBuy?{label:t('inv.replenish.create'),icon:'cart',disabled:!canCreate,onClick:async event=>{
+      const button=event.currentTarget;
+      button.disabled=true;
+      try{
+        const response=await window.ErpSystemData.action('inventory/replenishment',1,'create-draft-orders',{
+          ruleIds:due.slice(0,100).map(row=>row.id),orderDate:workingBusinessDate(),
+        },crypto.randomUUID());
+        if(response.data.orders.length){
+          toast(t('inv.replenish.created',{count:response.data.orders.length}),'ok');
+          await navigate('purchase-orders');
+        }else await reload();
+      }catch{
+        button.disabled=false;
+        toast(t('inv.replenish.createError'),'danger');
+      }
+    }}:null,
+    note:due.length>100?t('inv.replenish.batch'):'',
+    toolbarContent:canEdit?btn(t('inv.replenish.new'),{icon:'plus',cls:'soft',attrs:'data-replenishment-new'}):'',
+    columns:[
+      {label:t('inv.col.item'),sticky:true,render:row=>`<div class="cellsub"><b>${esc(row.productName)}</b><small>${esc(row.sku)}</small></div>`},
+      {label:t('common.warehouse'),render:row=>esc(row.warehouseCode)},
+      {label:t('inv.replenish.supplier'),render:row=>esc(row.supplierName)},
+      {label:t('inv.col.onhand'),align:'r',render:row=>num(Number(row.onHand))},
+      {label:t('inv.replenish.incoming'),align:'r',render:row=>num(Number(row.incoming))},
+      {label:t('inv.replenish.min'),align:'r',render:row=>num(Number(row.minQty))},
+      {label:t('inv.replenish.max'),align:'r',render:row=>num(Number(row.maxQty))},
+      {label:t('inv.replenish.multiple'),align:'r',render:row=>num(Number(row.multipleQty))},
+      {label:t('inv.replenish.suggestion'),align:'r',render:row=>`<b>${num(Number(row.suggestedQty))}</b>`},
+      ...(canEdit?[{label:t('inv.transfer.action'),render:row=>btn(t('inv.replenish.edit'),
+        {icon:'edit',cls:'soft',attrs:`data-replenishment-edit="${row.id}"`})}]:[]),
+    ],
+    empty:{icon:'box',title:t('inv.replenish.empty')},
+    afterRender:()=>{
+      const body=root.querySelector('[data-list-route=replenishment]');
+      if(body) body.onclick=event=>{
+        const button=event.target.closest('[data-replenishment-new],[data-replenishment-edit]');
+        if(button) editRule(rules.find(row=>row.id===Number(button.dataset.replenishmentEdit)))
+          .catch(()=>toast(t('inv.warehouse.saveError'),'danger'));
+      };
+    },
+  });
 };

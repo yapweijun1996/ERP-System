@@ -4464,6 +4464,42 @@ export const DEMO_SCHEMA_LINEAGE = {
           "count": 29
         }
       }
+    },
+    {
+      "version": 124,
+      "tag": "0124_free_marten_broadcloak",
+      "sqlHash": "cdd491068e47e9a6256eb23e0271ea01c1f3754cde8a994dbe4ada3a12de9ae1",
+      "structuralHash": "fa50d719f01943aaf6d7788ab5c3602cb32a16df3faec6050d01b32710852d82",
+      "categories": {
+        "tables": {
+          "hash": "645f9e3ccaa3e4d6b1e7980fcb72bb4c423925a3a44a60c12087b2022c90886b",
+          "count": 273
+        },
+        "columns": {
+          "hash": "74262344d29232bf1f1017fabbcd16c92ed41a539dda93e5ed5d87ce53bfe611",
+          "count": 3746
+        },
+        "constraints": {
+          "hash": "37b8b51d28c5fc1430d4322d06c9744cd2dfdd00f5eb2a8a9c761a388af76b87",
+          "count": 4859
+        },
+        "indexes": {
+          "hash": "1581bdeef94028e6e50332d8533a206d57743285889a8f6f78a071e6c8825029",
+          "count": 852
+        },
+        "sequences": {
+          "hash": "39f980e4ad9a0ea4f563e97b15ef9ecf984543cdf9b2edf9c857078f737e3ded",
+          "count": 252
+        },
+        "triggers": {
+          "hash": "fc967c1fc3d0d62df9ad4a362eec603491702d5a4fa3d38f95a988c851882f55",
+          "count": 68
+        },
+        "functions": {
+          "hash": "d3b4f75ac34fc6b4b6c821d8778203536fef3de7b7560e2aabfb2ee3fc965b1d",
+          "count": 29
+        }
+      }
     }
   ],
   "ownedTables": [
@@ -4582,6 +4618,7 @@ export const DEMO_SCHEMA_LINEAGE = {
     "inventory_adjustment",
     "inventory_adjustment_line",
     "inventory_lot",
+    "inventory_reorder_rule",
     "inventory_serial",
     "invoice",
     "journal_header",
@@ -4772,8 +4809,8 @@ export const DEMO_SCHEMA_LINEAGE = {
     "prevent_tax_evidence_fact_change()"
   ],
   "assetHashes": {
-    "erp-system-schema.sql": "18d6239b3affde2f3c0fa6b2d177f17ebc9c89ca8c137b11483eafc634d6e6d0",
-    "erp-system-migrations.sql": "909c2e8d0815db624f5e9811deaea5c606f9f93233385a2b63f2a932a3f2d2fd"
+    "erp-system-schema.sql": "2d159eb74471284cd8829c30b7988b44b109a5429e7afe05f428dff50d7303f3",
+    "erp-system-migrations.sql": "11bd0ac07485ba612f084582fc2a0cd8e4bd83eb53d144b06654428dce12031f"
   },
   "legacyRoleRepair": {
     "absentSinceVersion": 73,
@@ -4800,7 +4837,7 @@ export const DEMO_SCHEMA_LINEAGE = {
     "toVersion": 118,
     "tag": "0118_classy_ronan",
     "sqlHash": "5f33b9217ce97f4f6274ac98b9967c8c3c1fd0c6db293eb8e12a2e1b5b0d5569",
-    "sql": "-- 0118_classy_ronan\nCREATE TABLE IF NOT EXISTS \"hr_business_unit\" (\n\t\"id\" bigint PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name \"hr_business_unit_id_seq\" INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1),\n\t\"master_fn\" text NOT NULL,\n\t\"company_fn\" text NOT NULL,\n\t\"code\" text NOT NULL,\n\t\"name\" text NOT NULL,\n\t\"is_active\" boolean DEFAULT true NOT NULL,\n\t\"version\" integer DEFAULT 1 NOT NULL,\n\t\"created_at\" timestamp with time zone DEFAULT now() NOT NULL,\n\t\"updated_at\" timestamp with time zone DEFAULT now() NOT NULL,\n\tCONSTRAINT \"ck_hr_business_unit_version\" CHECK (\"hr_business_unit\".\"version\" > 0)\n);\n\n--> statement-breakpoint\n\nCREATE TABLE IF NOT EXISTS \"hr_position\" (\n\t\"id\" bigint PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name \"hr_position_id_seq\" INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1),\n\t\"master_fn\" text NOT NULL,\n\t\"company_fn\" text NOT NULL,\n\t\"code\" text NOT NULL,\n\t\"name\" text NOT NULL,\n\t\"is_active\" boolean DEFAULT true NOT NULL,\n\t\"version\" integer DEFAULT 1 NOT NULL,\n\t\"created_at\" timestamp with time zone DEFAULT now() NOT NULL,\n\t\"updated_at\" timestamp with time zone DEFAULT now() NOT NULL,\n\tCONSTRAINT \"ck_hr_position_version\" CHECK (\"hr_position\".\"version\" > 0)\n);\n\n--> statement-breakpoint\n\nALTER TABLE \"role_resource_scope\" DROP CONSTRAINT \"ck_role_resource_scope_value\";\n--> statement-breakpoint\n\nALTER TABLE \"user_company_role_scope\" DROP CONSTRAINT \"ck_user_company_role_scope_value\";\n--> statement-breakpoint\n\nALTER TABLE \"user_permission_override\" DROP CONSTRAINT \"ck_user_permission_override_scope\";\n--> statement-breakpoint\n\nALTER TABLE \"user_permission_override\" DROP CONSTRAINT \"ck_user_permission_override_target_type\";\n--> statement-breakpoint\n\nALTER TABLE \"employee\" ADD COLUMN IF NOT EXISTS \"organization_version\" integer DEFAULT 0 NOT NULL;\n--> statement-breakpoint\n\nALTER TABLE \"employee\" ADD COLUMN IF NOT EXISTS \"business_unit_id\" bigint;\n--> statement-breakpoint\n\nALTER TABLE \"employee\" ADD COLUMN IF NOT EXISTS \"position_id\" bigint;\n--> statement-breakpoint\nDO $$ BEGIN\n ALTER TABLE \"hr_business_unit\" ADD CONSTRAINT \"fk_hr_business_unit_company\" FOREIGN KEY (\"master_fn\",\"company_fn\") REFERENCES \"public\".\"company\"(\"master_fn\",\"company_fn\") ON DELETE no action ON UPDATE no action;\nEXCEPTION WHEN duplicate_object THEN null;\nEND $$;\n--> statement-breakpoint\nDO $$ BEGIN\n ALTER TABLE \"hr_position\" ADD CONSTRAINT \"fk_hr_position_company\" FOREIGN KEY (\"master_fn\",\"company_fn\") REFERENCES \"public\".\"company\"(\"master_fn\",\"company_fn\") ON DELETE no action ON UPDATE no action;\nEXCEPTION WHEN duplicate_object THEN null;\nEND $$;\n--> statement-breakpoint\n\nCREATE UNIQUE INDEX IF NOT EXISTS \"uq_hr_business_unit_code\" ON \"hr_business_unit\" USING btree (\"master_fn\",\"company_fn\",\"code\");\n--> statement-breakpoint\n\nCREATE UNIQUE INDEX IF NOT EXISTS \"uq_hr_business_unit_tenant_id\" ON \"hr_business_unit\" USING btree (\"master_fn\",\"company_fn\",\"id\");\n--> statement-breakpoint\n\nCREATE UNIQUE INDEX IF NOT EXISTS \"uq_hr_position_code\" ON \"hr_position\" USING btree (\"master_fn\",\"company_fn\",\"code\");\n--> statement-breakpoint\n\nCREATE UNIQUE INDEX IF NOT EXISTS \"uq_hr_position_tenant_id\" ON \"hr_position\" USING btree (\"master_fn\",\"company_fn\",\"id\");\n--> statement-breakpoint\nDO $$ BEGIN\n ALTER TABLE \"employee\" ADD CONSTRAINT \"fk_employee_business_unit_tenant\" FOREIGN KEY (\"master_fn\",\"company_fn\",\"business_unit_id\") REFERENCES \"public\".\"hr_business_unit\"(\"master_fn\",\"company_fn\",\"id\") ON DELETE no action ON UPDATE no action;\nEXCEPTION WHEN duplicate_object THEN null;\nEND $$;\n--> statement-breakpoint\nDO $$ BEGIN\n ALTER TABLE \"employee\" ADD CONSTRAINT \"fk_employee_position_tenant\" FOREIGN KEY (\"master_fn\",\"company_fn\",\"position_id\") REFERENCES \"public\".\"hr_position\"(\"master_fn\",\"company_fn\",\"id\") ON DELETE no action ON UPDATE no action;\nEXCEPTION WHEN duplicate_object THEN null;\nEND $$;\n--> statement-breakpoint\nDO $$ BEGIN\n ALTER TABLE \"role_resource_scope\" ADD CONSTRAINT \"ck_role_resource_scope_value\" CHECK (\"role_resource_scope\".\"scope\" in ('self', 'team', 'department', 'business_unit', 'position', 'company'));\nEXCEPTION WHEN duplicate_object THEN null;\nEND $$;\n--> statement-breakpoint\nDO $$ BEGIN\n ALTER TABLE \"user_company_role_scope\" ADD CONSTRAINT \"ck_user_company_role_scope_value\" CHECK (\"user_company_role_scope\".\"scope\" in ('self', 'team', 'department', 'business_unit', 'position', 'company'));\nEXCEPTION WHEN duplicate_object THEN null;\nEND $$;\n--> statement-breakpoint\nDO $$ BEGIN\n ALTER TABLE \"user_permission_override\" ADD CONSTRAINT \"ck_user_permission_override_scope\" CHECK (\"user_permission_override\".\"scope\" in ('self', 'team', 'department', 'business_unit', 'position', 'company'));\nEXCEPTION WHEN duplicate_object THEN null;\nEND $$;\n--> statement-breakpoint\nDO $$ BEGIN\n ALTER TABLE \"user_permission_override\" ADD CONSTRAINT \"ck_user_permission_override_target_type\" CHECK (\"user_permission_override\".\"target_type\" in ('none', 'company', 'branch', 'department', 'team', 'employee', 'region', 'business_unit', 'position', 'legal_entity', 'cost_center'));\nEXCEPTION WHEN duplicate_object THEN null;\nEND $$;",
+    "sql": "-- 0118_classy_ronan\nCREATE TABLE IF NOT EXISTS \"hr_business_unit\" (\n\t\"id\" bigint PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name \"hr_business_unit_id_seq\" INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1),\n\t\"master_fn\" text NOT NULL,\n\t\"company_fn\" text NOT NULL,\n\t\"code\" text NOT NULL,\n\t\"name\" text NOT NULL,\n\t\"is_active\" boolean DEFAULT true NOT NULL,\n\t\"version\" integer DEFAULT 1 NOT NULL,\n\t\"created_at\" timestamp with time zone DEFAULT now() NOT NULL,\n\t\"updated_at\" timestamp with time zone DEFAULT now() NOT NULL,\n\tCONSTRAINT \"ck_hr_business_unit_version\" CHECK (\"hr_business_unit\".\"version\" > 0)\n);\n\n--> statement-breakpoint\n\nCREATE TABLE IF NOT EXISTS \"hr_position\" (\n\t\"id\" bigint PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name \"hr_position_id_seq\" INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1),\n\t\"master_fn\" text NOT NULL,\n\t\"company_fn\" text NOT NULL,\n\t\"code\" text NOT NULL,\n\t\"name\" text NOT NULL,\n\t\"is_active\" boolean DEFAULT true NOT NULL,\n\t\"version\" integer DEFAULT 1 NOT NULL,\n\t\"created_at\" timestamp with time zone DEFAULT now() NOT NULL,\n\t\"updated_at\" timestamp with time zone DEFAULT now() NOT NULL,\n\tCONSTRAINT \"ck_hr_position_version\" CHECK (\"hr_position\".\"version\" > 0)\n);\n\n--> statement-breakpoint\n\nALTER TABLE \"role_resource_scope\" DROP CONSTRAINT IF EXISTS \"ck_role_resource_scope_value\";\n--> statement-breakpoint\n\nALTER TABLE \"user_company_role_scope\" DROP CONSTRAINT IF EXISTS \"ck_user_company_role_scope_value\";\n--> statement-breakpoint\n\nALTER TABLE \"user_permission_override\" DROP CONSTRAINT IF EXISTS \"ck_user_permission_override_scope\";\n--> statement-breakpoint\n\nALTER TABLE \"user_permission_override\" DROP CONSTRAINT IF EXISTS \"ck_user_permission_override_target_type\";\n--> statement-breakpoint\n\nALTER TABLE \"employee\" ADD COLUMN IF NOT EXISTS \"organization_version\" integer DEFAULT 0 NOT NULL;\n--> statement-breakpoint\n\nALTER TABLE \"employee\" ADD COLUMN IF NOT EXISTS \"business_unit_id\" bigint;\n--> statement-breakpoint\n\nALTER TABLE \"employee\" ADD COLUMN IF NOT EXISTS \"position_id\" bigint;\n--> statement-breakpoint\nDO $$ BEGIN\n ALTER TABLE \"hr_business_unit\" ADD CONSTRAINT \"fk_hr_business_unit_company\" FOREIGN KEY (\"master_fn\",\"company_fn\") REFERENCES \"public\".\"company\"(\"master_fn\",\"company_fn\") ON DELETE no action ON UPDATE no action;\nEXCEPTION WHEN duplicate_object THEN null;\nEND $$;\n--> statement-breakpoint\nDO $$ BEGIN\n ALTER TABLE \"hr_position\" ADD CONSTRAINT \"fk_hr_position_company\" FOREIGN KEY (\"master_fn\",\"company_fn\") REFERENCES \"public\".\"company\"(\"master_fn\",\"company_fn\") ON DELETE no action ON UPDATE no action;\nEXCEPTION WHEN duplicate_object THEN null;\nEND $$;\n--> statement-breakpoint\n\nCREATE UNIQUE INDEX IF NOT EXISTS \"uq_hr_business_unit_code\" ON \"hr_business_unit\" USING btree (\"master_fn\",\"company_fn\",\"code\");\n--> statement-breakpoint\n\nCREATE UNIQUE INDEX IF NOT EXISTS \"uq_hr_business_unit_tenant_id\" ON \"hr_business_unit\" USING btree (\"master_fn\",\"company_fn\",\"id\");\n--> statement-breakpoint\n\nCREATE UNIQUE INDEX IF NOT EXISTS \"uq_hr_position_code\" ON \"hr_position\" USING btree (\"master_fn\",\"company_fn\",\"code\");\n--> statement-breakpoint\n\nCREATE UNIQUE INDEX IF NOT EXISTS \"uq_hr_position_tenant_id\" ON \"hr_position\" USING btree (\"master_fn\",\"company_fn\",\"id\");\n--> statement-breakpoint\nDO $$ BEGIN\n ALTER TABLE \"employee\" ADD CONSTRAINT \"fk_employee_business_unit_tenant\" FOREIGN KEY (\"master_fn\",\"company_fn\",\"business_unit_id\") REFERENCES \"public\".\"hr_business_unit\"(\"master_fn\",\"company_fn\",\"id\") ON DELETE no action ON UPDATE no action;\nEXCEPTION WHEN duplicate_object THEN null;\nEND $$;\n--> statement-breakpoint\nDO $$ BEGIN\n ALTER TABLE \"employee\" ADD CONSTRAINT \"fk_employee_position_tenant\" FOREIGN KEY (\"master_fn\",\"company_fn\",\"position_id\") REFERENCES \"public\".\"hr_position\"(\"master_fn\",\"company_fn\",\"id\") ON DELETE no action ON UPDATE no action;\nEXCEPTION WHEN duplicate_object THEN null;\nEND $$;\n--> statement-breakpoint\nDO $$ BEGIN\n ALTER TABLE \"role_resource_scope\" ADD CONSTRAINT \"ck_role_resource_scope_value\" CHECK (\"role_resource_scope\".\"scope\" in ('self', 'team', 'department', 'business_unit', 'position', 'company'));\nEXCEPTION WHEN duplicate_object THEN null;\nEND $$;\n--> statement-breakpoint\nDO $$ BEGIN\n ALTER TABLE \"user_company_role_scope\" ADD CONSTRAINT \"ck_user_company_role_scope_value\" CHECK (\"user_company_role_scope\".\"scope\" in ('self', 'team', 'department', 'business_unit', 'position', 'company'));\nEXCEPTION WHEN duplicate_object THEN null;\nEND $$;\n--> statement-breakpoint\nDO $$ BEGIN\n ALTER TABLE \"user_permission_override\" ADD CONSTRAINT \"ck_user_permission_override_scope\" CHECK (\"user_permission_override\".\"scope\" in ('self', 'team', 'department', 'business_unit', 'position', 'company'));\nEXCEPTION WHEN duplicate_object THEN null;\nEND $$;\n--> statement-breakpoint\nDO $$ BEGIN\n ALTER TABLE \"user_permission_override\" ADD CONSTRAINT \"ck_user_permission_override_target_type\" CHECK (\"user_permission_override\".\"target_type\" in ('none', 'company', 'branch', 'department', 'team', 'employee', 'region', 'business_unit', 'position', 'legal_entity', 'cost_center'));\nEXCEPTION WHEN duplicate_object THEN null;\nEND $$;",
     "indexes": [
       {
         "name": "uq_hr_business_unit_code",

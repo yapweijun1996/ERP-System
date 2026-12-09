@@ -164,6 +164,7 @@ SCREENS['new-purchase-order'] = async function(root, params){
   /* ---------------- STEP 3 — review & confirm ---------------- */
   function step3(){
     const s=sup(), summary=totals();
+    const warehouse=(DB.purchasingWarehouses||[]).find(row=>row.id===S.warehouseId);
     const rows=S.lines.map((l,i)=>`<tr><td class="lineno">${i+1}</td>
       <td class="l li-name"><b>${esc(l.name)}</b><small>${esc(l.sku)}</small></td>
       <td class="tnum">${num(l.qty)} ${esc(l.uom)}</td><td class="tnum">${money(l.price)}</td>
@@ -172,6 +173,7 @@ SCREENS['new-purchase-order'] = async function(root, params){
       <div class="dm"><small>Supplier</small><div class="partner">${profileAvatar({name:s.name,src:s.imageUrl||s.photoUrl||s.avatarUrl,cls:'pav',size:26})}<b>${esc(s.name)}</b></div></div>
         <div class="dm"><small>Order date</small><b>${esc(S.orderDate)}</b></div>
         <div class="dm"><small>${esc(t('common.currency'))}</small><b>${esc(DB.company.currency)}</b></div>
+        <div class="dm"><small>${esc(t('common.warehouse'))}</small><b>${esc(warehouse?.name||'—')}</b></div>
         <div class="dm"><small>PO number</small><b>${esc(poDocNo)}</b></div>
       </div>
       <div class="doclayout"><div class="docmain">

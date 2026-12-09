@@ -2015,6 +2015,7 @@ quantity and compares the total to account 1400. Retained databases preserve
 prior ledger facts and estimate opening value from existing quantities and costs.
 The report exposes differences from legacy or manual journals for reconciliation.
 See `src/modules/inventory/valuation.ts` and `src/modules/inventory/stock.ts`.
+Concept reference: [Odoo inventory valuation](https://www.odoo.com/documentation/14.0/applications/inventory_and_mrp/inventory/management/reporting/inventory_valuation_config.html).
 
 ## Warehouse fulfilment and transfers
 
@@ -2024,3 +2025,15 @@ warehouse, the Company's configured default code, or the first warehouse.
 Transfers stay company-internal and atomically move draft lines between
 warehouse bins, including lot or serial identity when applicable. The stock
 on-hand item detail shows both warehouse and bin positions.
+
+## Warehouse replenishment
+
+Each product and warehouse can have one rule with a minimum, a target maximum,
+an ordering multiple, a preferred supplier and a quoted purchase unit cost.
+Available-to-plan quantity includes stock on hand and the same warehouse's
+outstanding draft, pending and open purchase orders. A shortage below minimum
+rounds the gap to maximum up to the next ordering multiple. One scoped operation
+recomputes current need and creates draft purchase orders grouped by supplier
+and destination. Submitting each draft creates its governed approval request.
+There is no automatic scheduling. See `src/modules/inventory/replenishment.ts`.
+Concept reference: [Odoo reordering rules](https://www.odoo.com/documentation/16.0/applications/inventory_and_mrp/inventory/warehouses_storage/replenishment/reordering_rules.html).

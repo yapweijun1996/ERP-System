@@ -6,10 +6,14 @@ post their balanced inventory journals in the stock transaction. Supplier invoic
 clear GRNI for valued receipts. The reconciliation explicitly reports historical
 differences on retained Demo databases.
 
-
 TASK-286 adds persisted PO/SO warehouse selection, warehouse and location
 creation, and a transfer register. Existing receipt and confirmation workflows
 default to the document warehouse, with the Company default as a fallback.
+
+TASK-287 adds per-warehouse reorder rules and a replenishment register. The
+batch command rechecks available and incoming quantities and saves stock-neutral
+draft POs by supplier and destination, ready for the existing approval process.
+The Demo pack includes four rules across Singapore and Malaysia.
 
 ## Pomelo satellite (EPIC-070)
 

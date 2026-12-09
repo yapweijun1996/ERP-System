@@ -1,3 +1,4 @@
+import { listReplenishmentWithin } from '../modules/inventory/replenishment';
 import { listDefaultWarehouseWithin } from '../modules/inventory/warehouse';
 import { listStockValuationSummaryWithin, listStockValuationWithin } from '../modules/inventory/valuation';
 import { and, asc, eq, gt, gte, inArray, lte, sql } from 'drizzle-orm';
@@ -30,6 +31,7 @@ import {
   inventoryLot,
   inventorySerial,
   inventoryAdjustment,
+  inventoryReorderRule,
   purchaseOrder,
   purchaseOrderApproval,
   purchaseOrderLine,
@@ -250,6 +252,11 @@ const RESOURCE_DEFINITIONS: Record<string, ResourceDefinition> = {
     allowedActions: ['post'],
     createPermission: 'inventory.adjust',
   }),
+  'inventory/replenishment': {
+    ...derivedResource(inventoryReorderRule, 'inventory.read', listReplenishmentWithin),
+    createPermission: 'inventory.write',
+    allowedActions: ['create-draft-orders'],
+  },
   'inventory/transfers': resource(stockTransfer, 'inventory.read', {
     status: stockTransfer.status,
     versionColumn: stockTransfer.version,
@@ -458,7 +465,7 @@ const RESOURCE_DEFINITIONS: Record<string, ResourceDefinition> = {
   'purchasing/purchase-orders': resource(purchaseOrder, 'purchasing.read', {
     status: purchaseOrder.status,
     versionColumn: purchaseOrder.version,
-    allowedActions: ['approve', 'reject', 'receive', 'post-invoice'],
+    allowedActions: ['submit', 'approve', 'reject', 'receive', 'post-invoice'],
     createPermission: 'purchasing.write',
   }),
   'purchasing/purchase-order-approvals': resource(purchaseOrderApproval, 'purchasing.read', {

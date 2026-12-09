@@ -5957,7 +5957,7 @@ CREATE TABLE IF NOT EXISTS "payroll_run_leave_source" (
 
 --> statement-breakpoint
 
-ALTER TABLE "payroll_run_line" DROP CONSTRAINT "ck_payroll_run_line_amounts";
+ALTER TABLE "payroll_run_line" DROP CONSTRAINT IF EXISTS "ck_payroll_run_line_amounts";
 --> statement-breakpoint
 
 ALTER TABLE "payroll_run_line" ADD COLUMN IF NOT EXISTS "base_gross_pay" numeric(18, 2) DEFAULT '0' NOT NULL;
@@ -7782,19 +7782,19 @@ CREATE TABLE IF NOT EXISTS "expense_line_control_assessment" (
 
 --> statement-breakpoint
 
-ALTER TABLE "approval_decision" DROP CONSTRAINT "ck_approval_decision_value";
+ALTER TABLE "approval_decision" DROP CONSTRAINT IF EXISTS "ck_approval_decision_value";
 --> statement-breakpoint
 
-ALTER TABLE "approval_instance" DROP CONSTRAINT "ck_approval_instance_status";
+ALTER TABLE "approval_instance" DROP CONSTRAINT IF EXISTS "ck_approval_instance_status";
 --> statement-breakpoint
 
-ALTER TABLE "approval_instance_event" DROP CONSTRAINT "ck_approval_instance_event_type";
+ALTER TABLE "approval_instance_event" DROP CONSTRAINT IF EXISTS "ck_approval_instance_event_type";
 --> statement-breakpoint
 
-ALTER TABLE "approval_instance_step" DROP CONSTRAINT "ck_approval_instance_step_status";
+ALTER TABLE "approval_instance_step" DROP CONSTRAINT IF EXISTS "ck_approval_instance_step_status";
 --> statement-breakpoint
 
-ALTER TABLE "expense_claim_event" DROP CONSTRAINT "ck_expense_claim_event_type";
+ALTER TABLE "expense_claim_event" DROP CONSTRAINT IF EXISTS "ck_expense_claim_event_type";
 --> statement-breakpoint
 
 ALTER TABLE "document_extraction" ADD COLUMN IF NOT EXISTS "visual_fingerprint" text;
@@ -10945,10 +10945,10 @@ WHERE candidate.candidate_rank = 1
 ON CONFLICT DO NOTHING;
 
 -- 0075_lumpy_star_brand
-ALTER TABLE "document_processing_policy" DROP CONSTRAINT "ck_document_processing_policy_vision_provider";
+ALTER TABLE "document_processing_policy" DROP CONSTRAINT IF EXISTS "ck_document_processing_policy_vision_provider";
 --> statement-breakpoint
 
-ALTER TABLE "document_processing_policy" DROP CONSTRAINT "ck_document_processing_policy_vision_config";
+ALTER TABLE "document_processing_policy" DROP CONSTRAINT IF EXISTS "ck_document_processing_policy_vision_config";
 --> statement-breakpoint
 
 ALTER TABLE "document_processing_policy" ADD COLUMN IF NOT EXISTS "vision_base_url" text;
@@ -11139,10 +11139,10 @@ EXCEPTION WHEN duplicate_object THEN null;
 END $$;
 
 -- 0080_spooky_garia
-ALTER TABLE "calendar_holiday" DROP CONSTRAINT "ck_calendar_holiday_status";
+ALTER TABLE "calendar_holiday" DROP CONSTRAINT IF EXISTS "ck_calendar_holiday_status";
 --> statement-breakpoint
 
-ALTER TABLE "calendar_holiday" DROP CONSTRAINT "ck_calendar_holiday_confirmation";
+ALTER TABLE "calendar_holiday" DROP CONSTRAINT IF EXISTS "ck_calendar_holiday_confirmation";
 --> statement-breakpoint
 
 ALTER TABLE "calendar_holiday" ADD COLUMN IF NOT EXISTS "submitted_by_user_id" bigint;
@@ -11778,7 +11778,7 @@ CREATE TABLE IF NOT EXISTS "user_permission_override" (
     Hope to release this update as soon as possible
 */
 
--- ALTER TABLE "user_company_role" DROP CONSTRAINT "<constraint_name>";
+-- ALTER TABLE "user_company_role" DROP CONSTRAINT IF EXISTS "<constraint_name>";
 --> statement-breakpoint
 DO $$ BEGIN
  ALTER TABLE "user_permission_override" ADD CONSTRAINT "user_permission_override_user_id_app_user_user_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."app_user"("user_id") ON DELETE no action ON UPDATE no action;
@@ -12791,10 +12791,10 @@ EXCEPTION WHEN duplicate_object THEN null;
 END $$;
 
 -- 0101_clear_swordsman
-ALTER TABLE "expense_line_policy_snapshot" DROP CONSTRAINT "ck_expense_line_policy_snapshot_tax";
+ALTER TABLE "expense_line_policy_snapshot" DROP CONSTRAINT IF EXISTS "ck_expense_line_policy_snapshot_tax";
 --> statement-breakpoint
 
-ALTER TABLE "expense_policy_version" DROP CONSTRAINT "ck_expense_policy_dates";
+ALTER TABLE "expense_policy_version" DROP CONSTRAINT IF EXISTS "ck_expense_policy_dates";
 --> statement-breakpoint
 
 ALTER TABLE "expense_line_policy_snapshot" ADD COLUMN IF NOT EXISTS "tax_classification" text DEFAULT 'unclassified' NOT NULL;
@@ -13072,10 +13072,10 @@ BEFORE UPDATE OR DELETE ON company_receipt_pack_tombstone
 FOR EACH ROW EXECUTE FUNCTION prevent_tax_evidence_fact_change();
 
 -- 0103_grey_charles_xavier
-ALTER TABLE "document_extraction" DROP CONSTRAINT "ck_document_extraction_status";
+ALTER TABLE "document_extraction" DROP CONSTRAINT IF EXISTS "ck_document_extraction_status";
 --> statement-breakpoint
 
-ALTER TABLE "document_scan_job" DROP CONSTRAINT "ck_document_scan_job_status";
+ALTER TABLE "document_scan_job" DROP CONSTRAINT IF EXISTS "ck_document_scan_job_status";
 --> statement-breakpoint
 
 DROP INDEX IF EXISTS "idx_outbox_pending";
@@ -13178,10 +13178,10 @@ CREATE TABLE IF NOT EXISTS "agent_principal" (
 
 --> statement-breakpoint
 
-ALTER TABLE "app_user" DROP CONSTRAINT "ck_app_user_platform_actor_login";
+ALTER TABLE "app_user" DROP CONSTRAINT IF EXISTS "ck_app_user_platform_actor_login";
 --> statement-breakpoint
 
-ALTER TABLE "app_user" DROP CONSTRAINT "ck_app_user_identity_kind";
+ALTER TABLE "app_user" DROP CONSTRAINT IF EXISTS "ck_app_user_identity_kind";
 --> statement-breakpoint
 DO $$ BEGIN
  ALTER TABLE "agent_grant" ADD CONSTRAINT "agent_grant_amount_currency_currency_code_fk" FOREIGN KEY ("amount_currency") REFERENCES "public"."currency"("code") ON DELETE no action ON UPDATE no action;
@@ -13926,10 +13926,10 @@ CREATE TABLE IF NOT EXISTS "product_case_evidence" (
 
 --> statement-breakpoint
 
-ALTER TABLE "product_case" DROP CONSTRAINT "ck_product_case_status";
+ALTER TABLE "product_case" DROP CONSTRAINT IF EXISTS "ck_product_case_status";
 --> statement-breakpoint
 
-ALTER TABLE "product_case_event" DROP CONSTRAINT "ck_product_case_event_type";
+ALTER TABLE "product_case_event" DROP CONSTRAINT IF EXISTS "ck_product_case_event_type";
 --> statement-breakpoint
 
 ALTER TABLE "product_case" ADD COLUMN IF NOT EXISTS "category" text;
@@ -14156,16 +14156,16 @@ CREATE TABLE IF NOT EXISTS "hr_position" (
 
 --> statement-breakpoint
 
-ALTER TABLE "role_resource_scope" DROP CONSTRAINT "ck_role_resource_scope_value";
+ALTER TABLE "role_resource_scope" DROP CONSTRAINT IF EXISTS "ck_role_resource_scope_value";
 --> statement-breakpoint
 
-ALTER TABLE "user_company_role_scope" DROP CONSTRAINT "ck_user_company_role_scope_value";
+ALTER TABLE "user_company_role_scope" DROP CONSTRAINT IF EXISTS "ck_user_company_role_scope_value";
 --> statement-breakpoint
 
-ALTER TABLE "user_permission_override" DROP CONSTRAINT "ck_user_permission_override_scope";
+ALTER TABLE "user_permission_override" DROP CONSTRAINT IF EXISTS "ck_user_permission_override_scope";
 --> statement-breakpoint
 
-ALTER TABLE "user_permission_override" DROP CONSTRAINT "ck_user_permission_override_target_type";
+ALTER TABLE "user_permission_override" DROP CONSTRAINT IF EXISTS "ck_user_permission_override_target_type";
 --> statement-breakpoint
 
 ALTER TABLE "employee" ADD COLUMN IF NOT EXISTS "organization_version" integer DEFAULT 0 NOT NULL;
@@ -14407,5 +14407,49 @@ END $$;
 --> statement-breakpoint
 DO $$ BEGIN
  ALTER TABLE "purchase_order" ADD CONSTRAINT "purchase_order_warehouse_id_warehouse_id_fk" FOREIGN KEY ("warehouse_id") REFERENCES "public"."warehouse"("id") ON DELETE no action ON UPDATE no action;
+EXCEPTION WHEN duplicate_object THEN null;
+END $$;
+
+-- 0124_free_marten_broadcloak
+CREATE TABLE IF NOT EXISTS "inventory_reorder_rule" (
+	"id" bigint PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "inventory_reorder_rule_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1),
+	"master_fn" text NOT NULL,
+	"company_fn" text NOT NULL,
+	"product_id" bigint NOT NULL,
+	"warehouse_id" bigint NOT NULL,
+	"supplier_id" bigint NOT NULL,
+	"min_qty" numeric(18, 4) NOT NULL,
+	"max_qty" numeric(18, 4) NOT NULL,
+	"multiple_qty" numeric(18, 4) DEFAULT '1' NOT NULL,
+	"unit_cost" numeric(18, 4) NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "ck_inventory_reorder_values" CHECK ("inventory_reorder_rule"."min_qty" >= 0 and "inventory_reorder_rule"."max_qty" >= "inventory_reorder_rule"."min_qty" and "inventory_reorder_rule"."multiple_qty" > 0 and "inventory_reorder_rule"."unit_cost" >= 0)
+);
+
+--> statement-breakpoint
+
+ALTER TABLE "purchase_order" DROP CONSTRAINT IF EXISTS "ck_purchase_order_status";
+--> statement-breakpoint
+DO $$ BEGIN
+ ALTER TABLE "inventory_reorder_rule" ADD CONSTRAINT "inventory_reorder_rule_product_id_product_id_fk" FOREIGN KEY ("product_id") REFERENCES "public"."product"("id") ON DELETE no action ON UPDATE no action;
+EXCEPTION WHEN duplicate_object THEN null;
+END $$;
+--> statement-breakpoint
+DO $$ BEGIN
+ ALTER TABLE "inventory_reorder_rule" ADD CONSTRAINT "inventory_reorder_rule_warehouse_id_warehouse_id_fk" FOREIGN KEY ("warehouse_id") REFERENCES "public"."warehouse"("id") ON DELETE no action ON UPDATE no action;
+EXCEPTION WHEN duplicate_object THEN null;
+END $$;
+--> statement-breakpoint
+DO $$ BEGIN
+ ALTER TABLE "inventory_reorder_rule" ADD CONSTRAINT "inventory_reorder_rule_supplier_id_supplier_id_fk" FOREIGN KEY ("supplier_id") REFERENCES "public"."supplier"("id") ON DELETE no action ON UPDATE no action;
+EXCEPTION WHEN duplicate_object THEN null;
+END $$;
+--> statement-breakpoint
+
+CREATE UNIQUE INDEX IF NOT EXISTS "uq_inventory_reorder_position" ON "inventory_reorder_rule" USING btree ("master_fn","company_fn","product_id","warehouse_id");
+--> statement-breakpoint
+DO $$ BEGIN
+ ALTER TABLE "purchase_order" ADD CONSTRAINT "ck_purchase_order_lifecycle" CHECK ("purchase_order"."status" in ('draft', 'pending_approval', 'open', 'received', 'rejected', 'cancelled'));
 EXCEPTION WHEN duplicate_object THEN null;
 END $$;

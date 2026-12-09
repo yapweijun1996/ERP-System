@@ -869,6 +869,13 @@
       "when": 1796824627580,
       "tag": "0123_right_roland_deschain",
       "breakpoints": true
+    },
+    {
+      "idx": 124,
+      "version": "7",
+      "when": 1796824939894,
+      "tag": "0124_free_marten_broadcloak",
+      "breakpoints": true
     }
   ]
 }

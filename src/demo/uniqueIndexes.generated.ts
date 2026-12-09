@@ -30,6 +30,13 @@ export const DEMO_UNIQUE_INDEXES = [
     "constraintName": null
   },
   {
+    "name": "uq_inventory_reorder_position",
+    "table": "inventory_reorder_rule",
+    "definition": "CREATE UNIQUE INDEX uq_inventory_reorder_position ON public.inventory_reorder_rule USING btree (master_fn, company_fn, product_id, warehouse_id)",
+    "constraint": "",
+    "constraintName": null
+  },
+  {
     "name": "uq_leave_balance_entry_key",
     "table": "leave_balance_entry",
     "definition": "CREATE UNIQUE INDEX uq_leave_balance_entry_key ON public.leave_balance_entry USING btree (master_fn, company_fn, entry_key)",

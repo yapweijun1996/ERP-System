@@ -1,3 +1,4 @@
+import { ReplenishmentError } from '../../modules/inventory/replenishment';
 import { InventoryValuationError } from '../../modules/inventory/valuation';
 import { resolveHrEmployeeAccessWithin } from '../../auth/hrDataAccess';
 import { Router } from 'express';
@@ -330,6 +331,7 @@ export function createResourceRouter(db: DB): Router {
         || error instanceof ProjectProgressClaimError
         || error instanceof InvalidServiceContractStateError
         || error instanceof InvalidServiceTicketStateError
+        || error instanceof ReplenishmentError
         || error instanceof InventoryValuationError
         || error instanceof InventoryAdjustmentValidationError
         || error instanceof StockTransferValidationError
@@ -789,6 +791,7 @@ export function createResourceRouter(db: DB): Router {
       }
       if (
         error instanceof InventoryProductValidationError
+        || error instanceof ReplenishmentError
         || error instanceof InventoryValuationError
         || error instanceof InventoryAdjustmentValidationError
         || error instanceof StockTransferValidationError

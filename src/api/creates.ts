@@ -1,3 +1,4 @@
+import { saveReorderRuleWithin } from '../modules/inventory/replenishment';
 import { createWarehouseWithin } from '../modules/inventory/warehouse';
 import type { DB } from '../data/db';
 import type { Scope } from '../data/repo';
@@ -225,6 +226,13 @@ const CREATES: Record<string, CreateDefinition> = {
     audit: 'required',
     execute(tx, scope, payload) {
       return createWarehouseWithin(tx, scope, payload);
+    },
+  },
+  'inventory/replenishment': {
+    permission: 'inventory.write',
+    audit: 'required',
+    execute(tx, scope, payload) {
+      return saveReorderRuleWithin(tx, scope, payload as unknown as Parameters<typeof saveReorderRuleWithin>[2]);
     },
   },
   'inventory/bins': {

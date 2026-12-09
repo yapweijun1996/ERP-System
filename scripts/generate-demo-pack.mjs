@@ -351,7 +351,9 @@ ${personaSql}
 
 INSERT INTO warehouse (master_fn, company_fn, code, name)
 VALUES ('M1','C-SG','DEMO-SG-MAIN','Singapore Demo Main'),
-       ('M1','C-MY','DEMO-MY-MAIN','Malaysia Demo Main')
+       ('M1','C-MY','DEMO-MY-MAIN','Malaysia Demo Main'),
+       ('M1','C-SG','DEMO-SG-RESERVE','Singapore Reserve Warehouse'),
+       ('M1','C-MY','DEMO-MY-RESERVE','Malaysia Reserve Warehouse')
 ON CONFLICT (master_fn, company_fn, code) DO NOTHING;
 
 INSERT INTO account (master_fn, company_fn, code, name, type)
@@ -363,9 +365,11 @@ CROSS JOIN (VALUES
   ('1200','Input Tax','asset'),
   ('1400','Inventory','asset'),
   ('2100','Accounts Payable','liability'),
+  ('2115','Goods Received Not Invoiced','liability'),
   ('2200','Output Tax','liability'),
   ('2300','Landed Cost Accrual','liability'),
   ('4000','Revenue','income'),
+  ('5000','Cost of Goods Sold','expense'),
   ('5800','Inventory Variance','expense'),
   ('9900','Demo opening clearing','equity'),
   ('9990','Demo showcase activity','expense')
@@ -1018,8 +1022,24 @@ WHERE NOT EXISTS (
     AND ge.journal_ref='DEMO-JE-' || c.company_fn || '-' || lpad(g::text,4,'0')
 );
 
+INSERT INTO inventory_reorder_rule (master_fn, company_fn, product_id, warehouse_id, supplier_id, min_qty, max_qty, multiple_qty, unit_cost)
+SELECT 'M1', item.company_fn, item.id, reserve.id, preferred.id, settings.minimum, settings.maximum, settings.multiple, item.standard_cost
+FROM (VALUES
+  ('C-SG','SG','001',12,40,10),
+  ('C-SG','SG','002',6,20,5),
+  ('C-MY','MY','001',10,35,5),
+  ('C-MY','MY','002',4,20,4)
+) settings(company_fn, prefix, sku_suffix, minimum, maximum, multiple)
+JOIN product item ON item.master_fn='M1' AND item.company_fn=settings.company_fn
+  AND item.sku='DEMO-' || settings.prefix || '-P' || settings.sku_suffix
+JOIN warehouse reserve ON reserve.master_fn='M1' AND reserve.company_fn=settings.company_fn
+  AND reserve.code='DEMO-' || settings.prefix || '-RESERVE'
+JOIN supplier preferred ON preferred.master_fn='M1' AND preferred.company_fn=settings.company_fn
+  AND preferred.code='DEMO-' || settings.prefix || '-S001'
+ON CONFLICT (master_fn, company_fn, product_id, warehouse_id) DO NOTHING;
+
 INSERT INTO system_state (key, value, updated_at)
-VALUES ('demo_showcase_pack', '{"version":"16","businessDate":"2026-07-27","records":10436,"personas":12}'::jsonb, now())
+VALUES ('demo_showcase_pack', '{"version":"17","businessDate":"2026-07-27","records":10440,"personas":12}'::jsonb, now())
 ON CONFLICT (key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at;
 
 COMMIT;
@@ -1027,7 +1047,7 @@ COMMIT;
 
 const hash = createHash('sha256').update(sql).digest('hex');
 const manifest = `${JSON.stringify({
-  version: '16', businessDate: '2026-07-27', sha256: hash,
+  version: '17', businessDate: '2026-07-27', sha256: hash,
   personas: 12,
   generated: { employees: 94, customers: 198, suppliers: 98, products: 498 },
   records: {
@@ -1035,7 +1055,7 @@ const manifest = `${JSON.stringify({
     leaveRequests: 24, leaveBalanceEntries: 100, payrollRuns: 6, payrollLines: 282,
     salesOrders: 2, salesOrderLines: 2, salesOrderApprovals: 2,
     purchaseOrders: 2, purchaseOrderLines: 2, goodsReceipts: 2,
-    apStockMovements: 2, supplierInvoices: 2, apGlEntries: 6, total: 10436,
+    apStockMovements: 2, supplierInvoices: 2, apGlEntries: 6, reorderRules: 4, total: 10440,
   },
   companies: ['C-SG', 'C-MY'],
 }, null, 2)}\n`;
@@ -1047,9 +1067,9 @@ if (check) {
   if (currentSql !== sql || currentManifest !== manifest) {
     throw new Error('Demo showcase pack is stale. Run npm run generate:demo-pack.');
   }
-  console.log(`Demo showcase pack v16 verified (${hash}).`);
+  console.log(`Demo showcase pack v17 verified (${hash}).`);
 } else {
   await mkdir(dirname(sqlPath), { recursive: true });
   await Promise.all([writeFile(sqlPath, sql), writeFile(manifestPath, manifest)]);
-  console.log(`Generated deterministic Demo showcase pack v16 (${hash}).`);
+  console.log(`Generated deterministic Demo showcase pack v17 (${hash}).`);
 }

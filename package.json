@@ -50,6 +50,7 @@
     "test:e2e:staff-calendar": "npm run build:demo && node tests/e2e/staff-calendar.spec.mjs",
     "test:e2e:i18n-live": "npm run build:demo && node tests/e2e/i18n-live-switch.spec.mjs",
     "test:e2e:action-contrast": "npm run build:demo && node tests/e2e/action-contrast.spec.mjs",
+    "test:e2e:inventory-replenishment": "npm run build:demo && node tests/e2e/inventory-replenishment.spec.mjs",
     "test:e2e:purchasing-receiving": "npm run build:demo && node tests/e2e/purchasing-receiving.spec.mjs",
     "test:e2e:mobile-usability": "npm run build:demo && node tests/e2e/mobile-usability.spec.mjs",
     "test:e2e:modal-shell": "npm run build:demo && node tests/e2e/modal-shell.spec.mjs",

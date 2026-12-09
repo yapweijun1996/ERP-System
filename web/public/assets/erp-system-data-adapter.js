@@ -37,8 +37,8 @@
   var PG_DATA_DIR = 'idb://erp-system-demo';
   var PG_IDB_NAME = '/pglite/erp-system-demo';
   var BOOT_TIMEOUT_MS = 45000;
-  var DEMO_SCHEMA_VERSION = 123;
-  var DEMO_PACK_VERSION = '16';
+  var DEMO_SCHEMA_VERSION = 124;
+  var DEMO_PACK_VERSION = '17';
   var DEMO_IMPERSONATOR_KEY = 'aria-demo-impersonator-email';
 
   /* Same PBKDF2-HMAC-SHA256 scheme and "pbkdf2$<iterations>$<saltHex>$<hashHex>"
@@ -1319,6 +1319,11 @@
          instead of sitting correct-but-unpainted in DB until the user
          happens to navigate elsewhere. */
       if (wasFallback) {
+        if(typeof loadNotifications==='function'&&typeof isSelfServiceOnly==='function'&&!isSelfServiceOnly()){
+          loadNotifications().then(function(){
+            if(typeof refreshNotifs==='function') refreshNotifs();
+          }).catch(function(error){ console.error('Notification load failed',error); });
+        }
         var wizardRefreshed = typeof window.refreshSetupWizard === 'function'
           && window.refreshSetupWizard();
         if (!wizardRefreshed && typeof navigate === 'function'
@@ -2169,9 +2174,11 @@
         nextCursor:notificationPage.nextCursor==null?null:String(notificationPage.nextCursor),
       }};
     }
-    if(key==='inventory/warehouse-default'||key==='inventory/valuation'||key==='inventory/valuation-summary'||key==='sales/analytics'||key==='sales/salespeople'||key==='bi/analytics'||key==='integration/events'||key==='integration/import-jobs'||key==='purchasing/vendor-performance'||key==='purchasing/analytics'||key==='purchasing/price-variance'){
+    if(key==='inventory/replenishment'||key==='inventory/warehouse-default'||key==='inventory/valuation'||key==='inventory/valuation-summary'||key==='sales/analytics'||key==='sales/salespeople'||key==='bi/analytics'||key==='integration/events'||key==='integration/import-jobs'||key==='purchasing/vendor-performance'||key==='purchasing/analytics'||key==='purchasing/price-variance'){
       query=query||{};
-      var derivedCommand=key==='inventory/warehouse-default'
+      var derivedCommand=key==='inventory/replenishment'
+        ?state.runtime.commands.listReplenishmentWithin
+        :key==='inventory/warehouse-default'
         ?state.runtime.commands.listDefaultWarehouseWithin
         :key==='inventory/valuation'
         ?state.runtime.commands.listStockValuationWithin
@@ -2409,6 +2416,13 @@
       });
       await refresh();
       return {data:newActivity,meta:{}};
+    }
+    if(key==='inventory/replenishment'){
+      if(!userHasAnyPermission(['inventory.write'])) throw new Error('Permission denied');
+      var savedRule=await requireDemoDb().transaction(function(tx){
+        return state.runtime.commands.saveReorderRuleWithin(state.runtime.createOrm(tx),SCOPE,payload);
+      });
+      return {data:savedRule,meta:{}};
     }
     if(key==='inventory/warehouses'){
       if(!userHasAnyPermission(['inventory.track'])) throw new Error('Permission denied');
@@ -3093,6 +3107,20 @@
       });
       await refresh();
       return {data:posted,meta:{}};
+    }
+    if(key==='inventory/replenishment'&&name==='create-draft-orders'){
+      if(!userHasAnyPermission(['purchasing.write'])) throw new Error('Permission denied');
+      var draftOrders=await requireDemoDb().transaction(function(tx){
+        return state.runtime.commands.createReplenishmentOrdersWithin(state.runtime.createOrm(tx),SCOPE,payload);
+      });
+      return {data:draftOrders,meta:{}};
+    }
+    if(key==='purchasing/purchase-orders'&&name==='submit'){
+      if(!userHasAnyPermission(['purchasing.write'])) throw new Error('Permission denied');
+      var submittedOrder=await requireDemoDb().transaction(function(tx){
+        return state.runtime.commands.submitDraftPurchaseOrderWithin(state.runtime.createOrm(tx),SCOPE,Number(id));
+      });
+      return {data:submittedOrder,meta:{}};
     }
     if(key==='inventory/valuation-summary'&&name==='set-costing-method'){
       if(!userHasAnyPermission(['settings.manage'])) throw new Error('Permission denied');

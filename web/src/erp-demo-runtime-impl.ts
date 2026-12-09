@@ -1,3 +1,7 @@
+import {
+  createReplenishmentOrdersWithin, listReplenishmentWithin, saveReorderRuleWithin,
+} from '../../src/modules/inventory/replenishment';
+import { submitDraftPurchaseOrderWithin } from '../../src/modules/purchasing/purchaseOrderApproval';
 import { createWarehouseWithin, listDefaultWarehouseWithin } from '../../src/modules/inventory/warehouse';
 import { seedShowcaseInventoryOpening } from '../../src/demo/inventoryOpening';
 import { listStockValuationSummaryWithin, listStockValuationWithin, setInventoryCostingWithin } from '../../src/modules/inventory/valuation';
@@ -1358,6 +1362,18 @@ export const erpDemoRuntime = Object.freeze({
     },
     seedShowcaseInventoryOpening(db: DemoOrm) {
       return seedShowcaseInventoryOpening(asDomainDb(db));
+    },
+    saveReorderRuleWithin(db: DemoOrm, scope: Scope, input: Parameters<typeof saveReorderRuleWithin>[2]) {
+      return saveReorderRuleWithin(asDomainDb(db), scope, input);
+    },
+    listReplenishmentWithin(db: DemoOrm, scope: Scope, input: { cursor: number; limit: number }) {
+      return listReplenishmentWithin(asDomainDb(db), scope, input);
+    },
+    createReplenishmentOrdersWithin(db: DemoOrm, scope: Scope, input: Parameters<typeof createReplenishmentOrdersWithin>[2]) {
+      return createReplenishmentOrdersWithin(asDomainDb(db), scope, input);
+    },
+    submitDraftPurchaseOrderWithin(db: DemoOrm, scope: Scope, orderId: number) {
+      return submitDraftPurchaseOrderWithin(asDomainDb(db), scope, orderId);
     },
     createWarehouseWithin(db: DemoOrm, scope: Scope, input: Parameters<typeof createWarehouseWithin>[2]) {
       return createWarehouseWithin(asDomainDb(db), scope, input);

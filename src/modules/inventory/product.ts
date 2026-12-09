@@ -1,5 +1,5 @@
 import Decimal from 'decimal.js';
-import { lockValuationWithin, recordValuationWithin } from './valuation';
+import { InventoryValuationError, lockValuationWithin, recordValuationWithin } from './valuation';
 // Item master — create/update product master data. Deliberately does not accept an
 // opening on-hand quantity: on-hand is ledger-derived (stock_level/stock_movement),
 // so a new item starts at 0 and receives real stock through the existing Canonical
@@ -112,7 +112,12 @@ export async function updateProductWithin(
   input: UpdateProductInput,
 ) {
   validateFields(input, false);
-  const valuation = await lockValuationWithin(exec, scope, productId);
+  const valuation = await lockValuationWithin(exec, scope, productId).catch(error => {
+    if (error instanceof InventoryValuationError) {
+      throw new InventoryProductConflictError('Product not found in the active company.');
+    }
+    throw error;
+  });
   const [before] = await exec.select().from(product).where(and(
     eq(product.masterFn, scope.masterFn),
     eq(product.companyFn, scope.companyFn),

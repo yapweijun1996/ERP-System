@@ -1,7 +1,7 @@
 {
-  "version": "16",
+  "version": "17",
   "businessDate": "2026-07-27",
-  "sha256": "8a514e7ef3b889ebd564ec3ac8203596c9bf3c627f3908c4f35fd03b849f1d09",
+  "sha256": "33eeff83d4c47bbaf30cfef31ffc68bc00cad9fcf1637717f645aab0d9a12d42",
   "personas": 12,
   "generated": {
     "employees": 94,
@@ -26,7 +26,8 @@
     "apStockMovements": 2,
     "supplierInvoices": 2,
     "apGlEntries": 6,
-    "total": 10436
+    "reorderRules": 4,
+    "total": 10440
   },
   "companies": [
     "C-SG",

@@ -11,7 +11,7 @@ DECLARE
   table_name text;
   company_tables text[] := ARRAY[
     'tax_rule',
-    'product', 'stock_level', 'stock_movement', 'stock_valuation_layer', 'warehouse',
+    'product', 'stock_level', 'stock_movement', 'stock_valuation_layer', 'inventory_reorder_rule', 'warehouse',
     'warehouse_bin', 'inventory_lot', 'inventory_serial', 'stock_location_balance',
     'inventory_adjustment', 'inventory_adjustment_line',
     'stock_transfer', 'stock_transfer_line',

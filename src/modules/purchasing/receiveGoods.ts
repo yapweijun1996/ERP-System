@@ -1,3 +1,4 @@
+import { InventoryTrackingError } from '../inventory/tracking';
 import { resolveWarehouseWithin } from '../inventory/warehouse';
 // Purchasing — receive goods: the purchasing-side mirror of inventory/stock.ts's
 // issueStockWithin, but incrementing instead of decrementing. Receives EVERY line of
@@ -45,7 +46,10 @@ export async function receiveGoodsWithin(exec: DB, scope: Scope, input: ReceiveG
       `Purchase order ${input.purchaseOrderId} is '${order.status}', not 'open' — cannot receive goods twice`,
     ); // → ROLLBACK
   }
-  const warehouseId = await resolveWarehouseWithin(exec, scope, input.warehouseId ?? order.warehouseId);
+  const warehouseId = await resolveWarehouseWithin(exec, scope, input.warehouseId ?? order.warehouseId).catch(error => {
+    if (error instanceof InventoryTrackingError) throw new PostingError(error.message);
+    throw error;
+  });
   if (!warehouseId) throw new PostingError('No warehouse is available in this company');
 
   const lines = await exec

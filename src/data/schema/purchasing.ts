@@ -24,7 +24,7 @@ export const SUPPLIER_DEBIT_NOTE_STATUSES = ['draft', 'posted', 'cancelled'] as 
 export const LANDED_COST_STATUSES = ['draft', 'allocated', 'cancelled'] as const;
 export const LANDED_COST_ALLOCATION_BASES = ['value', 'quantity'] as const;
 export const PURCHASE_ORDER_STATUSES = [
-  'pending_approval', 'open', 'received', 'rejected', 'cancelled',
+  'draft', 'pending_approval', 'open', 'received', 'rejected', 'cancelled',
 ] as const;
 export const PURCHASE_ORDER_APPROVAL_STATUSES = ['pending', 'approved', 'rejected'] as const;
 
@@ -232,6 +232,22 @@ export const supplierQuotationLine = pgTable('supplier_quotation_line', {
   check('ck_supplier_quotation_line_values', sql`${t.qty} > 0 and ${t.unitCost} >= 0`),
 ]);
 
+export const inventoryReorderRule = pgTable('inventory_reorder_rule', {
+  id: bigint('id', { mode: 'number' }).generatedAlwaysAsIdentity().primaryKey(),
+  ...tenant,
+  productId: bigint('product_id', { mode: 'number' }).notNull().references(() => product.id),
+  warehouseId: bigint('warehouse_id', { mode: 'number' }).notNull().references(() => warehouse.id),
+  supplierId: bigint('supplier_id', { mode: 'number' }).notNull().references(() => supplier.id),
+  minQty: numeric('min_qty', { precision: 18, scale: 4 }).notNull(),
+  maxQty: numeric('max_qty', { precision: 18, scale: 4 }).notNull(),
+  multipleQty: numeric('multiple_qty', { precision: 18, scale: 4 }).notNull().default('1'),
+  unitCost: numeric('unit_cost', { precision: 18, scale: 4 }).notNull(),
+  ...timestamps,
+}, (t) => [
+  uniqueIndex('uq_inventory_reorder_position').on(t.masterFn, t.companyFn, t.productId, t.warehouseId),
+  check('ck_inventory_reorder_values', sql`${t.minQty} >= 0 and ${t.maxQty} >= ${t.minQty} and ${t.multipleQty} > 0 and ${t.unitCost} >= 0`),
+]);
+
 export const purchaseOrder = pgTable('purchase_order', {
   id: bigint('id', { mode: 'number' }).generatedAlwaysAsIdentity().primaryKey(),
   ...tenant,
@@ -255,7 +271,7 @@ export const purchaseOrder = pgTable('purchase_order', {
   index('idx_po_requisition').on(t.masterFn, t.companyFn, t.requisitionId),
   uniqueIndex('uq_po_supplier_quotation').on(t.masterFn, t.companyFn, t.supplierQuotationId),
   index('idx_po_project').on(t.masterFn, t.companyFn, t.projectId),
-  check('ck_purchase_order_status', sql`${t.status} in ('pending_approval', 'open', 'received', 'rejected', 'cancelled')`),
+  check('ck_purchase_order_lifecycle', sql`${t.status} in ('draft', 'pending_approval', 'open', 'received', 'rejected', 'cancelled')`),
 ]);
 
 /** One immutable submission/decision record per purchase order. New purchase orders
