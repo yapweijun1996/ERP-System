@@ -240,9 +240,17 @@ SCREENS['delivery-order'] = function(root){
 SCREENS['sales-invoice'] = async function(root, params){
   await prepareCanonicalSalesData();
   const record=params?.no?DB.salesInvoiceDocs?.[params.no]:DB.invoice0331;
-  const d=record&&record.customerId&&record.code==='—'&&window.ErpSystemData.mode!=='fallback'
-    ?{...record,cust:(await readVisibleSalesCustomer(record.customerId))?.name||record.cust}:record;
-  if(!d) throw new Error('No canonical sales invoice is available.');
+  if(!record) throw new Error('No canonical sales invoice is available.');
+  const adapter=window.ErpSystemData;
+  const [customer,delivery]=await Promise.all([
+    record.customerId&&record.code==='—'&&adapter.mode!=='fallback'
+      ?readVisibleSalesCustomer(record.customerId):null,
+    record.orderId&&adapter.mode!=='fallback'
+      ?listPage('sales/deliveries',{orderId:record.orderId,status:'delivered',limit:1})
+        .then(result=>result.data.find(row=>Number(row.invoiceId)===Number(record.id)))
+      :null,
+  ]);
+  const d={...record,cust:customer?.name||record.cust};
   const {sub,discGiven,tax,total}=docTotals(d);
   const balance=total-d.paid, paidPct=total?Math.round(d.paid/total*100):0;
   const hasPayment=d.paid>0;
@@ -251,7 +259,7 @@ SCREENS['sales-invoice'] = async function(root, params){
     <div class="dochead">
       <div class="dh-row1">
         <div><h1 class="dt">${ic('receipt')}Sales Invoice <span class="dnum">${esc(d.no)}</span></h1>
-          <div style="color:var(--muted);font-size:13px;margin-top:4px">${esc(d.cust)} · from ${esc(d.do)} · due ${esc(d.due)}</div></div>
+          <div style="color:var(--muted);font-size:13px;margin-top:4px">${esc(d.cust)} · due ${esc(d.due)}</div></div>
         <div class="dactions">${cap(d.status,salesTone(d.status))}${window.ErpSystemData.mode==='fallback'?'':btn('Download PDF',{icon:'filepdf',cls:'soft',attrs:'data-invoice-pdf'})}</div>
       </div>
       <div class="stepper">
@@ -265,7 +273,11 @@ SCREENS['sales-invoice'] = async function(root, params){
         <div class="dm"><small>Invoice date</small><b>${esc(d.date)}</b></div>
         <div class="dm"><small>Due date</small><b>${esc(d.due)}</b></div>
         <div class="dm"><small>Terms</small><b>${esc(d.terms)} · ${esc(d.currency)}</b></div>
-        <div class="dm"><small>From delivery</small><b>${esc(d.do)}</b></div>
+        <div class="dm"><small>From delivery</small><b>${delivery
+          ?(routeAllowed('delivery-order')
+            ?`<a href="#delivery-order" data-invoice-delivery>${esc(delivery.docNo)}</a>`
+            :esc(delivery.docNo))
+          :`<span data-invoice-no-delivery>${esc(t('sales.invoice.noDelivery'))}</span>`}</b></div>
       </div>
     </div>
     <div class="doclayout">
@@ -309,5 +321,9 @@ SCREENS['sales-invoice'] = async function(root, params){
       ${btn('View AR aging',{icon:'clock',cls:'soft',attrs:'onclick="navigate(\'ar-aging\')"'})}
     </div>
   </div></div></section></div>`;
+  root.querySelector('[data-invoice-delivery]')?.addEventListener('click',event=>{
+    event.preventDefault();
+    navigate('delivery-order',{id:delivery.id});
+  });
   bindSalesDocumentOutput(root.querySelector('[data-invoice-pdf]'),'sales/invoices',d.id,t('route.sales-invoice'),true);
 };

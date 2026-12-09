@@ -1611,6 +1611,7 @@
   "st.contracts": "hợp đồng",
   "purchase.tax": "Thuế",
   "purchase.taxUnavailable": "Không có quy tắc thuế có hiệu lực vào ngày đặt hàng này.",
+  "sales.invoice.noDelivery": "Không có phiếu giao hàng",
   "purchase.replenishment": "Bổ sung tồn kho",
   "purchase.belowReorder": "Mặt hàng dưới mức đặt lại",
   "purchase.replenishmentHint": "Thêm ở bước tiếp theo — số lượng được điền từ quy tắc đặt lại.",

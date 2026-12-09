@@ -148,6 +148,40 @@ try {
   assert.equal(new URL(page.url()).hash, '#sales-invoice');
   assert.deepEqual(errors, []);
   console.log('PASS selected sales order print and invoice PDF download');
+
+  const linked = await page.evaluate(async () => {
+    const adapter = window.ErpSystemData;
+    const delivery = (await adapter.list('sales/deliveries', { status: 'delivered', limit: 1 })).data[0];
+    const invoice = (await adapter.get('sales/invoices', delivery.invoiceId)).data;
+    await window.navigate('sales-invoice', { no: invoice.docNo });
+    return delivery.docNo;
+  });
+  const reverseLink = page.locator('[data-invoice-delivery]');
+  assert.equal(await reverseLink.innerText(), linked);
+  await reverseLink.click();
+  await page.waitForFunction(() => location.hash === '#delivery-order' &&
+    document.querySelector('#viewRoot .dnum')?.textContent.trim(), null);
+  assert.equal((await page.locator('#viewRoot .dnum').innerText()).trim(), linked);
+
+  const serviceInvoice = await page.evaluate(async () => {
+    const adapter = window.ErpSystemData;
+    const buyer = (await adapter.list('sales/customers', { limit: 1 })).data[0];
+    const warehouse = (await adapter.list('inventory/warehouses', { limit: 1 })).data[0];
+    const order = (await adapter.create('sales/orders', {
+      docNo: 'SO-UX-SERVICE', customerId: buyer.id, currency: 'SGD', orderDate: '2026-06-30',
+      lines: [{ lineType: 'non_stock', description: 'Installation', qty: 1, unitPrice: 15, taxCode: 'SR' }],
+    })).data;
+    await adapter.action('sales/orders', order.orderId, 'approve', { note: 'Approved for service invoice verification' }, 'service-order-approve');
+    const invoice = (await adapter.action('sales/orders', order.orderId, 'confirm',
+      { warehouseId: warehouse.id }, 'service-order-confirm')).data;
+    await window.navigate('sales-invoice', { no: invoice.invDocNo });
+    return invoice.invDocNo;
+  });
+  assert.equal((await page.locator('#viewRoot .dnum').innerText()).trim(), serviceInvoice);
+  assert.ok(await page.locator('[data-invoice-no-delivery]').isVisible());
+  assert.equal(await page.locator('[data-invoice-delivery]').count(), 0);
+  assert.deepEqual(errors, []);
+  console.log('PASS stock invoice delivery link and service invoice without delivery');
 } finally {
   try { await browser?.close(); } finally { preview.kill('SIGTERM'); }
 }

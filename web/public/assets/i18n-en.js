@@ -1596,6 +1596,7 @@ window.__ERP_I18N_EN__=Object.freeze({
   "st.contracts": "contracts",
   "purchase.tax": "Tax",
   "purchase.taxUnavailable": "No effective tax rule is available for this order date.",
+  "sales.invoice.noDelivery": "No delivery",
   "purchase.replenishment": "Replenishment",
   "purchase.belowReorder": "Items below reorder",
   "purchase.replenishmentHint": "Add them in the next step — quantities are pre-filled from reorder rules.",
