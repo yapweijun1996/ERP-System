@@ -20,6 +20,72 @@ function docTotals(d){
   return {sub,discGiven,tax,total};
 }
 
+function bindSalesDocumentOutput(button, resource, id, title, download){
+  button?.addEventListener('click',async()=>{
+    button.disabled=true;
+    try{
+      const adapter=window.ErpSystemData;
+      const companyName=DB.company.name;
+      const {data:record}=await adapter.get(resource,id);
+      const [customer,{data:lines}]=await Promise.all([
+        readVisibleSalesCustomer(record.customerId),
+        listAllPages('sales/order-lines',{orderId:record.orderId??id}),
+      ]);
+      if(!button.isConnected)return;
+      const quantity=new Intl.NumberFormat(document.documentElement.lang,{maximumFractionDigits:4});
+      const amount=new Intl.NumberFormat(document.documentElement.lang,{
+        style:'currency',currency:record.currency,currencyDisplay:'code',
+      });
+      const output={
+        title:`${title} ${record.docNo}`,
+        details:[companyName,customer?.name||`#${record.customerId}`,dateValue(record.invoiceDate||record.orderDate)],
+        columns:[t('appr.col.item'),t('appr.col.qty'),t('appr.col.unitprice'),t('appr.col.amount')],
+        rows:lines.sort((a,b)=>a.lineNo-b.lineNo).map(line=>[
+          line.description,`${quantity.format(Number(line.qty))} ${line.uom}`,
+          amount.format(Number(line.unitPrice)),amount.format(Number(line.netAmount)),
+        ]),
+        totals:[
+          [t('doc.sub.afterdisc'),amount.format(Number(record.netAmount))],
+          [t('purchase.tax'),amount.format(Number(record.taxAmount))],
+          [t('col.total'),amount.format(Number(record.totalAmount))],
+        ],
+      };
+      if(download) await downloadSalesDocument(output,record.docNo,button);
+      else printSalesDocument(output);
+    }catch(error){
+      if(button.isConnected)toast(error.message||t('pnl.exportFailed'),'danger');
+    }finally{
+      button.disabled=false;
+    }
+  });
+}
+
+function printSalesDocument(output){
+  const article=document.createElement('article');
+  article.className='sales-print-document';
+  article.innerHTML=`<h1>${esc(output.title)}</h1>
+    ${output.details.map(detail=>`<div>${esc(detail)}</div>`).join('')}
+    <table><thead><tr>${output.columns.map(label=>`<th scope="col">${esc(label)}</th>`).join('')}</tr></thead>
+    <tbody>${output.rows.map(row=>`<tr>${row.map(value=>`<td>${esc(value)}</td>`).join('')}</tr>`).join('')}</tbody></table>
+    <dl>${output.totals.map(([label,value])=>`<div><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>`;
+  document.body.append(article);
+  window.addEventListener('afterprint',()=>article.remove(),{once:true});
+  window.print();
+}
+
+async function downloadSalesDocument(output,docNo,button){
+  const bytes=await window.ErpReportRuntime.salesDocumentPdf(output);
+  if(!button.isConnected)return;
+  const url=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));
+  const link=document.createElement('a');
+  link.href=url;
+  link.download=`${docNo.replace(/[^a-z0-9._-]/gi,'_')}.pdf`;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+
 /* ---------------- QUOTATION (document) ---------------- */
 SCREENS['quotation'] = function(root){
   const d=DB.quote0188; const {sub,discGiven,tax,total}=docTotals(d);
@@ -186,7 +252,7 @@ SCREENS['sales-invoice'] = async function(root, params){
       <div class="dh-row1">
         <div><h1 class="dt">${ic('receipt')}Sales Invoice <span class="dnum">${esc(d.no)}</span></h1>
           <div style="color:var(--muted);font-size:13px;margin-top:4px">${esc(d.cust)} · from ${esc(d.do)} · due ${esc(d.due)}</div></div>
-        <div class="dactions">${cap(d.status,salesTone(d.status))}${btn('Download PDF',{icon:'filepdf',cls:'soft'})}</div>
+        <div class="dactions">${cap(d.status,salesTone(d.status))}${window.ErpSystemData.mode==='fallback'?'':btn('Download PDF',{icon:'filepdf',cls:'soft',attrs:'data-invoice-pdf'})}</div>
       </div>
       <div class="stepper">
         <div class="step done"><span class="sdot">${ic('check')}</span>Draft</div><span class="stepline done"></span>
@@ -243,4 +309,5 @@ SCREENS['sales-invoice'] = async function(root, params){
       ${btn('View AR aging',{icon:'clock',cls:'soft',attrs:'onclick="navigate(\'ar-aging\')"'})}
     </div>
   </div></div></section></div>`;
+  bindSalesDocumentOutput(root.querySelector('[data-invoice-pdf]'),'sales/invoices',d.id,t('route.sales-invoice'),true);
 };

@@ -814,3 +814,63 @@
   .sales-order-lines-table .lineinput{min-height:42px;font-size:16px;}
   .sales-order-lines-table .line-uom-input{font-size:16px;}
 }
+
+.sales-print-document {
+  display: none;
+}
+
+@media print {
+  body:has(> .sales-print-document) {
+    background: white;
+    color: black;
+    height: auto;
+    overflow: visible;
+  }
+
+  body:has(> .sales-print-document) > :not(.sales-print-document) {
+    display: none !important;
+  }
+
+  .sales-print-document {
+    display: block;
+    padding: 12mm;
+    font: 11pt/1.45 sans-serif;
+  }
+
+  .sales-print-document h1 {
+    font-size: 18pt;
+    margin: 0 0 8pt;
+  }
+
+  .sales-print-document table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-block: 16pt;
+  }
+
+  .sales-print-document tr {
+    break-inside: avoid;
+  }
+
+  .sales-print-document :is(th, td) {
+    padding: 5pt;
+    border-bottom: 1px solid #aaa;
+    text-align: right;
+  }
+
+  .sales-print-document :is(th, td):first-child {
+    text-align: left;
+  }
+
+  .sales-print-document dl > div {
+    display: flex;
+    justify-content: flex-end;
+    gap: 16pt;
+  }
+
+  .sales-print-document dd {
+    min-width: 8em;
+    margin: 0;
+    text-align: right;
+  }
+}

@@ -305,7 +305,9 @@ const RESOURCE_DEFINITIONS: Record<string, ResourceDefinition> = {
     scopeUserIdColumn: customer.ownerUserId,
     searchColumns: [customer.name, customer.code],
   }),
-  'sales/order-lines': resource(salesOrderLine, 'sales.read'),
+  'sales/order-lines': resource(salesOrderLine, 'sales.read', {
+    numericFilters: { orderId: salesOrderLine.orderId },
+  }),
   'sales/deliveries': resource(salesDelivery, 'sales.read', {
     status: salesDelivery.status,
     versionColumn: salesDelivery.version,

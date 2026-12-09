@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import { readFile } from 'node:fs/promises';
+import { PDFDocument } from 'pdf-lib';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 
@@ -117,6 +119,35 @@ try {
     }
   }
   assert.equal(failures, 0, `${failures} document gutter scenarios failed`);
+
+  await page.evaluate(async () => {
+    window.print = () => { window.printInvoked = true; };
+    await window.navigate('sales-order', { no: 'SO-2' });
+  });
+  const orderNo = await page.locator('#viewRoot .dnum').innerText();
+  await page.locator('[data-so-print]').click();
+  await page.waitForFunction(() => window.printInvoked);
+  await page.emulateMedia({ media: 'print' });
+  const print = page.locator('.sales-print-document');
+  assert.ok(await print.isVisible(), 'browser print should show the document');
+  assert.ok(!(await page.locator('#viewRoot').isVisible()), 'print should omit application chrome');
+  assert.ok((await print.locator('h1').innerText()).endsWith(orderNo), 'print selected a different order');
+  assert.ok(await print.locator('tbody tr').count(), 'printed order is missing its lines');
+  assert.equal(new URL(page.url()).hash, '#sales-order');
+  await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+  await page.emulateMedia({ media: 'screen' });
+
+  await page.evaluate(() => window.navigate('sales-invoice'));
+  const invoiceNo = await page.locator('#viewRoot .dnum').innerText();
+  const download = page.waitForEvent('download');
+  await page.locator('[data-invoice-pdf]').click();
+  const file = await download;
+  assert.equal(file.suggestedFilename(), `${invoiceNo}.pdf`);
+  const pdf = await PDFDocument.load(await readFile(await file.path()));
+  assert.ok(pdf.getTitle().endsWith(invoiceNo) && pdf.getPageCount() > 0);
+  assert.equal(new URL(page.url()).hash, '#sales-invoice');
+  assert.deepEqual(errors, []);
+  console.log('PASS selected sales order print and invoice PDF download');
 } finally {
   try { await browser?.close(); } finally { preview.kill('SIGTERM'); }
 }

@@ -1,4 +1,5 @@
 import ExcelJS from 'exceljs';
+import type { SalesOutputDocument } from './sales-document-pdf';
 import { estimatePurchaseOrder } from '../../src/modules/purchasing/orderAmounts';
 
 export interface BrowserBudgetRow {
@@ -73,12 +74,20 @@ async function parseBudgetFile(file: File): Promise<BrowserBudgetRow[]> {
 declare global {
   interface Window {
     ErpReportRuntime?: {
+      salesDocumentPdf(document: SalesOutputDocument): Promise<Uint8Array>;
       estimatePurchaseOrder: typeof estimatePurchaseOrder;
       parseBudgetFile(file: File): Promise<BrowserBudgetRow[]>;
     };
   }
 }
 
-window.ErpReportRuntime = Object.freeze({ parseBudgetFile, estimatePurchaseOrder });
+window.ErpReportRuntime = Object.freeze({
+  parseBudgetFile,
+  estimatePurchaseOrder,
+  async salesDocumentPdf(document: SalesOutputDocument) {
+    const { renderSalesDocumentPdf } = await import('./sales-document-pdf');
+    return renderSalesDocumentPdf(document);
+  },
+});
 
 export {};

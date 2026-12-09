@@ -138,7 +138,7 @@ function salesOrderDetailCopy(){
 SCREENS['sales-order'] = async function(root, params){
   await prepareCanonicalSalesData();
   const copy=salesOrderDetailCopy();
-  const d=(params&&params.no&&DB.salesOrderDocs&&DB.salesOrderDocs[params.no])||DB.so0418;
+  const d=params?.no?DB.salesOrderDocs?.[params.no]:DB.so0418;
   if(!d) throw new Error('No canonical sales order is available.');
   const a=window.ErpSystemData;
   const [customer,delivery]=await Promise.all([
@@ -215,7 +215,7 @@ SCREENS['sales-order'] = async function(root, params){
           ${canConfirm?btn(copy.confirm,{icon:'check',cls:'primary',attrs:'data-act="confirm-order"'}):''}
           ${delivery?btn(t('route.delivery-order'),{icon:'truck',cls:'soft',attrs:'data-so-delivery'}):''}
           ${invoice&&routeAllowed('sales-invoice')?btn(t('route.sales-invoice'),{icon:'receipt',cls:'soft',attrs:'data-so-invoice'}):''}
-          ${btn(t('common.print'),{icon:'print',cls:'soft'})}<button class="btn soft sm" id="soMoreBtn" data-tip="${esc(copy.more)}" aria-haspopup="menu" aria-expanded="false" aria-label="${esc(copy.more)}">${ic('more')}<span>${esc(copy.more)}</span></button></div>
+          ${a.mode==='fallback'?'':btn(t('common.print'),{icon:'print',cls:'soft',attrs:'data-so-print'})}<button class="btn soft sm" id="soMoreBtn" data-tip="${esc(copy.more)}" aria-haspopup="menu" aria-expanded="false" aria-label="${esc(copy.more)}">${ic('more')}<span>${esc(copy.more)}</span></button></div>
       </div>
       ${stepperHtml}
       <div class="docmeta">
@@ -314,6 +314,7 @@ SCREENS['sales-order'] = async function(root, params){
   }
   $$('#soTabs .tab').forEach(b=>b.addEventListener('click',()=>tab(b.dataset.t)));
   tab('audit');
+  bindSalesDocumentOutput(root.querySelector('[data-so-print]'),'sales/orders',d.id,t('doc.so'),false);
   root.querySelector('[data-so-review]')?.addEventListener('click',()=>navigate('so-approvals',{orderId:d.id}));
   root.querySelector('[data-so-delivery]')?.addEventListener('click',()=>navigate('delivery-order',{id:delivery.id}));
   root.querySelector('[data-so-invoice]')?.addEventListener('click',()=>navigate('sales-invoice',{no:invoice.no}));

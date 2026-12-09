@@ -2224,6 +2224,7 @@
       'sales/quotations':{enquiryId:'enquiry_id'},
       'sales/enquiry-lines':{enquiryId:'enquiry_id'},
       'sales/quotation-lines':{quotationId:'quotation_id'},
+      'sales/order-lines':{orderId:'order_id'},
       'sales/deliveries':{orderId:'order_id'},
       'finance/journal-lines':{journalId:'journal_id'},
       'finance/gl-entries':{accountId:'account_id'},
