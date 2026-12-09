@@ -2002,6 +2002,7 @@
   "inv.movements.quantity": "数量",
   "inv.movements.balance": "残高",
   "inv.movements.by": "担当者",
+  "inv.movements.systemActor": "システム",
   "inv.movements.manual": "手動",
   "purchase.supplier": "仕入先",
   "purchase.supplierAccount": "仕入先勘定",

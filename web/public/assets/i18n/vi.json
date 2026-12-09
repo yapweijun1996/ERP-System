@@ -2002,6 +2002,7 @@
   "inv.movements.quantity": "Số lượng",
   "inv.movements.balance": "Số dư",
   "inv.movements.by": "Người thực hiện",
+  "inv.movements.systemActor": "Hệ thống",
   "inv.movements.manual": "Thủ công",
   "purchase.supplier": "Nhà cung cấp",
   "purchase.supplierAccount": "Tài khoản nhà cung cấp",

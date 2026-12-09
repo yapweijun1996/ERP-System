@@ -1987,6 +1987,7 @@ window.__ERP_I18N_EN__=Object.freeze({
   "inv.movements.quantity": "Qty",
   "inv.movements.balance": "Balance",
   "inv.movements.by": "By",
+  "inv.movements.systemActor": "System",
   "inv.movements.manual": "Manual",
   "purchase.supplier": "Supplier",
   "purchase.supplierAccount": "Supplier account",

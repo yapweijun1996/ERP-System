@@ -2012,6 +2012,7 @@
   "inv.movements.quantity": "数量",
   "inv.movements.balance": "结存",
   "inv.movements.by": "操作人",
+  "inv.movements.systemActor": "系统",
   "inv.movements.manual": "手动",
   "purchase.supplier": "供应商",
   "purchase.supplierAccount": "供应商账户",

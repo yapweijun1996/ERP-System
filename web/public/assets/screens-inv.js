@@ -154,7 +154,7 @@ async function prepareCanonicalInventoryData(){
       ref:inventoryReference(row),
       qty:signed,
       bal:balance,
-      by:'System',
+      by:t('inv.movements.systemActor'),
       wh:location?location.code:`Warehouse #${row.warehouseId}`,
       productId:row.productId,
       binId:row.binId,
@@ -238,7 +238,7 @@ SCREENS['stock-on-hand'] = async function(root){
       kind:row.qty<0?'sub':'add',
       when:row.date||'—',
       what:esc(`${row.type} ${row.qty>0?'+':''}${num(row.qty)} · ${row.ref}`),
-      who:`${row.by} · ${row.wh} · bal ${num(row.bal)}`,
+      who:`${row.by} · ${row.wh} · ${t('inv.movements.balance')} ${num(row.bal)}`,
     }));
     return events.length
       ?auditTrail(events)

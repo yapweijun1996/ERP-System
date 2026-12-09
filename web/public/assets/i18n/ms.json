@@ -2012,6 +2012,7 @@
   "inv.movements.quantity": "Kuantiti",
   "inv.movements.balance": "Baki",
   "inv.movements.by": "Pelaksana",
+  "inv.movements.systemActor": "Sistem",
   "inv.movements.manual": "Manual",
   "purchase.supplier": "Pembekal",
   "purchase.supplierAccount": "Akaun pembekal",
