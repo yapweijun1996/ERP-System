@@ -1,5 +1,4 @@
 import express, { type Express } from 'express';
-import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
@@ -61,6 +60,7 @@ import type { McpAuthorizationAdapter } from './mcpAuthorization';
 import type { McpRateLimitPolicy } from './mcpRateLimit';
 import { createTenantModuleEntitlementGate } from './moduleEntitlement';
 import { createPomeloSatellite, sendPomeloError } from './pomeloSatellite';
+import { createWebRouter } from './webStatic';
 import {
   configureAuditAttributionStorage,
   runWithAuditAttribution,
@@ -103,6 +103,7 @@ export interface AppOptions {
   /** Server-owned Receipt assistant adapter; absent means the assistant is unavailable. */
   receiptAssistant?: ReceiptAssistantRouterOptions;
   pomelo?: ReturnType<typeof createPomeloSatellite>;
+  webDist?: string;
 }
 
 const CSRF_EXEMPT_PATHS = new Set([
@@ -132,14 +133,9 @@ export function createApp(platformDb: DB, options: AppOptions = {}): Express {
   ensureAuditAttributionStorage();
   const app = express();
   const db = options.pomelo?.db ?? platformDb;
-  if (process.env.ERP_SERVE_WEB === '1') {
-    const webDist = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../web/dist');
-    app.use((req, res, next) => {
-      res.setHeader('Content-Security-Policy', "frame-ancestors 'self' https://os.pomelostem.com");
-      next();
-    });
-    app.use(express.static(webDist, { index: 'index.html', maxAge: '1h' }));
-  }
+  const webDist = options.webDist ?? (process.env.ERP_SERVE_WEB === '1'
+    ? fileURLToPath(new URL('../../web/dist/', import.meta.url))
+    : undefined);
   const releaseRevision = options.revision?.trim() || 'unknown';
   if (options.trustProxy) app.set('trust proxy', 1);
   app.use((req, res, next) => {
@@ -147,6 +143,7 @@ export function createApp(platformDb: DB, options: AppOptions = {}): Express {
     const requestId = incoming && incoming.length <= 128 ? incoming : randomUUID();
     res.locals.erpContext = { requestId };
     res.setHeader('x-request-id', requestId);
+    if (webDist) res.setHeader('Content-Security-Policy', "frame-ancestors 'self' https://os.pomelostem.com");
     next();
   });
   app.use('/api/agent/cases', express.json({ limit: '8kb' }));
@@ -367,11 +364,9 @@ export function createApp(platformDb: DB, options: AppOptions = {}): Express {
 
   app.use('/api', createResourceRouter(db));
 
-  app.use((req, res) => {
-    if (process.env.ERP_SERVE_WEB === '1' && !req.path.startsWith('/api/')) {
-      res.sendFile(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../web/dist/index.html'));
-      return;
-    }
+  if (webDist) app.use(createWebRouter(webDist));
+
+  app.use((_req, res) => {
     apiError(res, 404, 'route_not_found', 'API route not found.');
   });
 

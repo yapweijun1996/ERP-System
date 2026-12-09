@@ -1,21 +1,38 @@
-FROM node:22-bookworm-slim AS web-build
+FROM node:22-bookworm-slim AS build
 WORKDIR /app
+
 COPY package.json package-lock.json ./
-COPY web/package.json web/package-lock.json web/
+COPY web/package.json web/package-lock.json ./web/
 RUN npm ci && npm --prefix web ci
-COPY . .
-RUN VITE_DATA_MODE=api ERP_PUBLIC_URL=https://erp.pomelostem.com npm run build
+
+COPY src ./src
+COPY web ./web
+COPY scripts/public-base-path.mjs scripts/public-base-path.d.mts scripts/write-release-manifest.mjs ./scripts/
+ARG ERP_RELEASE_COMMIT=unknown
+ENV RELEASE_COMMIT=$ERP_RELEASE_COMMIT ERP_PUBLIC_URL=https://erp.pomelostem.com RELEASE_DATA_MODE=api
+RUN npm --prefix web run build -- --base=/ \
+  && node scripts/write-release-manifest.mjs web/dist
 
 FROM node:22-bookworm-slim
 WORKDIR /app
-ENV NODE_ENV=production ERP_SERVE_WEB=1 PORT=8080
-COPY package.json package-lock.json ./
-RUN npm ci --omit=optional
-COPY --from=web-build /app/web/dist ./web/dist
-COPY tsconfig.json drizzle.config.ts ./
+
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends chromium fonts-noto-cjk fonts-noto-core \
+  && rm -rf /var/lib/apt/lists/* \
+  && useradd --system --uid 10001 erp
+
+ARG ERP_RELEASE_COMMIT=unknown
+ENV NODE_ENV=production ERP_AUTH_MODE=pomelo ERP_SERVE_WEB=1 PORT=8080 \
+    ERP_PUBLIC_URL=https://erp.pomelostem.com COOKIE_SECURE=true TRUST_PROXY=true \
+    ERP_RELEASE_COMMIT=$ERP_RELEASE_COMMIT CHROMIUM_EXECUTABLE_PATH=/usr/bin/chromium
+COPY --from=build /app/node_modules ./node_modules
+COPY --from=build /app/web/dist ./web/dist
+COPY package.json tsconfig.json drizzle.config.ts ./
 COPY src ./src
 COPY drizzle ./drizzle
-RUN useradd --system --uid 10001 erp && chown -R erp:erp /app
+COPY scripts/tenant-migrate-all.ts ./scripts/
+COPY deploy/sql/production-rls.sql ./deploy/sql/
+
 USER erp
 EXPOSE 8080
-CMD ["npm", "run", "server"]
+CMD ["node", "--import", "tsx", "src/server.ts"]
