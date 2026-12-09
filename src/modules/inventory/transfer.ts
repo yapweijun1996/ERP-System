@@ -185,7 +185,11 @@ export async function completeStockTransferWithin(exec: DB, scope: Scope, transf
     version: header.version + 1,
     completedAt: sql`now()`,
     updatedAt: sql`now()`,
-  }).where(eq(stockTransfer.id, header.id));
+  }).where(and(
+    eq(stockTransfer.masterFn, scope.masterFn),
+    eq(stockTransfer.companyFn, scope.companyFn),
+    eq(stockTransfer.id, header.id),
+  ));
   return {
     transferId: header.id,
     docNo: header.docNo,

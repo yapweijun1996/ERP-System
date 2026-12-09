@@ -345,6 +345,7 @@ export function registerInventorySerial(
 
 export async function setSerialMovementStatus(
   exec: DB,
+  scope: Scope,
   serialId: number | null,
   direction: 'in' | 'out',
 ) {
@@ -352,5 +353,8 @@ export async function setSerialMovementStatus(
   await exec.update(inventorySerial).set({
     status: direction === 'in' ? 'available' : 'issued',
     updatedAt: sql`now()`,
-  }).where(eq(inventorySerial.id, serialId));
+  }).where(and(
+    eq(inventorySerial.masterFn, scope.masterFn), eq(inventorySerial.companyFn, scope.companyFn),
+    eq(inventorySerial.id, serialId),
+  ));
 }

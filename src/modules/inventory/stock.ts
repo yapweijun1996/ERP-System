@@ -41,7 +41,7 @@ export interface ReceiveArgs extends IssueArgs {}
 async function seedLegacyUntrackedLocation(
   exec: DB,
   scope: Scope,
-  args: { productId: number; warehouseId: number; binId: number; aggregateQty: number },
+  args: { productId: number; warehouseId: number; aggregateQty: number },
 ) {
   const [existing] = await exec.select({ id: stockLocationBalance.id })
     .from(stockLocationBalance)
@@ -53,12 +53,13 @@ async function seedLegacyUntrackedLocation(
     ))
     .limit(1);
   if (!existing && args.aggregateQty > 0) {
+    const binId = await ensureDefaultBinWithin(exec, scope, args.warehouseId);
     await exec.insert(stockLocationBalance).values({
       masterFn: scope.masterFn,
       companyFn: scope.companyFn,
       productId: args.productId,
       warehouseId: args.warehouseId,
-      binId: args.binId,
+      binId,
       trackingKey: 'none',
       qty: String(args.aggregateQty),
     }).onConflictDoNothing();
@@ -103,7 +104,6 @@ export async function issueStockWithin(exec: DB, scope: Scope, args: IssueArgs) 
     await seedLegacyUntrackedLocation(exec, scope, {
       productId: args.productId,
       warehouseId: args.warehouseId,
-      binId: tracking.binId,
       aggregateQty: available,
     });
   }
@@ -126,11 +126,14 @@ export async function issueStockWithin(exec: DB, scope: Scope, args: IssueArgs) 
   await exec
     .update(stockLevel)
     .set({ qty: sql`${stockLevel.qty} - ${args.qty}`, updatedAt: sql`now()` })
-    .where(eq(stockLevel.id, level.id));
+    .where(and(eq(stockLevel.masterFn, scope.masterFn), eq(stockLevel.companyFn, scope.companyFn), eq(stockLevel.id, level.id)));
   await exec.update(stockLocationBalance).set({
     qty: sql`${stockLocationBalance.qty} - ${args.qty}`,
     updatedAt: sql`now()`,
-  }).where(eq(stockLocationBalance.id, location.id));
+  }).where(and(
+    eq(stockLocationBalance.masterFn, scope.masterFn), eq(stockLocationBalance.companyFn, scope.companyFn),
+    eq(stockLocationBalance.id, location.id),
+  ));
 
   const [mv] = await exec
     .insert(stockMovement)
@@ -149,7 +152,7 @@ export async function issueStockWithin(exec: DB, scope: Scope, args: IssueArgs) 
       refId: args.refId ?? null,
     })
     .returning({ id: stockMovement.id });
-  await setSerialMovementStatus(exec, tracking.serialId, 'out');
+  await setSerialMovementStatus(exec, scope, tracking.serialId, 'out');
   const value = await recordValuationWithin(exec, scope, valuation, {
     ...args, movementId: mv.id, qty: -args.qty,
   });
@@ -200,14 +203,13 @@ export async function receiveStockWithin(exec: DB, scope: Scope, args: ReceiveAr
     await seedLegacyUntrackedLocation(exec, scope, {
       productId: args.productId,
       warehouseId: args.warehouseId,
-      binId: tracking.binId,
       aggregateQty: Number(current.qty),
     });
   }
   await exec.update(stockLevel).set({
     qty: sql`${stockLevel.qty} + ${args.qty}`,
     updatedAt: sql`now()`,
-  }).where(eq(stockLevel.id, current.id));
+  }).where(and(eq(stockLevel.masterFn, scope.masterFn), eq(stockLevel.companyFn, scope.companyFn), eq(stockLevel.id, current.id)));
   const [location] = await exec.insert(stockLocationBalance).values({
     masterFn: scope.masterFn,
     companyFn: scope.companyFn,
@@ -247,7 +249,7 @@ export async function receiveStockWithin(exec: DB, scope: Scope, args: ReceiveAr
     refType: args.refType ?? null,
     refId: args.refId ?? null,
   }).returning({ id: stockMovement.id });
-  await setSerialMovementStatus(exec, tracking.serialId, 'in');
+  await setSerialMovementStatus(exec, scope, tracking.serialId, 'in');
   const value = await recordValuationWithin(exec, scope, valuation, { ...args, movementId: mv.id });
 
   return {

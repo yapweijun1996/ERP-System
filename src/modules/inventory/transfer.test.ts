@@ -3,7 +3,7 @@ import type { DB } from '../../data/db';
 import { glEntry, product, stockLevel, stockMovement, stockValuationLayer, warehouse } from '../../data/schema';
 import { freshDb, TEST_SCOPE as SCOPE } from '../../test/helpers';
 import { getStockLocationQty, getStockQty, receiveStock } from './stock';
-import { createWarehouseBinWithin } from './tracking';
+import { createWarehouseBinWithin, ensureDefaultBinWithin } from './tracking';
 import {
   completeStockTransfer,
   createStockTransfer,
@@ -79,25 +79,29 @@ describe('stock transfer', () => {
     const layers = await db.select().from(stockValuationLayer);
     expect(layers.filter(layer => completed.movementIds.includes(layer.movementId ?? 0)).map(layer => layer.value))
       .toEqual(['-30.00', '30.00']);
-    expect(await getStockLocationQty(db, SCOPE, fx.productId, fx.fromWarehouseId, source.id)).toBe(24);
+    const defaultBin = await ensureDefaultBinWithin(db, SCOPE, fx.fromWarehouseId);
+    expect(await getStockLocationQty(db, SCOPE, fx.productId, fx.fromWarehouseId, defaultBin)).toBe(20);
+    expect(await getStockLocationQty(db, SCOPE, fx.productId, fx.fromWarehouseId, source.id)).toBe(4);
     expect(await getStockLocationQty(db, SCOPE, fx.productId, fx.toWarehouseId, destination.id)).toBe(6);
     expect(await db.select().from(glEntry)).toHaveLength(0);
   });
 
-  it('rolls back both legs when source stock is insufficient', async () => {
+  it('rolls back earlier movements and layers when a later line is short', async () => {
     const db = await freshDb();
     const fx = await fixture(db);
+    const [other] = await db.insert(product).values({ ...SCOPE, sku: 'TRF-EMPTY', name: 'Empty Item' }).returning();
     const draft = await createStockTransfer(db, SCOPE, {
       docNo: 'TRF-2',
       fromWarehouseId: fx.fromWarehouseId,
       toWarehouseId: fx.toWarehouseId,
       transferDate: '2026-07-18',
-      lines: [{ productId: fx.productId, qty: 25 }],
+      lines: [{ productId: fx.productId, qty: 7 }, { productId: other.id, qty: 1 }],
     });
     await expect(completeStockTransfer(db, SCOPE, draft.id)).rejects.toThrow('Insufficient stock');
     expect(await getStockQty(db, SCOPE, fx.productId, fx.fromWarehouseId)).toBe(20);
     expect(await getStockQty(db, SCOPE, fx.productId, fx.toWarehouseId)).toBe(0);
     expect(await db.select().from(stockMovement)).toHaveLength(0);
+    expect(await db.select().from(stockValuationLayer)).toHaveLength(0);
   });
 
   it('cannot complete the same transfer twice', async () => {

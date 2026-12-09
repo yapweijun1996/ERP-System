@@ -100,7 +100,10 @@ export async function receiveGoodsWithin(exec: DB, scope: Scope, input: ReceiveG
   }
 
   await exec.update(purchaseOrder).set({ status: 'received', updatedAt: sql`now()` })
-    .where(eq(purchaseOrder.id, order.id));
+    .where(and(
+      eq(purchaseOrder.masterFn, scope.masterFn), eq(purchaseOrder.companyFn, scope.companyFn),
+      eq(purchaseOrder.id, order.id),
+    ));
 
   return { receiptId: receipt.id, lines: lines.length, movementIds };
 }

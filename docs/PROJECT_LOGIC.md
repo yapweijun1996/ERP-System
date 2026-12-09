@@ -2033,14 +2033,17 @@ delivery confirmation accept a selected warehouse, defaulting to the document
 warehouse, the Company's configured default code, or the first warehouse.
 Transfers stay company-internal and atomically move draft lines between
 warehouse bins, including lot or serial identity when applicable. The stock
-on-hand item detail shows both warehouse and bin positions.
+on-hand item detail shows both warehouse and bin positions. On the first movement
+for a warehouse balance with no location history, existing untracked quantity is
+assigned to its default bin. The new movement uses the selected bin.
 
 ## Warehouse replenishment
 
 Each product and warehouse can have one rule with a minimum, a target maximum,
 an ordering multiple, a preferred supplier and a quoted purchase unit cost.
 Available-to-plan quantity includes stock on hand and the same warehouse's
-outstanding draft, pending and open purchase orders. A shortage below minimum
+outstanding draft, pending and open purchase orders. Orders without a stored
+warehouse count toward the same company default used for receipt. A shortage below minimum
 rounds the gap to maximum up to the next ordering multiple. One scoped operation
 recomputes current need and creates draft purchase orders grouped by supplier
 and destination. Submitting each draft creates its governed approval request.
