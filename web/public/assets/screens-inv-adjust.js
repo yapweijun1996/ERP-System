@@ -102,7 +102,7 @@ SCREENS['new-stock-adjustment'] = async function(root){
 
   /* ---------------- render ---------------- */
   function render(){
-    root.innerHTML=`<div class="content full"><section class="master" data-screen-label="New Stock Adjustment">
+    root.innerHTML=`<div class="content full"><section class="master" data-workflow-controls data-screen-label="New Stock Adjustment">
       <div class="docwrap"><div class="docpage">
         ${crumbs([DB.company.name,'Inventory','Stock Adjustment',{cur:'New'}])}
         <div class="dochead">
@@ -189,9 +189,11 @@ SCREENS['new-stock-adjustment'] = async function(root){
         body: `<p style="color:var(--muted);font-size:13.5px;margin:0 0 12px">Adjust <b>${t.lines}</b> item${t.lines===1?'':'s'} in <b>${esc(warehouseName())}</b>. Stock balances update immediately and a variance posting hits the GL.</p>
           <div class="sumrow"><span class="sk2">Units up / down</span><span class="sv tnum"><span style="color:var(--ok)">+${num(t.upQty)}</span> / <span style="color:var(--danger)">−${num(t.downQty)}</span></span></div>
           <div class="sumrow total"><span class="sk2">Net value impact</span><span class="sv tnum" style="color:${t.value>0?'var(--ok)':t.value<0?'var(--danger)':'inherit'}">${t.value===0?money(0):sd(t.value)}</span></div>`,
-        actions: `${btn('Cancel',{cls:'soft',attrs:'onclick="closeModal()"'})}${btn('Confirm & post',{icon:'check',cls:'primary',attrs:'onclick="closeModal();window.__saPost&&window.__saPost()"'})}`,
+        actions: `${btn('Cancel',{cls:'soft',attrs:'onclick="closeModal()"'})}${btn('Confirm & post',{icon:'check',cls:'primary',attrs:'data-post-adjustment'})}`,
       });
-      window.__saPost=async()=>{
+      document.querySelector('[data-post-adjustment]').addEventListener('click',async event=>{
+        const button=event.currentTarget;
+        setActionBusy(button,true);
         const docNo='SA-'+Date.now().toString(36).toUpperCase();
         try{
           const created=await window.ErpSystemData.create('inventory/adjustments',{
@@ -210,12 +212,13 @@ SCREENS['new-stock-adjustment'] = async function(root){
             {},
             'stock-adjustment-'+created.data.id,
           );
-          navigate('stock-movement');
+          closeModal();
+          await navigate('stock-movement');
           setTimeout(()=>toast(`Stock adjustment ${docNo} posted · ${t.lines} item${t.lines===1?'':'s'} · ${t.value===0?money0(0):sd0(t.value)}`,'ok'),180);
         }catch(error){
-          toast(error&&error.message?error.message:'Stock adjustment could not be posted','danger');
-        }
-      };
+          toast(error&&error.message?error.message:t('common.operationFailed'),'danger');
+        }finally{setActionBusy(button,false);}
+      });
     });
   }
   render();

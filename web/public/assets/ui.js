@@ -45,6 +45,17 @@ function statusBadge(st){
 function btn(label, {icon,cls='soft',sm=true,attrs=''}={}){
   return `<button class="btn ${cls} ${sm?'sm':''}" ${attrs}>${icon?ic(icon):''}${label?`<span>${esc(label)}</span>`:''}</button>`;
 }
+function setActionBusy(button,busy){
+  if(!button) return;
+  button.disabled=busy;
+  if(busy){
+    button.setAttribute('aria-busy','true');
+    button.dataset.actionBusy=t('common.working');
+  }else{
+    button.removeAttribute('aria-busy');
+    delete button.dataset.actionBusy;
+  }
+}
 /* ---- wizard progress stepper (SINGLE SOURCE OF TRUTH for multi-step create flows) ----
    steps: [[label, icon], …]; curStep + reached drive state. Steps up to `reached`
    carry data-step="i" so each wizard can wire click-to-jump in its shell. */

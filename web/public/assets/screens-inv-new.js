@@ -193,7 +193,7 @@ SCREENS['new-item'] = function(root){
     return;
   }
 
-  root.innerHTML=`<div class="content full"><section class="master" data-screen-label="${esc(s('title'))}" data-canonical-new-item="true">
+  root.innerHTML=`<div class="content full"><section class="master" data-screen-label="${esc(s('title'))}" data-workflow-controls data-canonical-new-item="true">
     <div class="docwrap"><div class="docpage">
       ${crumbs([DB.company.name,{label:t('nav.inventory'),route:'stock-on-hand'},{label:t('inv.nav.items'),route:'item-master'},{cur:s('title')}])}
       <div class="dochead"><div class="dh-row1">

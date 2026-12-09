@@ -158,15 +158,16 @@
       var values=collect();
       var invalid=validate(values);
       if(Object.keys(invalid).length){showErrors(invalid,'');return;}
-      button.disabled=true;
+      setActionBusy(button,true);
       clearErrors();
       try{
         var result=await options.onSave(values,{modal:modal,button:button,showErrors:showErrors,clearErrors:clearErrors});
         if(result!==false){closeModal();if(typeof options.onSaved==='function') await options.onSaved(result,values);}
       }catch(error){
-        button.disabled=false;
         var fieldErrors=error&&error.fieldErrors&&typeof error.fieldErrors==='object'?error.fieldErrors:{};
-        showErrors(fieldErrors,Object.keys(fieldErrors).length?'':((error&&error.message)||options.errorMessage||'The changes could not be saved.'));
+        showErrors(fieldErrors,Object.keys(fieldErrors).length?'':((error&&error.message)||options.errorMessage||t('common.operationFailed')));
+      }finally{
+        setActionBusy(button,false);
       }
     });
     var firstInput=modal.querySelector('[data-master-editor-input]');

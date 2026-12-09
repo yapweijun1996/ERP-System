@@ -12,14 +12,15 @@ async function prepareRequisitionDetail(requisitionId){
   if(!req) throw new Error('No purchase requisition found for the active company.');
   return req;
 }
-async function approveRequisition(r,onDone){
+async function approveRequisition(r,onDone,button){
+  setActionBusy(button,true);
   try{
     await window.ErpSystemData.action('purchasing/purchase-requisitions',r.id,'approve',{});
     toast(`${r.no} approved`,'ok');
     if(onDone) await onDone();
   }catch(error){
     toast((error&&error.message)||'Requisition could not be approved','danger');
-  }
+  }finally{setActionBusy(button,false);}
 }
 function rejectRequisitionModal(r,onDone){
   appModal({
@@ -32,14 +33,14 @@ function rejectRequisitionModal(r,onDone){
   saveBtn.addEventListener('click',async()=>{
     const rejectionReason=$('#rjReason').value.trim();
     if(!requireField(rejectionReason,'A rejection reason is required','#rjReason')) return;
-    saveBtn.disabled=true;
+    setActionBusy(saveBtn,true);
     try{
       await window.ErpSystemData.action('purchasing/purchase-requisitions',r.id,'reject',{rejectionReason});
       closeModal();
       toast(`${r.no} rejected`,'danger');
       if(onDone) await onDone();
     }catch(error){
-      saveBtn.disabled=false;
+      setActionBusy(saveBtn,false);
       toast((error&&error.message)||'Requisition could not be rejected','danger');
     }
   });
@@ -119,7 +120,7 @@ SCREENS['purchase-request'] = async function(root, params){
   </div></div></section></div>`;
 
   const approveBtn=root.querySelector('[data-act="approve"]');
-  approveBtn&&approveBtn.addEventListener('click',()=>approveRequisition(d,async()=>{ navigate('purchase-request',{requisitionId:d.id}); }));
+  approveBtn&&approveBtn.addEventListener('click',event=>approveRequisition(d,()=>navigate('purchase-request',{requisitionId:d.id}),event.currentTarget));
   const rejectBtn=root.querySelector('[data-act="reject"]');
   rejectBtn&&rejectBtn.addEventListener('click',()=>rejectRequisitionModal(d,async()=>{ navigate('purchase-request',{requisitionId:d.id}); }));
   const convertBtn=root.querySelector('[data-act="convert"]');

@@ -286,7 +286,7 @@ registerPurchasingTransactionList({
   rowMenu:(r)=>[
     {id:'view',icon:'ext',label:'View requisition',run:()=>openReq(r)},
     ...(r.rawStatus==='submitted'?[
-      {id:'approve',icon:'check',label:'Approve',run:()=>approveRequisition(r,()=>navigate('purchase-requisitions'))},
+      {id:'approve',icon:'check',label:'Approve',run:button=>approveRequisition(r,()=>navigate('purchase-requisitions'),button)},
       {id:'reject',icon:'x',label:'Reject',danger:true,sep:true,run:()=>rejectRequisitionModal(r,()=>navigate('purchase-requisitions'))},
     ]:[]),
     ...(r.status==='Approved'?[
@@ -389,14 +389,14 @@ function newRequisitionModal(){
       justification:$('#rqJustification').value.trim()||null,
       lines:state.lines.map(l=>({productId:l.productId,qty:l.qty,estimatedUnitCost:l.estimatedUnitCost})),
     };
-    saveBtn.disabled=true;
+    setActionBusy(saveBtn,true);
     try{
       await window.ErpSystemData.create('purchasing/purchase-requisitions',payload);
       closeModal();
       toast(`Requisition ${reqNo} submitted`,'ok');
       navigate('purchase-requisitions');
     }catch(error){
-      saveBtn.disabled=false;
+      setActionBusy(saveBtn,false);
       toast((error&&error.message)||'Requisition could not be created','danger');
     }
   });
@@ -500,12 +500,14 @@ function sourcingQuoteStatus(q){
   return c[q.rawStatus]||q.status;
 }
 
-async function runRfqAction(r,action){
+async function runRfqAction(r,action,button){
   const c=sourcingCopy();
+  setActionBusy(button,true);
   try{
     await window.ErpSystemData.action('purchasing/rfqs',r.id,action,{},`rfq-${action}-${r.id}-v${r.version}`);
-    toast(action==='issue'?c.issued:c.closedMsg,'ok'); navigate('rfqs');
+    closeModal(); toast(action==='issue'?c.issued:c.closedMsg,'ok'); await navigate('rfqs');
   }catch(error){ toast(error&&error.message||c.required,'danger'); }
+  finally{setActionBusy(button,false);}
 }
 
 function openRfqDetails(r){
@@ -515,7 +517,7 @@ function openRfqDetails(r){
     body:`<div class="docmeta" style="margin-bottom:16px"><div class="dm"><small>${c.date}</small><b>${esc(r.date)}</b></div><div class="dm"><small>${c.due}</small><b>${esc(r.due)}</b></div><div class="dm"><small>${c.status}</small>${cap(sourcingRfqStatus(r),RFQ_TONE[r.status]||'neutral')}</div></div>
       <div class="sectitle">${c.invited}</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px">${invited.map(s=>cap(s.name,'info')).join('')}</div>
       <div class="sectitle">${c.lines}</div><table class="lines"><thead><tr><th class="l">${c.item}</th><th>${c.qty}</th></tr></thead><tbody>${r.lines.map(line=>`<tr><td class="l"><b>${esc(line.name)}</b><small>${esc(line.sku)}</small></td><td class="tnum">${num(line.qty)} ${esc(line.uom)}</td></tr>`).join('')}</tbody></table>`,
-    actions:`${btn(c.cancel,{cls:'soft',attrs:'onclick="closeModal()"'})}${r.rawStatus==='draft'?btn(c.issue,{icon:'send',cls:'primary',attrs:`onclick="closeModal();runRfqAction(DB.rfqs.find(r=>r.id===${r.id}),'issue')"`}):''}${['sent','responded'].includes(r.rawStatus)?btn(c.compare,{icon:'flow',cls:'primary',attrs:`onclick="closeModal();openQuoteCompare('${r.no}')"`}):''}`});
+    actions:`${btn(c.cancel,{cls:'soft',attrs:'onclick="closeModal()"'})}${r.rawStatus==='draft'?btn(c.issue,{icon:'send',cls:'primary',attrs:`onclick="runRfqAction(DB.rfqs.find(r=>r.id===${r.id}),'issue',this)"`}):''}${['sent','responded'].includes(r.rawStatus)?btn(c.compare,{icon:'flow',cls:'primary',attrs:`onclick="closeModal();openQuoteCompare('${r.no}')"`}):''}`});
 }
 
 function newRfqModal(){
@@ -547,11 +549,11 @@ function newRfqModal(){
     if(!subject||!$('#srcDate').value||!$('#srcDue').value){ toast(c.required,'danger'); return; }
     if(!supplierIds.length){ toast(c.chooseSupplier,'danger'); return; }
     if(lines.some(line=>!line.productId||!(line.qty>0))){ toast(c.chooseLine,'danger'); return; }
-    this.disabled=true;
+    setActionBusy(this,true);
     try{
       await window.ErpSystemData.create('purchasing/rfqs',{docNo,requisitionId:req?req.id:null,subject,rfqDate:$('#srcDate').value,responseDueDate:$('#srcDue').value,supplierIds,lines});
       closeModal(); toast(c.created,'ok'); navigate('rfqs');
-    }catch(error){ this.disabled=false; toast(error&&error.message||c.required,'danger'); }
+    }catch(error){ setActionBusy(this,false); toast(error&&error.message||c.required,'danger'); }
   });
 }
 
@@ -579,9 +581,9 @@ registerPurchasingTransactionList({
   ],
   rowMenu:(r)=>[
     {id:'view',icon:'ext',label:sourcingCopy().view,run:()=>openPurTxn('rfq',r)},
-    ...(r.rawStatus==='draft'?[{id:'issue',icon:'send',label:sourcingCopy().issue,run:()=>runRfqAction(r,'issue')}]:[]),
+    ...(r.rawStatus==='draft'?[{id:'issue',icon:'send',label:sourcingCopy().issue,run:button=>runRfqAction(r,'issue',button)}]:[]),
     ...(['sent','responded'].includes(r.rawStatus)?[{id:'compare',icon:'flow',label:sourcingCopy().compare,run:()=>openQuoteCompare(r.no)},{id:'record',icon:'receipt',label:sourcingCopy().record,run:()=>newSupplierQuoteModal(r.id)}]:[]),
-    ...(['draft','sent','responded'].includes(r.rawStatus)?[{id:'close',icon:'x',label:sourcingCopy().close,danger:true,sep:true,run:()=>runRfqAction(r,'close')}]:[]),
+    ...(['draft','sent','responded'].includes(r.rawStatus)?[{id:'close',icon:'x',label:sourcingCopy().close,danger:true,sep:true,run:button=>runRfqAction(r,'close',button)}]:[]),
   ],
   rowAction:{
     label:r=>`${t('common.open')} ${r.no}`,
@@ -621,27 +623,29 @@ function newSupplierQuoteModal(preselectedRfqId){
     const rfq=DB.rfqs.find(r=>r.id===Number($('#sqRfq').value));
     const lines=$$('#sqLines tr').map(tr=>({rfqLineId:Number(tr.dataset.line),unitCost:Number(tr.querySelector('.sqCost').value),taxCode:tr.querySelector('.sqTax').value}));
     if(!rfq||!Number($('#sqSupplier').value)||!$('#sqDate').value||!$('#sqValid').value||!$('#sqTerms').value.trim()){ toast(c.required,'danger'); return; }
-    this.disabled=true;
+    setActionBusy(this,true);
     try{
       await window.ErpSystemData.create('purchasing/supplier-quotations',{docNo,rfqId:rfq.id,supplierId:Number($('#sqSupplier').value),quoteDate:$('#sqDate').value,validUntil:$('#sqValid').value,currency:$('#sqCurrency').value.trim().toUpperCase(),leadTimeDays:Number($('#sqLead').value),paymentTerms:$('#sqTerms').value.trim(),warranty:$('#sqWarranty').value.trim()||null,lines});
       closeModal(); toast(c.quoteSaved,'ok'); navigate('supplier-quotations');
-    }catch(error){ this.disabled=false; toast(error&&error.message||c.required,'danger'); }
+    }catch(error){ setActionBusy(this,false); toast(error&&error.message||c.required,'danger'); }
   });
 }
 
 function openSupplierQuoteDetails(q){
   const c=sourcingCopy();
-  appModal({icon:'receipt',title:`${q.no} · ${q.supplier}`,width:720,body:`<div class="docmeta" style="margin-bottom:16px"><div class="dm"><small>${c.rfq}</small><b>${esc(q.rfq)}</b></div><div class="dm"><small>${c.validUntil}</small><b>${esc(q.validity)}</b></div><div class="dm"><small>${c.status}</small>${cap(sourcingQuoteStatus(q),SQ_TONE[q.status]||'neutral')}</div></div><table class="lines"><thead><tr><th class="l">${c.item}</th><th>${c.qty}</th><th>${c.unitPrice}</th><th>${c.total}</th></tr></thead><tbody>${q.lines.map(line=>`<tr><td class="l"><b>${esc(line.name)}</b><small>${esc(line.sku)}</small></td><td>${num(line.qty)}</td><td>${money(line.unitCost,q.currency)}</td><td>${money(line.net+line.tax,q.currency)}</td></tr>`).join('')}</tbody></table><div class="sumrow total"><span>${c.total}</span><b>${money(q.total,q.currency)}</b></div>`,actions:`${btn(c.cancel,{cls:'soft',attrs:'onclick="closeModal()"'})}${q.rawStatus==='received'?btn(c.convert,{icon:'check',cls:'primary',attrs:`onclick="closeModal();convertSupplierQuote(${q.id})"`}):''}`});
+  appModal({icon:'receipt',title:`${q.no} · ${q.supplier}`,width:720,body:`<div class="docmeta" style="margin-bottom:16px"><div class="dm"><small>${c.rfq}</small><b>${esc(q.rfq)}</b></div><div class="dm"><small>${c.validUntil}</small><b>${esc(q.validity)}</b></div><div class="dm"><small>${c.status}</small>${cap(sourcingQuoteStatus(q),SQ_TONE[q.status]||'neutral')}</div></div><table class="lines"><thead><tr><th class="l">${c.item}</th><th>${c.qty}</th><th>${c.unitPrice}</th><th>${c.total}</th></tr></thead><tbody>${q.lines.map(line=>`<tr><td class="l"><b>${esc(line.name)}</b><small>${esc(line.sku)}</small></td><td>${num(line.qty)}</td><td>${money(line.unitCost,q.currency)}</td><td>${money(line.net+line.tax,q.currency)}</td></tr>`).join('')}</tbody></table><div class="sumrow total"><span>${c.total}</span><b>${money(q.total,q.currency)}</b></div>`,actions:`${btn(c.cancel,{cls:'soft',attrs:'onclick="closeModal()"'})}${q.rawStatus==='received'?btn(c.convert,{icon:'check',cls:'primary',attrs:`onclick="convertSupplierQuote(${q.id},this)"`}):''}`});
 }
 
-async function convertSupplierQuote(quotationId){
+async function convertSupplierQuote(quotationId,button){
   const c=sourcingCopy(), q=DB.supplierQuotes.find(row=>row.id===quotationId);
   if(!q) return;
   const docNo=nextSourcingNo(DB.purchaseOrders,'PO'), orderDate=new Date().toISOString().slice(0,10);
+  setActionBusy(button,true);
   try{
     await window.ErpSystemData.action('purchasing/supplier-quotations',q.id,'convert-to-purchase-order',{docNo,orderDate},`award-supplier-quotation-${q.id}-v${q.version}`);
-    closeModal(); toast(`${c.poCreated}: ${docNo}`,'ok'); navigate('supplier-quotations');
+    closeModal(); toast(`${c.poCreated}: ${docNo}`,'ok'); await navigate('supplier-quotations');
   }catch(error){ toast(error&&error.message||c.required,'danger'); }
+  finally{setActionBusy(button,false);}
 }
 
 registerPurchasingTransactionList({
@@ -671,7 +675,7 @@ registerPurchasingTransactionList({
   rowMenu:(q)=>[
     {id:'view',icon:'ext',label:sourcingCopy().view,run:()=>openPurTxn('squote',q)},
     {id:'compare',icon:'flow',label:sourcingCopy().compare,run:()=>openQuoteCompare(q.rfq)},
-    ...(q.rawStatus==='received'?[{id:'select',icon:'check',label:sourcingCopy().convert,run:()=>convertSupplierQuote(q.id)}]:[]),
+    ...(q.rawStatus==='received'?[{id:'select',icon:'check',label:sourcingCopy().convert,run:button=>convertSupplierQuote(q.id,button)}]:[]),
   ],
   rowAction:{
     label:q=>`${t('common.open')} ${q.no}`,
@@ -694,7 +698,7 @@ function openQuoteCompare(rfqNo){
       <div class="cmp-row"><span>${c.terms}</span><b>${esc(q.terms)}</b></div>
       <div class="cmp-row"><span>${c.warranty}</span><b>${esc(q.warranty)}</b></div>
       <div class="cmp-row"><span>${c.validUntil}</span><b>${esc(q.validity)}</b></div>
-      <div class="cmp-foot">${q.rawStatus==='received'?btn(c.select,{icon:'check',cls:win?'primary':'soft',sm:false,attrs:`onclick="convertSupplierQuote(${q.id})"`}):cap(sourcingQuoteStatus(q),SQ_TONE[q.status]||'neutral')}</div>
+      <div class="cmp-foot">${q.rawStatus==='received'?btn(c.select,{icon:'check',cls:win?'primary':'soft',sm:false,attrs:`onclick="convertSupplierQuote(${q.id},this)"`}):cap(sourcingQuoteStatus(q),SQ_TONE[q.status]||'neutral')}</div>
     </div>`;
   }).join('');
   appModal({icon:'flow',title:`${c.compare} · ${rfqNo}`,width:'min(880px,94vw)',body:`<div style="color:var(--muted);font-size:13px;margin-bottom:12px">${rfq?esc(rfq.subject)+' · ':''}${qs.length} ${c.responses}</div><div class="cmpgrid">${cols}</div>`,actions:btn(c.cancel,{cls:'soft',attrs:'onclick="closeModal()"'})});
@@ -732,7 +736,7 @@ registerPurchasingTransactionList({
     ...(p.approval?[{id:'view',icon:'ext',label:'Open PO',run:()=>openPO(p)}]:[]),
     ...(p.approval?[{id:'approve',icon:'flow',label:'Review approval',run:()=>navigate('po-approval',{purchaseOrderId:p.id})}]:[]),
     ...(p.status==='Approved'&&purchasingWriteAllowed()?[{id:'grn',icon:'receive',label:'Receive goods',run:()=>doReceiveGoods(p)}]:[]),
-    {id:'inv',icon:'receipt',label:'Post supplier invoice',run:()=>doPostSupplierInvoice(p)},
+    {id:'inv',icon:'receipt',label:'Post supplier invoice',run:button=>doPostSupplierInvoice(p,button)},
   ],
   rowAction:{
     label:p=>`${t('common.open')} ${p.no}`,
@@ -754,13 +758,13 @@ function openPO(p){
   });
   document.querySelector('[data-submit-replenishment-po]')?.addEventListener('click',async event=>{
     const button=event.currentTarget;
-    button.disabled=true;
+    setActionBusy(button,true);
     try{
       await window.ErpSystemData.action('purchasing/purchase-orders',p.id,'submit',{},`submit-po-${p.id}`);
       closeModal();
       await navigate('po-approval',{purchaseOrderId:p.id});
     }catch{
-      button.disabled=false;
+      setActionBusy(button,false);
       toast(t('inv.warehouse.saveError'),'danger');
     }
   });
@@ -792,7 +796,7 @@ function purchaseReceiveCopy(){
 function openPurchaseOrderReceiveModal(order,{onSuccess}={}){
   const c=purchaseReceiveCopy();
   const warehouses=Array.isArray(DB.purchasingWarehouses)?DB.purchasingWarehouses:[];
-  if(!warehouses.length){ toast('Create a warehouse before receiving goods.','warn'); return; }
+  if(!warehouses.length){ toast(t('purchase.noReceivingWarehouse'),'warn'); return; }
   const lines=(DB.purchaseOrderLines||[]).filter(line=>line.orderId===order.id);
   const receivedDate=typeof workingBusinessDate==='function'
     ?workingBusinessDate():new Date().toISOString().slice(0,10);
@@ -824,7 +828,7 @@ function openPurchaseOrderReceiveModal(order,{onSuccess}={}){
     }
     const adapter=window.ErpSystemData;
     if(!adapter||typeof adapter.action!=='function'){ toast('ERP data adapter not loaded','warn'); return; }
-    button.disabled=true;
+    setActionBusy(button,true);
     try{
       const response=await adapter.action('purchasing/purchase-orders',order.id,'receive',{warehouseId,docNo,receivedDate:date},`purchase-receive-${order.id}`);
       const result=response&&response.data||{};
@@ -833,7 +837,7 @@ function openPurchaseOrderReceiveModal(order,{onSuccess}={}){
       if(typeof onSuccess==='function') await onSuccess(result);
       else await navigate('purchase-orders');
     }catch(error){
-      button.disabled=false;
+      setActionBusy(button,false);
       toast(error&&error.message||c('failed'),'danger');
     }
   });
@@ -843,13 +847,14 @@ function doReceiveGoods(p){
   if(p.status!=='Approved'){ toast(`${p.no} is '${p.status}' — cannot receive goods (already received, or cancelled).`,'warn'); return; }
   openPurchaseOrderReceiveModal(p);
 }
-async function doPostSupplierInvoice(p){
-  if(p.status!=='Completed'){ toast(`${p.no} is '${p.status}' — receive goods before posting an invoice.`,'warn'); return; }
-  if(DB.supplierInvoices.some(i=>i.po===p.no)){ toast(`${p.no} already has a posted supplier invoice.`,'info'); return; }
+async function doPostSupplierInvoice(p,button){
+  if(p.status!=='Completed'){ toast(t('purchase.invoiceTooEarly'),'warn'); return; }
+  if(DB.supplierInvoices.some(i=>i.po===p.no)){ toast(t('purchase.invoiceExists'),'info'); return; }
   const adapter=window.ErpSystemData;
   if(!adapter||typeof adapter.action!=='function'){ toast('ERP data adapter not loaded','warn'); return; }
   const invoiceDate=new Date().toISOString().slice(0,10);
   const docNo=`SINV-PO-${p.id}`;
+  setActionBusy(button,true);
   try{
     const response=await adapter.action(
       'purchasing/purchase-orders',
@@ -859,9 +864,10 @@ async function doPostSupplierInvoice(p){
       `purchase-invoice-${p.id}`,
     );
     const res=response.data;
-    toast(`${docNo} posted to AP — ${money(res.total)} (Dr Inventory + Input Tax, Cr AP).`,'ok');
+    toast(t('purchase.invoicePosted',{docNo,total:money(res.total)}),'ok');
     await navigate('supplier-invoices');
-  }catch(e){ toast((e&&e.message)||'Post invoice failed','danger'); }
+  }catch(e){ toast((e&&e.message)||t('common.operationFailed'),'danger'); }
+  finally{setActionBusy(button,false);}
 }
 
 /* ---------------- GOODS RECEIPTS ---------------- */
@@ -1039,11 +1045,11 @@ function newPurchaseReturnModal(preselectedInvoiceId){
     const lines=$$('#pretLines tr[data-line]').map(row=>({purchaseOrderLineId:Number(row.dataset.line),qty:Number(row.querySelector('.pretQty').value)})).filter(line=>line.qty>0);
     const reason=$('#pretReason').value.trim();
     if(!invoice||!receipt||!reason||!$('#pretDate').value||!lines.length){ toast(c.required,'danger'); return; }
-    this.disabled=true;
+    setActionBusy(this,true);
     try{
       await window.ErpSystemData.create('purchasing/purchase-returns',{docNo,goodsReceiptId:receipt.id,supplierInvoiceId:invoice.id,returnDate:$('#pretDate').value,reason,lines});
       closeModal(); toast(c.created,'ok'); navigate('purchase-returns');
-    }catch(error){ this.disabled=false; toast(error&&error.message||c.required,'danger'); }
+    }catch(error){ setActionBusy(this,false); toast(error&&error.message||c.required,'danger'); }
   });
 }
 
@@ -1074,25 +1080,27 @@ function shipPurchaseReturnModal(returnRow){
     }
     const creditNo=$('#pretCreditNo').value.trim(), noteDate=$('#pretNoteDate').value;
     if(!creditNo||!noteDate){ toast(c.required,'danger'); return; }
-    this.disabled=true;
+    setActionBusy(this,true);
     try{
       await window.ErpSystemData.action('purchasing/purchase-returns',returnRow.id,'ship-and-credit',{creditDocNo:creditNo,noteDate,tracking},`purchase-return-credit-${returnRow.id}-v${returnRow.version}`);
       closeModal(); toast(c.shipped,'ok'); navigate('supplier-credit-notes');
-    }catch(error){ this.disabled=false; toast(error&&error.message||c.required,'danger'); }
+    }catch(error){ setActionBusy(this,false); toast(error&&error.message||c.required,'danger'); }
   });
 }
 
-async function rejectPurchaseReturn(returnRow){
+async function rejectPurchaseReturn(returnRow,button){
   const c=purchaseReturnCopy();
+  setActionBusy(button,true);
   try{
     await window.ErpSystemData.action('purchasing/purchase-returns',returnRow.id,'reject',{},`purchase-return-reject-${returnRow.id}-v${returnRow.version}`);
-    closeModal(); toast(c.rejectedMsg,'ok'); navigate('purchase-returns');
+    closeModal(); toast(c.rejectedMsg,'ok'); await navigate('purchase-returns');
   }catch(error){ toast(error&&error.message||c.required,'danger'); }
+  finally{setActionBusy(button,false);}
 }
 
 function openPurchaseReturnDetails(returnRow){
   const c=purchaseReturnCopy();
-  appModal({icon:'refresh',title:`${returnRow.no} · ${returnRow.supplier}`,width:760,body:`<div class="docmeta" style="margin-bottom:16px"><div class="dm"><small>${c.againstGrn}</small><b>${esc(returnRow.grn)}</b></div><div class="dm"><small>${c.invoice}</small><b>${esc(returnRow.invoice)}</b></div><div class="dm"><small>${c.status}</small>${cap(purchaseReturnStatus(returnRow),PRET_TONE[returnRow.status]||'neutral')}</div></div><div class="sectitle">${c.reason}</div><p>${esc(returnRow.reason)}</p><table class="lines"><thead><tr><th class="l">${c.item}</th><th>${c.qty}</th><th>${c.unitCost}</th><th>${c.total}</th></tr></thead><tbody>${returnRow.lines.map(line=>`<tr><td class="l"><b>${esc(line.name)}</b><small>${esc(line.sku)}</small></td><td>${num(line.qty)}</td><td>${money(line.unitCost,returnRow.currency)}</td><td>${money(line.net+line.tax,returnRow.currency)}</td></tr>`).join('')}</tbody></table><div class="sumrow"><span>${c.net}</span><b>${money(returnRow.net,returnRow.currency)}</b></div><div class="sumrow"><span>${c.tax}</span><b>${money(returnRow.tax,returnRow.currency)}</b></div><div class="sumrow total"><span>${c.total}</span><b>${money(returnRow.value,returnRow.currency)}</b></div>`,actions:`${btn(c.cancel,{cls:'soft',attrs:'onclick="closeModal()"'})}${returnRow.rawStatus==='requested'?btn(c.reject,{icon:'x',cls:'soft',attrs:`onclick="rejectPurchaseReturn(DB.purchaseReturns.find(r=>r.id===${returnRow.id}))"`}):''}${returnRow.rawStatus==='requested'?btn(c.shipCredit,{icon:'coins',cls:'primary',attrs:`onclick="closeModal();shipPurchaseReturnModal(DB.purchaseReturns.find(r=>r.id===${returnRow.id}))"`}):''}`});
+  appModal({icon:'refresh',title:`${returnRow.no} · ${returnRow.supplier}`,width:760,body:`<div class="docmeta" style="margin-bottom:16px"><div class="dm"><small>${c.againstGrn}</small><b>${esc(returnRow.grn)}</b></div><div class="dm"><small>${c.invoice}</small><b>${esc(returnRow.invoice)}</b></div><div class="dm"><small>${c.status}</small>${cap(purchaseReturnStatus(returnRow),PRET_TONE[returnRow.status]||'neutral')}</div></div><div class="sectitle">${c.reason}</div><p>${esc(returnRow.reason)}</p><table class="lines"><thead><tr><th class="l">${c.item}</th><th>${c.qty}</th><th>${c.unitCost}</th><th>${c.total}</th></tr></thead><tbody>${returnRow.lines.map(line=>`<tr><td class="l"><b>${esc(line.name)}</b><small>${esc(line.sku)}</small></td><td>${num(line.qty)}</td><td>${money(line.unitCost,returnRow.currency)}</td><td>${money(line.net+line.tax,returnRow.currency)}</td></tr>`).join('')}</tbody></table><div class="sumrow"><span>${c.net}</span><b>${money(returnRow.net,returnRow.currency)}</b></div><div class="sumrow"><span>${c.tax}</span><b>${money(returnRow.tax,returnRow.currency)}</b></div><div class="sumrow total"><span>${c.total}</span><b>${money(returnRow.value,returnRow.currency)}</b></div>`,actions:`${btn(c.cancel,{cls:'soft',attrs:'onclick="closeModal()"'})}${returnRow.rawStatus==='requested'?btn(c.reject,{icon:'x',cls:'soft',attrs:`onclick="rejectPurchaseReturn(DB.purchaseReturns.find(r=>r.id===${returnRow.id}),this)"`}):''}${returnRow.rawStatus==='requested'?btn(c.shipCredit,{icon:'coins',cls:'primary',attrs:`onclick="closeModal();shipPurchaseReturnModal(DB.purchaseReturns.find(r=>r.id===${returnRow.id}))"`}):''}`});
 }
 
 registerPurchasingTransactionList({
@@ -1120,7 +1128,7 @@ registerPurchasingTransactionList({
   ],
   rowMenu:(r)=>[
     {id:'view',icon:'ext',label:purchaseReturnCopy().view,run:()=>openPurchaseReturnDetails(r)},
-    ...(r.rawStatus==='requested'?[{id:'ship',icon:'coins',label:purchaseReturnCopy().shipCredit,run:()=>shipPurchaseReturnModal(r)},{id:'reject',icon:'x',label:purchaseReturnCopy().reject,danger:true,sep:true,run:()=>rejectPurchaseReturn(r)}]:[]),
+    ...(r.rawStatus==='requested'?[{id:'ship',icon:'coins',label:purchaseReturnCopy().shipCredit,run:()=>shipPurchaseReturnModal(r)},{id:'reject',icon:'x',label:purchaseReturnCopy().reject,danger:true,sep:true,run:button=>rejectPurchaseReturn(r,button)}]:[]),
   ],
   rowAction:{
     label:r=>`${t('common.open')} ${r.no}`,
@@ -1215,9 +1223,9 @@ function openSupplierDebitDetails(note){
     <div class="callout info" style="margin-top:12px">${ic('lock')}<span>${esc(s('accounting'))}</span></div>`,
     actions:btn(s('cancel'),{cls:'soft',attrs:'onclick="closeModal()"'})+(note.rawStatus==='draft'?btn(s('post'),{icon:'check',cls:'primary',attrs:`data-post-supplier-debit="${note.id}"`}):'')});
   document.querySelector('[data-post-supplier-debit]')?.addEventListener('click',async event=>{
-    const button=event.currentTarget;button.disabled=true;
+    const button=event.currentTarget;setActionBusy(button,true);
     try{await window.ErpSystemData.action('purchasing/supplier-debit-notes',note.id,'post',{},`supplier-debit-${note.id}-post`);closeModal();toast(s('postedDone'),'ok');navigate('supplier-debit-notes');}
-    catch(error){button.disabled=false;toast(error&&error.message||'Post failed','danger');}
+    catch(error){setActionBusy(button,false);toast(error&&error.message||'Post failed','danger');}
   });
 }
 function newSupplierDebitModal(){
@@ -1231,7 +1239,7 @@ function newSupplierDebitModal(){
     actions:btn(s('cancel'),{cls:'soft',attrs:'data-supplier-debit-cancel'})+btn(s('create'),{icon:'plus',cls:'primary',attrs:'data-supplier-debit-create'})});
   document.querySelector('[data-supplier-debit-cancel]')?.addEventListener('click',closeModal);
   document.querySelector('[data-supplier-debit-create]')?.addEventListener('click',async event=>{
-    const button=event.currentTarget;button.disabled=true;
+    const button=event.currentTarget;setActionBusy(button,true);
     try{
       const supplierInvoiceId=Number(document.querySelector('#supplierDebitInvoice').value);
       if(!supplierInvoiceId) throw new Error(s('selectInvoice'));
@@ -1243,7 +1251,7 @@ function newSupplierDebitModal(){
         taxCode:DB.company.country==='MY'?'SV':'SR',
       });
       closeModal();toast(s('created'),'ok');navigate('supplier-debit-notes');
-    }catch(error){button.disabled=false;toast(error&&error.message||'Create failed','danger');}
+    }catch(error){setActionBusy(button,false);toast(error&&error.message||'Create failed','danger');}
   });
 }
 registerPurchasingTransactionList({
@@ -1334,7 +1342,7 @@ SCREENS['pur-txn-view']=async function(root){
     promoteDocumentTitle(root);
     promoteDocumentTitle(root);
     root.querySelector('[data-doc-back]')?.addEventListener('click',()=>navigate('rfqs'));
-    root.querySelector('[data-doc-issue]')?.addEventListener('click',()=>runRfqAction(record,'issue'));
+    root.querySelector('[data-doc-issue]')?.addEventListener('click',event=>runRfqAction(record,'issue',event.currentTarget));
     root.querySelector('[data-doc-quote]')?.addEventListener('click',()=>newSupplierQuoteModal(record.id));
     root.querySelector('[data-doc-compare]')?.addEventListener('click',()=>openQuoteCompare(record.no));
     root.querySelectorAll('[data-open-quote]').forEach(button=>button.addEventListener('click',()=>{const quote=DB.supplierQuotes.find(row=>row.id===Number(button.dataset.openQuote));if(quote)openPurTxn('squote',quote);}));
@@ -1346,5 +1354,5 @@ SCREENS['pur-txn-view']=async function(root){
   promoteDocumentTitle(root);
   root.querySelector('[data-doc-back]')?.addEventListener('click',()=>navigate('supplier-quotations'));
   root.querySelector('[data-open-rfq]')?.addEventListener('click',()=>openPurTxn('rfq',rfq));
-  root.querySelector('[data-doc-convert]')?.addEventListener('click',()=>convertSupplierQuote(record.id));
+  root.querySelector('[data-doc-convert]')?.addEventListener('click',event=>convertSupplierQuote(record.id,event.currentTarget));
 };

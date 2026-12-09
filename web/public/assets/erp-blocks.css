@@ -263,7 +263,7 @@ table.lines{width:100%;border-collapse:separate;border-spacing:0;font-size:calc(
 table.lines th{text-align:right;font-size:calc(10.5px * var(--fs,1));font-weight:600;text-transform:uppercase;letter-spacing:.03em;color:var(--muted);padding:9px 12px;border-bottom:1px solid var(--hairline);white-space:nowrap;background:var(--surface-2);}
 table.lines th.l{text-align:left;}
 table.lines th.lineno{width:34px;text-align:center;padding-left:14px;}
-table.lines td{text-align:right;padding:9px 12px;border-bottom:1px solid var(--hairline);white-space:nowrap;vertical-align:top;}
+table.lines td{text-align:right;font-variant-numeric:tabular-nums;padding:9px 12px;border-bottom:1px solid var(--hairline);white-space:nowrap;vertical-align:top;}
 table.lines td.l{text-align:left;white-space:normal;}
 table.lines td.lineno{text-align:center;color:var(--faint);font-variant-numeric:tabular-nums;}
 table.lines tr:last-child td{border-bottom:none;}
@@ -1922,4 +1922,30 @@ table.lines tfoot td{border-top:2px solid var(--border);border-bottom:none;paddi
 }
 @media (prefers-reduced-motion:reduce){
   .platform-workspace-view *{scroll-behavior:auto !important;transition-duration:0.001ms !important;animation-duration:0.001ms !important;}
+}
+
+
+[data-action-busy]::before{
+  content:"";width:1em;height:1em;border:2px solid currentColor;border-right-color:transparent;
+  border-radius:50%;flex:none;animation:erp-leave-action-spin .85s linear infinite;
+}
+[data-action-busy]>svg,[data-action-busy]>span{display:none;}
+.btn[data-action-busy]::after{content:attr(data-action-busy);}
+.dt-c.r{font-variant-numeric:tabular-nums;}
+
+@media (max-width:760px){
+  :is([data-module-shell="inventory"],[data-module-shell="purchasing"],[data-workflow-controls]) :is(
+    button:not([data-rowcheck]),select,input:not([type="checkbox"]):not([type="radio"]),textarea
+  ),.modal :is(select,input:not([type="checkbox"]):not([type="radio"]),textarea),.somenu .menu-item{
+    min-height:44px;
+  }
+  :is([data-module-shell="inventory"],[data-module-shell="purchasing"],[data-workflow-controls]) button{
+    min-width:44px;
+  }
+  :is([data-module-shell="inventory"],[data-module-shell="purchasing"],[data-workflow-controls],.modal) label:has(input[type="checkbox"]){
+    min-height:44px;
+  }
+}
+@media (prefers-reduced-motion:reduce){
+  [data-action-busy]::before{animation:none;}
 }

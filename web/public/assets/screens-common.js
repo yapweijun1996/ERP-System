@@ -907,10 +907,11 @@ function transactionListPage(root, config){
     })).join('');
   }
   function renderEmpty(){
-    const empty=searchTerm.trim()&&cfg.search&&cfg.search.empty?cfg.search.empty:(cfg.empty||{});
+    const filtered=Boolean(searchTerm.trim())||allRows().length>0;
+    const empty=searchTerm.trim()&&cfg.search?.empty?cfg.search.empty:filtered?{}:(cfg.empty||{});
     return `<div class="statepanel empty" data-list-empty>
       ${ic(empty.icon||'inbox')}
-      <h3>${esc(String(value(empty.title)||'No records'))}</h3>
+      <h3>${esc(String(value(empty.title)||t(filtered?'common.noMatches':'common.noRecords')))}</h3>
       ${empty.description?`<p>${esc(String(value(empty.description)))}</p>`:''}
     </div>`;
   }
@@ -1527,7 +1528,7 @@ function openTransactionRowMenu(button,items){
   };
   menu.querySelectorAll('[data-list-menu-id]').forEach(itemButton=>itemButton.addEventListener('click',()=>{
     const item=entries.find(candidate=>String(candidate.id)===itemButton.dataset.listMenuId);
-    if(item&&typeof item.run==='function') item.run();
+    if(item&&typeof item.run==='function') item.run(button);
     close();
   }));
   setTimeout(()=>document.addEventListener('click',outside),10);

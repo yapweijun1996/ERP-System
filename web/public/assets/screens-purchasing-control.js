@@ -96,12 +96,12 @@ function openPoApprovalDecision(request,decision){
   document.querySelector('[data-po-decision-confirm]')?.addEventListener('click',async event=>{
     const button=event.currentTarget;const note=document.querySelector('#poApprovalNote').value.trim();
     if(!requireField(note,s('notePlaceholder'),'#poApprovalNote')) return;
-    button.disabled=true;
+    setActionBusy(button,true);
     try{
       await window.ErpSystemData.action('purchasing/purchase-orders',request.orderId,decision,{note},`po-approval-${request.id}-v${request.version}-${decision}`);
       closeModal();toast(s(approve?'approvedDone':'rejectedDone'),'ok');
       navigate('po-approval',{purchaseOrderId:request.orderId});
-    }catch(error){button.disabled=false;toast(error&&error.message||s('decisionFailed'),'danger');}
+    }catch(error){setActionBusy(button,false);toast(error&&error.message||s('decisionFailed'),'danger');}
   });
 }
 registerPurchasingTransactionList({
@@ -290,7 +290,7 @@ function openSupplierPriceList(){
     actions:btn(s('cancel'),{cls:'soft',attrs:'data-spl-cancel'})+btn(s('create'),{icon:'plus',cls:'primary',attrs:'data-spl-create'})});
   document.querySelector('[data-spl-cancel]')?.addEventListener('click',closeModal);
   document.querySelector('[data-spl-create]')?.addEventListener('click',async event=>{
-    const button=event.currentTarget;button.disabled=true;
+    const button=event.currentTarget;setActionBusy(button,true);
     try{
       await window.ErpSystemData.create('purchasing/supplier-price-lists',{
         code:document.querySelector('#splCode').value.trim(),name:document.querySelector('#splName').value.trim(),
@@ -300,7 +300,7 @@ function openSupplierPriceList(){
         lines:[{productId:Number(document.querySelector('#splProduct').value),minQty:document.querySelector('#splMinQty').value,unitCost:document.querySelector('#splUnitCost').value}],
       });
       closeModal();toast(s('created'),'ok');navigate('supplier-price-lists');
-    }catch(error){button.disabled=false;toast(error&&error.message||'Create failed','danger');}
+    }catch(error){setActionBusy(button,false);toast(error&&error.message||'Create failed','danger');}
   });
 }
 registerPurchasingTransactionList({
@@ -328,9 +328,9 @@ registerPurchasingTransactionList({
     {label:'',align:'r',w:'110px',render:p=>p.rawStatus==='draft'?`<span class="rowact">${btn(supplierPricingCopy()('activate'),{icon:'check',cls:'primary',attrs:`data-spl-activate="${p.id}"`})}</span>`:''},
   ],
   wire:(root)=>root.querySelectorAll('[data-spl-activate]').forEach(button=>button.addEventListener('click',async event=>{
-    event.stopPropagation();button.disabled=true;
+    event.stopPropagation();setActionBusy(button,true);
     try{await window.ErpSystemData.action('purchasing/supplier-price-lists',Number(button.dataset.splActivate),'activate',{},`activate-supplier-price-${button.dataset.splActivate}`);toast(supplierPricingCopy()('activated'),'ok');navigate('supplier-price-lists');}
-    catch(error){button.disabled=false;toast(error&&error.message||'Activation failed','danger');}
+    catch(error){setActionBusy(button,false);toast(error&&error.message||'Activation failed','danger');}
   })),
 });
 
@@ -415,9 +415,9 @@ function openLanded(l){
   document.querySelector('[data-landed-inventory]')?.addEventListener('click',()=>{closeModal();navigate('inv-valuation');});
   document.querySelector('[data-landed-ledger]')?.addEventListener('click',()=>{closeModal();navigate('gl');});
   document.querySelector('[data-landed-allocate]')?.addEventListener('click',async event=>{
-    const button=event.currentTarget;button.disabled=true;
+    const button=event.currentTarget;setActionBusy(button,true);
     try{await window.ErpSystemData.action('purchasing/landed-costs',l.id,'allocate',{},`landed-cost-${l.id}-allocate`);closeModal();toast(s('allocatedDone'),'ok');navigate('landed-cost');}
-    catch(error){button.disabled=false;toast(error&&error.message||'Allocation failed','danger');}
+    catch(error){setActionBusy(button,false);toast(error&&error.message||'Allocation failed','danger');}
   });
 }
 function newLandedCostModal(){
@@ -433,7 +433,7 @@ function newLandedCostModal(){
     actions:btn(s('close'),{cls:'soft',attrs:'data-landed-cancel'})+btn(s('create'),{icon:'plus',cls:'primary',attrs:'data-landed-create'})});
   document.querySelector('[data-landed-cancel]')?.addEventListener('click',closeModal);
   document.querySelector('[data-landed-create]')?.addEventListener('click',async event=>{
-    const button=event.currentTarget;button.disabled=true;
+    const button=event.currentTarget;setActionBusy(button,true);
     try{
       const goodsReceiptId=Number(document.querySelector('#landedReceipt').value);
       if(!goodsReceiptId) throw new Error(s('chooseReceipt'));
@@ -441,7 +441,7 @@ function newLandedCostModal(){
       if(values.reduce((sum,value)=>sum+value,0)<=0) throw new Error(s('enterCost'));
       await window.ErpSystemData.create('purchasing/landed-costs',{docNo:document.querySelector('#landedNo').value.trim(),goodsReceiptId,costDate:document.querySelector('#landedDate').value,allocationBasis:document.querySelector('#landedBasis').value,freightAmount:String(values[0]),dutyAmount:String(values[1]),handlingAmount:String(values[2]),otherAmount:String(values[3])});
       closeModal();toast(s('created'),'ok');navigate('landed-cost');
-    }catch(error){button.disabled=false;toast(error&&error.message||'Create failed','danger');}
+    }catch(error){setActionBusy(button,false);toast(error&&error.message||'Create failed','danger');}
   });
 }
 registerPurchasingTransactionList({

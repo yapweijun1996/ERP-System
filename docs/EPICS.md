@@ -2804,3 +2804,4 @@ and rollout prerequisites.
 | TASK-291 | FIFO inventory layers, source-linked returns and landed costs |
 | TASK-292 | One-time retained Demo inventory opening balance reconciliation |
 | TASK-293 | Content-sized shared editor dialogs |
+| TASK-294 | Inventory and purchasing usability and localization |

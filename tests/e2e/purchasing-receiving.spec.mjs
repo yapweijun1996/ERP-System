@@ -103,7 +103,23 @@ async function runViewport(browser, viewport, company, taxRate, taxCode) {
     await page.locator('#wSup').waitFor({ state: 'visible', timeout: TIMEOUT });
     const docNo = await page.locator('#viewRoot input[readonly][value^="PO-"]').inputValue();
     await page.locator('#wSup').selectOption({ index: 1 });
+    await page.evaluate(() => {
+      const adapter = window.ErpSystemData;
+      const getTax = adapter.getPurchaseOrderTax.bind(adapter);
+      const hold = new Promise(resolve => { window.releasePurchaseTax = resolve; });
+      adapter.getPurchaseOrderTax = async (...args) => {
+        await hold;
+        return getTax(...args);
+      };
+    });
     await page.locator('#wNext').click();
+    await page.locator('#wNext[aria-busy="true"]').waitFor({ state: 'visible' });
+    assert(await page.locator('#wNext').isDisabled(), 'Tax lookup should prevent a second click');
+    await page.evaluate(() => window.releasePurchaseTax());
+    await page.locator('#wAdd').waitFor({ state: 'visible' });
+    if (viewport.width === 375) {
+      assert((await page.locator('#wAdd').boundingBox()).height >= 44, 'Add line touch target is under 44px');
+    }
     await page.locator('#wAdd').click();
     await page.locator('.wPrice').fill('6');
     const estimate = await page.locator('#wTotals').innerText();

@@ -57,9 +57,9 @@ function inventoryMovementType(row){
 }
 
 function inventoryReference(row){
-  if(!row.refType) return 'Manual';
-  const label=String(row.refType).replaceAll('_',' ');
-  return row.refId==null?label:`${label} #${row.refId}`;
+  if(!row.refType) return t('inv.movements.manual');
+  const label=inventoryMovementType(row);
+  return row.refId==null?label:`${ts(label)} #${row.refId}`;
 }
 
 async function prepareCanonicalInventoryData(){
@@ -653,27 +653,27 @@ SCREENS['stock-movement'] = async function(root){
   const netChange=DB.movements.reduce((s,m)=>s+m.qty,0);
   const mvDates=DB.movements.map(m=>m.date.slice(0,10)).sort();
   const fmtD=d=>formatDate(d,{month:'short',day:'numeric'});
-  const rangeLabel=mvDates.length?fmtD(mvDates[0])+' – '+fmtD(mvDates[mvDates.length-1]):'No movements';
+  const rangeLabel=mvDates.length?fmtD(mvDates[0])+' – '+fmtD(mvDates[mvDates.length-1]):t('inv.movements.empty');
   transactionListPage(root,{
     module:'inventory',route:'stock-movement',title:t('inv.nav.movements'),
     description:t('inv.movements.description'),
     rows:DB.movements,rowId:m=>m.no,
-    filters:[['all','All types'],['receipts','Receipts'],['issues','Issues'],['transfers','Transfers'],['adjustments','Adjustments']],
+    filters:[['all',t('inv.movements.all')],['receipts',t('inv.movements.receipts')],['issues',t('inv.movements.issues')],['transfers',t('inv.movements.transfers')],['adjustments',t('inv.movements.adjustments')]],
     filterFn:(movement,filter)=>movementKind(movement)===filter,
-    kpis:[{label:'Net change',value:(netChange>0?'+':'')+num(netChange),negative:netChange<0}],
-    primaryAction:{label:'New adjustment',icon:'plus',onClick:()=>navigate('new-stock-adjustment')},
+    kpis:[{label:t('inv.movements.net'),value:(netChange>0?'+':'')+num(netChange),negative:netChange<0}],
+    primaryAction:{label:t('inv.movements.new'),icon:'plus',onClick:()=>navigate('new-stock-adjustment')},
     note:rangeLabel,
     columns:[
-      {label:'Movement',sticky:true,render:m=>`<div class="cellsub"><b class="docnum">${esc(m.no)}</b><small>${esc(m.date)}</small></div>`},
-      {label:'Item',align:'l',render:m=>`<div class="cellsub"><b>${esc(m.name)}</b><small>${esc(m.item)}</small></div>`},
-      {label:'Type',align:'l',render:m=>cap(m.type,tone(m.type))},
-      {label:'Source doc',align:'l',render:m=>`<span class="docnum" data-business-text>${esc(m.ref)}</span>`},
-      {label:'Warehouse',align:'l',render:m=>esc(m.wh)},
-      {label:'Qty',align:'r',sortable:true,render:m=>`<b class="tnum delta ${m.qty>0?'pos':'neg'}">${m.qty>0?'+':''}${num(m.qty)}</b>`},
-      {label:'Balance',align:'r',render:m=>`<span class="tnum">${num(m.bal)}</span>`},
-      {label:'By',align:'l',render:m=>esc(m.by)},
+      {label:t('inv.movements.document'),sticky:true,render:m=>`<div class="cellsub"><b class="docnum">${esc(m.no)}</b><small>${esc(m.date)}</small></div>`},
+      {label:t('inv.col.item'),align:'l',render:m=>`<div class="cellsub"><b>${esc(m.name)}</b><small>${esc(m.item)}</small></div>`},
+      {label:t('inv.movements.type'),align:'l',render:m=>cap(ts(m.type),tone(m.type))},
+      {label:t('inv.movements.source'),align:'l',render:m=>`<span class="docnum" data-business-text>${esc(m.ref)}</span>`},
+      {label:t('common.warehouse'),align:'l',render:m=>esc(m.wh)},
+      {label:t('inv.movements.quantity'),align:'r',sortable:true,render:m=>`<b class="tnum delta ${m.qty>0?'pos':'neg'}">${m.qty>0?'+':''}${num(m.qty)}</b>`},
+      {label:t('inv.movements.balance'),align:'r',render:m=>`<span class="tnum">${num(m.bal)}</span>`},
+      {label:t('inv.movements.by'),align:'l',render:m=>esc(m.by)},
     ],
-    empty:{icon:'transfer',title:'No stock movements'},
+    empty:{icon:'transfer',title:t('inv.movements.empty')},
   });
 };
 
@@ -829,10 +829,11 @@ SCREENS['stock-transfers'] = async function(root){
     if(!button) return;
     if(button.hasAttribute('data-create-warehouse')){newWarehouse();return;}
     if(button.hasAttribute('data-create-warehouse-bin')){newLocation();return;}
-    button.disabled=true;
+    setActionBusy(button,true);
     const id=Number(button.dataset.completeTransfer);
     window.ErpSystemData.action('inventory/transfers',id,'complete',{},`inventory-transfer-${id}`)
-      .then(reload).catch(()=>{button.disabled=false;toast(t('inv.transfer.completeError'),'danger');});
+      .then(reload).catch(()=>toast(t('inv.transfer.completeError'),'danger'))
+      .finally(()=>setActionBusy(button,false));
   }
 };
 
@@ -880,7 +881,7 @@ SCREENS['replenishment'] = async function(root){
     filterFn:row=>Number(row.suggestedQty)>0,
     primaryAction:canBuy?{label:t('inv.replenish.create'),icon:'cart',disabled:!canCreate,onClick:async event=>{
       const button=event.currentTarget;
-      button.disabled=true;
+      setActionBusy(button,true);
       try{
         const response=await window.ErpSystemData.action('inventory/replenishment',1,'create-draft-orders',{
           ruleIds:due.slice(0,100).map(row=>row.id),orderDate:workingBusinessDate(),
@@ -890,8 +891,9 @@ SCREENS['replenishment'] = async function(root){
           await navigate('purchase-orders');
         }else await reload();
       }catch{
-        button.disabled=false;
         toast(t('inv.replenish.createError'),'danger');
+      }finally{
+        setActionBusy(button,false);
       }
     }}:null,
     note:due.length>100?t('inv.replenish.batch'):'',
@@ -914,8 +916,11 @@ SCREENS['replenishment'] = async function(root){
       const body=root.querySelector('[data-list-route=replenishment]');
       if(body) body.onclick=event=>{
         const button=event.target.closest('[data-replenishment-new],[data-replenishment-edit]');
-        if(button) editRule(rules.find(row=>row.id===Number(button.dataset.replenishmentEdit)))
-          .catch(()=>toast(t('inv.warehouse.saveError'),'danger'));
+        if(!button) return;
+        setActionBusy(button,true);
+        editRule(rules.find(row=>row.id===Number(button.dataset.replenishmentEdit)))
+          .catch(()=>toast(t('inv.warehouse.saveError'),'danger'))
+          .finally(()=>setActionBusy(button,false));
       };
     },
   });
