@@ -118,8 +118,16 @@ html,body{
   .topbar .avatar svg{width:22px;height:22px;}
   [data-list-filters] .chip,
   .toolbar .btn,
+  .sales-subnav .ssub,
+  .dactions .btn,
+  .set-savebar .btn,
+  .responsive-actionbar .btn,
   .case-detail-actions .btn,
+  .financial-filters .btn,
+  .pop .menu-item,
   .modal-foot .btn{min-height:44px;}
+  .modal-head .iconbtn.x,
+  .modal-head .sales-enquiry-close{min-width:44px;min-height:44px;}
   [data-list-filters] .chip{padding:10px 12px;}
   .rowact{opacity:1;}
   .rowact .transaction-row-menu{width:44px;height:44px;min-width:44px;min-height:44px;border-radius:10px;}

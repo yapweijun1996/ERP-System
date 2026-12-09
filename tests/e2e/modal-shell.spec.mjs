@@ -107,6 +107,7 @@ async function modalMetrics(page) {
     return {
       modalRect,
       headRect: rect(head),
+      closeRect: rect(head?.querySelector('.iconbtn.x, .sales-enquiry-close')),
       bodyRect: rect(body),
       footRect: rect(foot),
       modalDisplay: modal ? getComputedStyle(modal).display : '',
@@ -142,6 +143,9 @@ function assertShell(metrics, label, mobile) {
   assert(headRect.top >= modalRect.top - 1 && footRect.bottom <= modalRect.bottom + 1,
     `${label}: modal chrome escapes the shell`);
   if (mobile) {
+    if (metrics.closeRect) {
+      assert(metrics.closeRect.width >= 44 && metrics.closeRect.height >= 44, `${label}: close target is smaller than 44px`);
+    }
     assert(Math.abs(modalRect.left) <= 1 && Math.abs(modalRect.top) <= 1,
       `${label}: mobile modal is not edge-to-edge: ${JSON.stringify(modalRect)}`);
     assert(Math.abs(modalRect.width - metrics.viewportWidth) <= 1,

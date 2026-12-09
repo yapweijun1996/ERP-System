@@ -135,6 +135,7 @@ async function runLocale(browser, language, expected, viewport) {
         viewportMeta,
         iconButtons: visibleRects('.topbar .iconbtn'),
         avatars: visibleRects('.topbar .avatar'),
+        moduleTabs: visibleRects('.sales-subnav .ssub'),
         caseActions: visibleRects('[data-case-actions] .btn'),
         documentWidth: document.documentElement.clientWidth,
         documentScrollWidth: document.documentElement.scrollWidth,
@@ -152,6 +153,8 @@ async function runLocale(browser, language, expected, viewport) {
         `${language}: mobile top-bar icon target is smaller than 44px`);
       assert(controls.avatars.every((rect) => rect.width >= 44 && rect.height >= 44),
         `${language}: mobile avatar target is smaller than 44px`);
+      assert(controls.moduleTabs.length > 0 && controls.moduleTabs.every((rect) => rect.height >= 44),
+        `${language}: mobile module tab target is smaller than 44px`);
       await page.evaluate(() => window.navigate('po-approvals'));
       await page.locator('#viewRoot[data-screen-route="po-approvals"]').waitFor({ state: 'visible', timeout: TIMEOUT });
       const filterMetrics = await page.evaluate(() => ({
@@ -222,6 +225,9 @@ async function runLocale(browser, language, expected, viewport) {
       assert(reportLayout.visibleColumns === 5 && reportLayout.scrollLeft > 0, 'mobile statement hid period or comparison data');
       assert(reportLayout.accountColumnShift <= 1 && reportLayout.overflow <= 1, 'the account column must stay visible while the statement scrolls');
       const filters = page.locator('[data-financial-filter-toggle]');
+      const reportTargets = await page.locator('.financial-filters .btn, .financial-actions .btn').evaluateAll(buttons =>
+        buttons.filter(button => button.checkVisibility()).map(button => button.getBoundingClientRect().height));
+      assert(reportTargets.length >= 4 && reportTargets.every(height => height >= 44), 'finance actions must have 44px touch targets');
       await filters.click();
       assert(await filters.getAttribute('aria-expanded') === 'true', 'finance filter toggle did not expose its expanded state');
     }
