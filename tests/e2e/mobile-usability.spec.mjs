@@ -204,6 +204,27 @@ async function runLocale(browser, language, expected, viewport) {
     const openStatus = await page.locator('.case-detail-fact').nth(3).innerText();
     assert(openStatus.includes(expected.open), `${language}: open workflow status is not localized`);
     assert(!openStatus.includes('open'), `${language}: raw open enum leaked into the UI`);
+    if (language === 'en' && viewport.width === 375) {
+      await page.evaluate(() => window.navigate('pnl'));
+      const statement = page.locator('[data-financial-statement]');
+      await statement.locator('.financial-head').waitFor({ state: 'visible', timeout: TIMEOUT });
+      const reportLayout = await statement.evaluate(element => {
+        const cells = [...element.querySelectorAll('.financial-head .financial-cell')];
+        const left = cells[0].getBoundingClientRect().left;
+        element.scrollLeft = element.scrollWidth;
+        return {
+          visibleColumns: cells.filter(cell => cell.checkVisibility()).length,
+          scrollLeft: element.scrollLeft,
+          accountColumnShift: Math.abs(cells[0].getBoundingClientRect().left - left),
+          overflow: document.documentElement.scrollWidth - innerWidth,
+        };
+      });
+      assert(reportLayout.visibleColumns === 5 && reportLayout.scrollLeft > 0, 'mobile statement hid period or comparison data');
+      assert(reportLayout.accountColumnShift <= 1 && reportLayout.overflow <= 1, 'the account column must stay visible while the statement scrolls');
+      const filters = page.locator('[data-financial-filter-toggle]');
+      await filters.click();
+      assert(await filters.getAttribute('aria-expanded') === 'true', 'finance filter toggle did not expose its expanded state');
+    }
     assert(browserErrors.length === 0, `${language}: browser errors detected: ${browserErrors.join(' | ')}`);
     console.log(`PASS mobile usability: ${language} ${viewport.width}px status, touch, zoom and modal focus`);
   } finally {

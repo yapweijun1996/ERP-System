@@ -696,16 +696,17 @@ function financialStatementPage(root, config){
       data-financial-route="${esc(String(cfg.route||''))}">
     <div class="financial-summary so-kpis" data-financial-summary>${metricHtml}</div>
     <div class="financial-filters" data-financial-filters>
-      <button class="btn soft financial-filter-toggle" data-financial-filter-toggle>
+      <button class="btn soft financial-filter-toggle" data-financial-filter-toggle aria-expanded="false" aria-controls="financialFilterFields">
         ${ic('filter')}<span>${esc(String(cfg.filterLabel||'Filters'))}</span></button>
-      <div class="financial-filter-fields">${filterHtml}</div><div class="grow"></div>
+      <div class="financial-filter-fields" id="financialFilterFields">${filterHtml}</div><div class="grow"></div>
       ${cfg.runLabel?btn(String(cfg.runLabel),{icon:'play',cls:'primary',attrs:'data-financial-run'}):''}
     </div>
     <div class="financial-error" data-financial-error role="alert" ${error?'':'hidden'}>
       ${error?`<div>${ic('warn')}<span>${esc(String(error.message||error))}</span>
         ${cfg.retryLabel?btn(String(cfg.retryLabel),{icon:'refresh',cls:'soft',attrs:'data-financial-retry'}):''}</div>`:''}
     </div>
-    <div class="financial-statement-body" data-financial-statement>
+    ${!empty?`<p class="financial-scroll-hint">${esc(t('hr.calendar.scrollHint'))}</p>`:''}
+    <div class="financial-statement-body" data-financial-statement ${empty?'':`tabindex="0" role="region" aria-label="${esc(cfg.title)}"`}>
       ${empty?`<div class="statepanel empty">${ic(empty.icon||'chart')}
         <h3>${esc(String(empty.title||''))}</h3>
         ${empty.description?`<p>${esc(String(empty.description))}</p>`:''}</div>`:
@@ -725,8 +726,8 @@ function financialStatementPage(root, config){
     action:cfg.pageAction||'',body,
   });
   const statement=root.querySelector('[data-layout="financial-statement-v1"]');
-  root.querySelector('[data-financial-filter-toggle]')?.addEventListener('click',()=>{
-    statement?.classList.toggle('filters-open');
+  root.querySelector('[data-financial-filter-toggle]')?.addEventListener('click',event=>{
+    event.currentTarget.setAttribute('aria-expanded',String(statement.classList.toggle('filters-open')));
   });
   if(typeof cfg.afterRender==='function'){
     cfg.afterRender({
