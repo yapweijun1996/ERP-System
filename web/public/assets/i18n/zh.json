@@ -1,5 +1,6 @@
 {
   "pomelo.signIn": "使用 Pomelo 登录",
+  "pomelo.signInRequired": "请先使用 Pomelo 登录，再使用收据助手。",
   "pomelo.creditExhausted": "Pomelo AI 点数已用尽，请充值后继续。",
   "pomelo.appNotEnabled": "您的 Pomelo 公司尚未启用此 ERP 应用。",
   "acct.activity": "您的活动",

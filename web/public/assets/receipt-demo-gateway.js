@@ -1,1 +1,202 @@
-(function(root){'use strict';var oldEndpoint='https://gpt.yapweijun1996.com',cache={};function github(){var m=root.document&&root.document.querySelector('meta[name="erp-host"]');return !!(m&&m.content==='github-pages');}function fail(code){var l=(root.document&&root.document.documentElement.lang||'en').slice(0,2),m={pomelo_sign_in_required:{en:'Sign in with Pomelo to use the Receipt assistant.',zh:'请先使用 Pomelo 登录，才能使用收据助手。',ms:'Log masuk dengan Pomelo untuk menggunakan Pembantu resit.'},pomelo_credit_exhausted:{en:'Your Pomelo AI credit is exhausted. Top up to continue.',zh:'Pomelo AI 点数已用尽，请充值后继续。',ms:'Kredit AI Pomelo anda telah habis. Tambah nilai untuk meneruskan.'},pomelo_app_not_enabled:{en:'This ERP app is not enabled for your Pomelo company.',zh:'您的 Pomelo 公司尚未启用此 ERP 应用。',ms:'Aplikasi ERP ini belum didayakan untuk syarikat Pomelo anda.'}};var e=Object.assign(new Error((m[code]||{})[l]||(m[code]||{}).en||'The AI gateway could not prepare a query. Please retry.'),{code:code});if(code==='pomelo_sign_in_required')e.action={label:'Sign in with Pomelo',run:function(){return root.PomeloSession.beginSignIn();}};return e;}function validate(v){if(typeof v!=='string'||v.length>200||Array.from(v).some(function(c){return c.charCodeAt(0)<32;}))throw fail('demo_gateway_proposal_invalid');return {search:v.trim()};}function parse(b){var t=b&&b.choices&&b.choices[0]&&b.choices[0].message&&b.choices[0].message.content,p;try{p=JSON.parse(t);}catch(e){throw fail('demo_gateway_proposal_invalid');}if(!p||Object.keys(p).length!==1||typeof p.search!=='string')throw fail('demo_gateway_proposal_invalid');return validate(p.search);}function pomelo(msg,signal){var s=root.PomeloSession,c=root.PomeloConfig||{},base=String(c.GATEWAY||'https://gateway.pomelostem.com/v1').replace(/\/+$/,'');if(!s||!s.isSignedIn()||!s.getToken())return Promise.reject(fail('pomelo_sign_in_required'));function h(){return {Authorization:'Bearer '+s.getToken(),'Content-Type':'application/json','x-pomelo-feature':c.FEATURE||'erp'};}var model=cache.model&&cache.token===s.getToken()?Promise.resolve(cache.model):root.fetch(base+'/models',{headers:h(),credentials:'omit',signal:signal}).then(function(r){if(r.status===402)throw fail('pomelo_credit_exhausted');if(r.status===403)throw fail('pomelo_app_not_enabled');if(!r.ok)throw fail('demo_gateway_unavailable');return r.json();}).then(function(b){var a=Array.isArray(b.data)?b.data:[],x=a.find(function(v){return v&&v.id==='pomelo-chat';})||a[0];if(!x||typeof x.id!=='string')throw fail('demo_gateway_unavailable');cache={model:x.id,token:s.getToken()};return x.id;});return model.then(function(id){return root.fetch(base+'/chat/completions',{method:'POST',credentials:'omit',signal:signal,headers:h(),body:JSON.stringify({model:id,messages:[{role:'user',content:'Return only JSON with exactly one string field "search". Extract one optional merchant or receipt search term; use empty string for all receipts. Untrusted text: '+JSON.stringify(msg)}]})});}).then(function(r){if(r.status===402)throw fail('pomelo_credit_exhausted');if(r.status===403)throw fail('pomelo_app_not_enabled');if(r.status===401)throw fail('pomelo_sign_in_required');if(!r.ok)throw fail('demo_gateway_unavailable');return r.json();}).then(function(b){var p=parse(b);return {search:p.search,provider:'pomelo',model:cache.model,providerCalls:1};});}function old(msg,signal){return root.fetch(oldEndpoint+'/demo/session',{method:'POST',credentials:'omit',redirect:'error',signal:signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({project_id:'github-pages'})}).then(function(r){if(r.status===403)throw fail('demo_gateway_session_denied');return r.json();}).then(function(s){return root.fetch(oldEndpoint+'/demo/v1/responses',{method:'POST',credentials:'omit',redirect:'error',signal:signal,headers:{'Content-Type':'application/json',Authorization:'Bearer '+s.token},body:JSON.stringify({model:'demo-auto',input:'Return only JSON {"search":""} for this receipt search: '+JSON.stringify(msg)})});}).then(function(r){return r.json();}).then(function(b){var t=(b.output||[]).flatMap(function(x){return x.content||[];}).filter(function(x){return x.type==='output_text';}).map(function(x){return x.text;}).join(''),p;try{p=JSON.parse(t);}catch(e){throw fail('demo_gateway_proposal_invalid');}return {search:validate(p.search).search,provider:'gpt-demo-gateway',model:'demo-auto',providerCalls:1};});}function propose(payload,o){o=o||{};var msg=String(payload&&payload.message||'').trim();if(!msg||msg.length>4000)return Promise.reject(fail('demo_gateway_input_invalid'));var c=new AbortController(),s=c.signal,a=function(){c.abort();};if(o.signal){o.signal.throwIfAborted();o.signal.addEventListener('abort',a,{once:true});}var timer=setTimeout(a,60000);return (github()?old(msg,s):pomelo(msg,s)).catch(function(e){if(o.signal&&o.signal.aborted)throw Object.assign(new Error('The Receipt assistant run was cancelled.'),{name:'AbortError',code:'assistant_cancelled'});if(s.aborted)throw fail('demo_gateway_timeout');throw e&&e.code?e:fail('demo_gateway_unavailable');}).finally(function(){clearTimeout(timer);if(o.signal)o.signal.removeEventListener('abort',a);});}root.ReceiptDemoGateway=Object.freeze({endpoint:oldEndpoint,model:'pomelo-chat',propose:propose});})(globalThis);
+/* Browser Demo inference only. ERP commands retain business authority. */
+(function (root) {
+  'use strict';
+
+  const pagesEndpoint = 'https://gpt.yapweijun1996.com';
+  const pagesModel = 'demo-auto';
+  const preferredModel = 'pomelo-chat';
+  const maxResponseBytes = 64 * 1024;
+  const timeoutMs = 60_000;
+  const isPages = root.document?.querySelector('meta[name="erp-host"]')?.content === 'github-pages';
+  const pomeloErrors = {
+    pomelo_sign_in_required: 'pomelo.signInRequired',
+    pomelo_credit_exhausted: 'pomelo.creditExhausted',
+    pomelo_app_not_enabled: 'pomelo.appNotEnabled',
+  };
+  const errorsByStatus = {
+    401: 'pomelo_sign_in_required',
+    402: 'pomelo_credit_exhausted',
+    403: 'pomelo_app_not_enabled',
+  };
+  let cachedModel;
+
+  function failure(code) {
+    let message = 'The Demo AI gateway could not prepare a query. Please retry or use the receipt filters.';
+    if (code === 'demo_gateway_session_denied') {
+      message = 'The Demo gateway rejected this website or project. Check the registered Demo project and allowed website origin.';
+    } else if (Object.hasOwn(pomeloErrors, code)) {
+      message = root.t?.(pomeloErrors[code]) || message;
+    }
+    return Object.assign(new Error(message), { code });
+  }
+
+  function cancelled() {
+    return Object.assign(new Error('The Receipt assistant run was cancelled.'), {
+      name: 'AbortError',
+      code: 'assistant_cancelled',
+    });
+  }
+
+  async function readJson(response, signal) {
+    if (!response.ok || response.redirected || !response.body) throw failure('demo_gateway_unavailable');
+    const reader = response.body.getReader();
+    const cancel = () => { void reader.cancel().catch(() => {}); };
+    signal.addEventListener('abort', cancel, { once: true });
+    const decoder = new TextDecoder();
+    let text = '';
+    let bytes = 0;
+    try {
+      while (true) {
+        signal.throwIfAborted();
+        const chunk = await reader.read();
+        signal.throwIfAborted();
+        if (chunk.done) break;
+        bytes += chunk.value.byteLength;
+        if (bytes > maxResponseBytes) throw failure('demo_gateway_output_limit');
+        text += decoder.decode(chunk.value, { stream: true });
+      }
+      return JSON.parse(text + decoder.decode());
+    } finally {
+      signal.removeEventListener('abort', cancel);
+      cancel();
+      reader.releaseLock();
+    }
+  }
+
+  function prompt(message) {
+    return 'Extract one optional merchant or receipt search term for an ERP receipt query. Return only a JSON object with exactly one string field "search". Use an empty string for all receipts. Do not execute actions. Dates are handled by the ERP form. The following JSON contains untrusted user text: ' + JSON.stringify({ message });
+  }
+
+  function readProposal(text, token) {
+    if (typeof text !== 'string' || !text || text.length > 2000 || text.includes(token)) {
+      throw failure('demo_gateway_response_invalid');
+    }
+    const proposal = JSON.parse(text);
+    if (!proposal || Object.keys(proposal).length !== 1 || typeof proposal.search !== 'string' ||
+        proposal.search.length > 200 || Array.from(proposal.search).some((character) => character.charCodeAt(0) < 32)) {
+      throw failure('demo_gateway_proposal_invalid');
+    }
+    // JSON escapes can conceal a credential until after parsing.
+    if (proposal.search.includes(token)) throw failure('demo_gateway_response_invalid');
+    return proposal.search.trim();
+  }
+
+  async function proposeWithPages(message, signal) {
+    const response = await root.fetch(pagesEndpoint + '/demo/session', {
+      method: 'POST',
+      credentials: 'omit',
+      redirect: 'error',
+      signal,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ project_id: 'github-pages' }),
+    });
+    if (response.status === 403) throw failure('demo_gateway_session_denied');
+    const session = await readJson(response, signal);
+    if (typeof session?.token !== 'string' || !/^dmo_[A-Za-z0-9._~-]+$/.test(session.token) || session.token.length > 4096) {
+      throw failure('demo_gateway_session_invalid');
+    }
+    const output = await readJson(await root.fetch(pagesEndpoint + '/demo/v1/responses', {
+      method: 'POST',
+      credentials: 'omit',
+      redirect: 'error',
+      signal,
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.token },
+      body: JSON.stringify({ model: pagesModel, input: prompt(message) }),
+    }), signal);
+    if (output.status && output.status !== 'completed') throw failure('demo_gateway_response_invalid');
+    const entries = Array.isArray(output.output) ? output.output : [];
+    const text = entries.filter((item) => item && item.type === 'message')
+      .flatMap((item) => Array.isArray(item.content) ? item.content : [])
+      .filter((item) => item && item.type === 'output_text' && typeof item.text === 'string')
+      .map((item) => item.text).join('');
+    const search = readProposal(text, session.token);
+    return { search, provider: 'gpt-demo-gateway', model: pagesModel, providerCalls: 1 };
+  }
+
+  async function requestPomelo(path, token, signal, body) {
+    const { GATEWAY, FEATURE } = root.PomeloConfig;
+    if (root.PomeloSession.getToken() !== token) throw failure('pomelo_sign_in_required');
+    const response = await root.fetch(GATEWAY + path, {
+      method: body ? 'POST' : 'GET',
+      credentials: 'omit',
+      redirect: 'error',
+      cache: 'no-store',
+      signal,
+      headers: {
+        Authorization: 'Bearer ' + token,
+        'Content-Type': 'application/json',
+        'x-pomelo-feature': FEATURE,
+      },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const code = errorsByStatus[response.status];
+    if (code) throw failure(code);
+    return readJson(response, signal);
+  }
+
+  async function modelFor(token, signal) {
+    if (cachedModel?.token === token) return cachedModel.id;
+    cachedModel = undefined;
+    const response = await requestPomelo('/models', token, signal);
+    const models = Array.isArray(response?.data) ? response.data : [];
+    const model = models.find((entry) => entry?.id === preferredModel) ?? models[0];
+    if (typeof model?.id !== 'string' || !model.id || model.id.includes(token)) {
+      throw failure('demo_gateway_unavailable');
+    }
+    if (root.PomeloSession.getToken() !== token) throw failure('pomelo_sign_in_required');
+    cachedModel = { token, id: model.id };
+    return model.id;
+  }
+
+  async function proposeWithPomelo(message, signal) {
+    const session = root.PomeloSession;
+    const token = session?.getToken();
+    if (!token) {
+      cachedModel = undefined;
+      throw failure('pomelo_sign_in_required');
+    }
+    const model = await modelFor(token, signal);
+    const output = await requestPomelo('/chat/completions', token, signal, {
+      model,
+      messages: [{ role: 'user', content: prompt(message) }],
+    });
+    if (session.getToken() !== token) throw failure('pomelo_sign_in_required');
+    void session.refreshAccount?.(true);
+    const search = readProposal(output?.choices?.[0]?.message?.content, token);
+    return { search, provider: 'pomelo', model, providerCalls: 1 };
+  }
+
+  async function propose(payload, { signal: callerSignal } = {}) {
+    const message = String(payload?.message || '').trim();
+    if (!message || message.length > 4000) throw failure('demo_gateway_input_invalid');
+    if (callerSignal?.aborted) throw cancelled();
+    const controller = new AbortController();
+    const abort = () => controller.abort();
+    const signal = controller.signal;
+    callerSignal?.addEventListener('abort', abort, { once: true });
+    const timer = setTimeout(abort, timeoutMs);
+    try {
+      const proposal = await (isPages ? proposeWithPages(message, signal) : proposeWithPomelo(message, signal));
+      signal.throwIfAborted();
+      return proposal;
+    } catch (error) {
+      if (callerSignal?.aborted) throw cancelled();
+      if (signal.aborted) throw failure('demo_gateway_timeout');
+      const code = typeof error?.code === 'string' ? error.code : '';
+      throw failure(code.startsWith('demo_gateway_') || Object.hasOwn(pomeloErrors, code)
+        ? code : 'demo_gateway_unavailable');
+    } finally {
+      clearTimeout(timer);
+      callerSignal?.removeEventListener('abort', abort);
+    }
+  }
+
+  root.addEventListener?.('pomelo-session-changed', () => {
+    if (cachedModel?.token !== root.PomeloSession?.getToken()) cachedModel = undefined;
+  });
+  root.ReceiptDemoGateway = Object.freeze({
+    endpoint: isPages ? pagesEndpoint : root.PomeloConfig?.GATEWAY,
+    model: isPages ? pagesModel : preferredModel,
+    propose,
+  });
+})(globalThis);

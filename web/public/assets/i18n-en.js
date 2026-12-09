@@ -1,5 +1,9 @@
 /* Generated from assets/i18n/en.json. Do not edit directly. */
 window.__ERP_I18N_EN__=Object.freeze({
+  "pomelo.signIn": "Sign in with Pomelo",
+  "pomelo.signInRequired": "Sign in with Pomelo to use the Receipt assistant.",
+  "pomelo.creditExhausted": "Your Pomelo AI credit is exhausted. Top up to continue.",
+  "pomelo.appNotEnabled": "This ERP app is not enabled for your Pomelo company.",
   "acct.activity": "Your activity",
   "acct.prefs": "Preferences",
   "acct.profile": "Your profile",

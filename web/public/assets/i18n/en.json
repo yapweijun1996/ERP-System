@@ -1,5 +1,6 @@
 {
   "pomelo.signIn": "Sign in with Pomelo",
+  "pomelo.signInRequired": "Sign in with Pomelo to use the Receipt assistant.",
   "pomelo.creditExhausted": "Your Pomelo AI credit is exhausted. Top up to continue.",
   "pomelo.appNotEnabled": "This ERP app is not enabled for your Pomelo company.",
   "acct.activity": "Your activity",

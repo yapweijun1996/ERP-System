@@ -1,5 +1,6 @@
 {
   "pomelo.signIn": "Log masuk dengan Pomelo",
+  "pomelo.signInRequired": "Log masuk dengan Pomelo untuk menggunakan Pembantu Resit.",
   "pomelo.creditExhausted": "Kredit AI Pomelo anda telah habis. Tambah nilai untuk meneruskan.",
   "pomelo.appNotEnabled": "Aplikasi ERP ini belum didayakan untuk syarikat Pomelo anda.",
   "acct.activity": "Aktiviti anda",

@@ -57,6 +57,7 @@ function diagnosticBuildId(){
 }
 
 const dataMode = process.env.VITE_DATA_MODE === 'api' ? 'api' : 'demo';
+const isGithubPages = process.env.GITHUB_PAGES === 'true';
 
 export default defineConfig({
   plugins: [minifyLegacyAssets(), {
@@ -65,6 +66,9 @@ export default defineConfig({
       order: 'pre',
       handler(html) {
         html=html.replaceAll('%ERP_BUILD_ID%',diagnosticBuildId());
+        if (isGithubPages) {
+          html = html.replace('</head>', '<meta name="erp-host" content="github-pages" />\n</head>');
+        }
         if (dataMode !== 'api') return html;
         return html.replace(/\s*<script src="(?:%BASE_URL%|\.\/)assets\/demo-startup-diagnostics\.js[^>]*><\/script>/,'').replace(
           /\s*<script type="module" src="\/src\/erp-demo-runtime\.ts"><\/script>/,
@@ -76,7 +80,7 @@ export default defineConfig({
       },
     },
   }],
-  base: process.env.GITHUB_PAGES === 'true'
+  base: isGithubPages
     ? `/${process.env.GITHUB_REPOSITORY?.split('/')[1] ?? 'ERP-System'}/`
     : resolveViteBasePath(),
   // PGlite loads these files through URL-relative WASM/data imports. Keeping
