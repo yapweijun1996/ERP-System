@@ -237,6 +237,7 @@ import {
 } from '../../src/modules/integration/customerImport';
 import {
   completeDemoSetupWithin,
+  getDemoPomeloCompanyIdWithin,
   type CompleteDemoSetupInput,
 } from '../../src/modules/setup/completeDemoSetup';
 import { COMMERCIAL_MODULE_CATALOG } from '../../src/auth/moduleCatalog';
@@ -1944,6 +1945,9 @@ export const erpDemoRuntime = Object.freeze({
     },
     completeDemoSetupWithin(db: DemoOrm, input: CompleteDemoSetupInput) {
       return completeDemoSetupWithin(asDomainDb(db), input);
+    },
+    getDemoPomeloCompanyIdWithin(db: DemoOrm, masterFn: string) {
+      return getDemoPomeloCompanyIdWithin(asDomainDb(db), masterFn);
     },
     getPurchaseOrderTax(db: DemoOrm, scope: Scope, orderDate: string) {
       return getPurchaseOrderTax(asDomainDb(db), scope, orderDate);

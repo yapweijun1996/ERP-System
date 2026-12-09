@@ -1979,6 +1979,15 @@ preferences only; existing Company/employee data remains intact. It is absent
 from the API adapter. Setup writes require fully ready PGlite, and late recovery
 retains typed wizard inputs. See [startup incident and coverage boundaries](evidence/DEMO-STARTUP-2026-10-01.md).
 
+On the Pomelo browser build, linked first-run setup records the signed-in
+Pomelo company ID as organization metadata in `system_state` in the same PGlite
+transaction as the Company and administrator. The metadata key includes the
+session Master. A linked setup creates its own administrator and cannot replace
+an existing organization binding. A sign-in from a different Pomelo company
+requires an explicit choice to open the fictional sample workspace. That
+session uses the seeded identity and keeps the linked organization out of
+the company switcher and Master Control.
+
 ## Demo startup unique-index contract — TASK-257 candidate
 
 Static Demo validates the canonical unique arbiters used by startup fixture upserts
