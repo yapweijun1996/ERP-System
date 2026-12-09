@@ -46,8 +46,25 @@ async function main() {
     await directory.locator('[data-list-search]').fill('Lena Park');
     await rows.first().click();
     await page.locator('[data-employee-edit]').waitFor({ state: 'visible', timeout: 60_000 });
-    await page.locator('[data-employee-edit]').click();
-    await page.locator('#modalEl [data-master-editor-input="phone"]').fill('+65 6123 4567');
+    // Run the opening frame between focusing the phone input and typing into it.
+    const finishModalOpening = await page.locator('[data-employee-edit]').evaluateHandle(button => {
+      const requestFrame = window.requestAnimationFrame;
+      const openingFrames = [];
+      window.requestAnimationFrame = callback => openingFrames.push(callback);
+      try {
+        button.click();
+      } finally {
+        window.requestAnimationFrame = requestFrame;
+      }
+      return () => {
+        const timestamp = performance.now();
+        for (const callback of openingFrames) callback(timestamp);
+      };
+    });
+    await page.locator('#modalEl [data-master-editor-input="phone"]').focus();
+    await finishModalOpening.evaluate(finish => finish());
+    await finishModalOpening.dispose();
+    await page.keyboard.insertText('+65 6123 4567');
     await page.locator('#modalEl [data-master-editor-save]').click();
     await page.locator('#modalEl').waitFor({ state: 'detached', timeout: 60_000 });
     const savedPhone = await page.evaluate(async () => {

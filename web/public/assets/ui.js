@@ -241,7 +241,11 @@ function openModal(html,{onClose=null,className='',ariaLabel='Dialog',labelledBy
   m.tabIndex=-1; m.innerHTML=html;
   document.body.classList.add('modal-open');
   document.body.appendChild(scrim); document.body.appendChild(m);
-  requestAnimationFrame(()=>{m.classList.add('show');focusModalControl(m);});
+  requestAnimationFrame(()=>{
+    m.classList.add('show');
+    // Keep focus when the caller or user has already selected a control.
+    if(!m.contains(document.activeElement)) focusModalControl(m);
+  });
   m.addEventListener('keydown',event=>{
     if(event.key!=='Tab') return;
     const focusable=modalFocusableElements(m);
