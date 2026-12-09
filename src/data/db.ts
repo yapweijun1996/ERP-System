@@ -6,7 +6,6 @@
 //
 // Repo functions accept `DB`, so they are written once and work in both modes.
 import type { PgliteDatabase } from 'drizzle-orm/pglite';
-import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import type { ExtractTablesWithRelations } from 'drizzle-orm';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
 import * as schema from './schema';
@@ -29,9 +28,10 @@ export async function createPgliteDb(dataDir?: string): Promise<PgliteDatabase<t
 }
 
 /** node-postgres adapter — production mode. */
-export async function createPostgresDb(connectionString: string): Promise<NodePgDatabase<typeof schema>> {
+export async function createPostgresDb(connectionString: string, max?: number) {
   const { Pool } = await import('pg');
   const { drizzle } = await import('drizzle-orm/node-postgres');
-  const pool = new Pool({ connectionString });
+  const pool = new Pool({ connectionString, max });
+  pool.on('error', () => console.error('[erp-system-api] idle platform database connection failed'));
   return drizzle(pool, { schema });
 }

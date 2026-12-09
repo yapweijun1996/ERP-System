@@ -2793,6 +2793,11 @@ ERP implements Pomelo App Contract v1 as app `erp`. See the
 | TASK-261 → TASK-264 | Done | PKCE session, OS bridge, sign-in gate and account/credit controls |
 | TASK-262 → TASK-265 | Done | Validated receipt queries billed through Pomelo and the Pages-only legacy protocol |
 | TASK-263 → TASK-266 | Done | Cloud Run image, root PWA hosting and local smoke checks |
+| TASK-267 | Done | Pomelo tenant database boundary: TK-1432 placement, schema `erp` per company database, migrations/RLS, Pomelo session exchange, Cloud Run API image |
 
-The standalone sign-in gate remains closed pending TK-1225. The server tenant
-database integration lives on a separate branch.
+The standalone sign-in gate remains closed pending TK-1225. 
+TASK-267 adds Pomelo authentication, TK-1432 placement, schema-isolated company
+databases, migration and RLS tooling, and a Cloud Run image for the ERP satellite.
+The Pomelo control plane owns company database creation and the production launch.
+See [Pomelo satellite deployment](POMELO-TENANT-DB.md) for the operating contract
+and rollout prerequisites.

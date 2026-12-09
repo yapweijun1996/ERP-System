@@ -8,7 +8,8 @@ const esc = s => String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&l
 
 /* ---- small render helpers ---- */
 function erpBrandLogo(){
-  const src=new URL('icons/aria-erp-logo.png?v=20260809-aria-brand-v1',document.baseURI).href;
+  const apiRoot=new URL((window.__ERP_API_BASE__||'./api')+'/',document.baseURI);
+  const src=new URL('../icons/aria-erp-logo.png?v=20260809-aria-brand-v1',apiRoot).href;
   return `<img class="erp-brand-logo" src="${esc(src)}" alt="" aria-hidden="true" decoding="async">`;
 }
 window.erpBrandLogo=erpBrandLogo;

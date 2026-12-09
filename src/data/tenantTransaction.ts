@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import type { PgTransactionConfig } from 'drizzle-orm/pg-core';
 import type { DB } from './db';
 import type { Scope } from './repo';
+import { tenantIdentifier } from './tenantPlacement';
 
 export const MAX_LOCAL_STATEMENT_TIMEOUT_MS = 120_000;
 
@@ -29,6 +30,10 @@ export async function setLocalStatementTimeout(
 export async function setTenantContext(exec: DB, scope: Scope): Promise<void> {
   await exec.execute(sql`select set_config('app.master_fn', ${scope.masterFn}, true)`);
   await exec.execute(sql`select set_config('app.company_fn', ${scope.companyFn}, true)`);
+}
+
+export async function setTenantSearchPath(exec: DB, schema: string): Promise<void> {
+  await exec.execute(sql.raw(`set local search_path to ${tenantIdentifier(schema)}`));
 }
 
 /**

@@ -1,5 +1,11 @@
 # Project Status — reviewed 2026-09-29
 
+## Pomelo satellite (EPIC-070)
+
+TASK-267 implements Pomelo sign-in, per-company database routing, canonical migrations
+and RLS, and the combined API/web image. The [deployment guide](POMELO-TENANT-DB.md)
+tracks the remaining Pomelo control-plane, networking, and production rollout work.
+
 TASK-255 Receipts archive/report local verification — 2026-09-29: Company
 Receipts category-keyword search and current-year period were passed into the
 Company-scoped register query and frozen Receipt Pack; built Demo preview,
@@ -3398,4 +3404,4 @@ desktop/375px and critical Chromium/Firefox/WebKit flows. Current-Chrome cold lo
 phone. See
 [EMPLOYEE_ACCESS_DEMO_AND_ONBOARDING.md](EMPLOYEE_ACCESS_DEMO_AND_ONBOARDING.md).
 
-2026-12-09 — ERP Pomelo satellite source and local checks are complete. The OS bridge, receipt AI credit and Cloud Run root PWA are documented in [POMELO-INTEGRATION.md](POMELO-INTEGRATION.md). Standalone sign-in stays gated by TK-1225. The server tenant database is on a separate branch.
+2026-12-09 — ERP Pomelo satellite source and local checks are complete. The OS bridge, receipt AI credit and Cloud Run root PWA are documented in [POMELO-INTEGRATION.md](POMELO-INTEGRATION.md). Standalone sign-in stays gated by TK-1225. The server tenant database boundary is TASK-267 ([POMELO-TENANT-DB.md](POMELO-TENANT-DB.md)).

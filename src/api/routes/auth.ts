@@ -58,6 +58,7 @@ import { withTenantTransaction } from '../../data/tenantTransaction';
 export interface AuthRouterOptions {
   secureCookies: boolean;
   lifecycle?: LifecycleOptions;
+  pomeloMode?: boolean;
 }
 
 function clientIp(req: Request): string {
@@ -288,7 +289,7 @@ export function createAuthRouter(db: DB, options: AuthRouterOptions): Router {
       allowStaleAuthorization: true,
     });
     if (!session) return;
-    const [capabilities, modules, onboarding, companyAssignments] = await Promise.all([
+    const [capabilities, modules, onboarding, companyAssignments, employeeLink] = await Promise.all([
       effectiveCapabilities(db, session),
       listCompanyModules(db, session.masterFn, session.activeCompanyFn),
       db.select({
@@ -305,9 +306,18 @@ export function createAuthRouter(db: DB, options: AuthRouterOptions): Router {
           eq(company.masterFn, session.masterFn),
         ))
         .orderBy(asc(userCompany.createdAt), asc(userCompany.companyFn)),
+      options.pomeloMode ? withTenantTransaction(db, {
+        masterFn: session.masterFn, companyFn: session.activeCompanyFn,
+      }, (tx) => tx.select({ id: employee.id }).from(employee).where(and(
+        eq(employee.masterFn, session.masterFn),
+        eq(employee.companyFn, session.activeCompanyFn),
+        eq(employee.userId, session.userId),
+        eq(employee.isActive, true),
+      )).limit(1)) : undefined,
     ]);
     res.json({
       ...session,
+      ...(employeeLink ? { employeeLinked: employeeLink.length === 1 } : {}),
       ...(context(res).platformTenantAccess ? {
         actingPrincipal: context(res).platformTenantAccess!.actingPrincipal,
         platformTenantAccess: {

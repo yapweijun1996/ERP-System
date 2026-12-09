@@ -31,6 +31,22 @@ export const appSession = pgTable('app_session', {
   index('idx_session_expiry').on(t.expiresAt, t.idleExpiresAt),
 ]);
 
+/** Satellite session index in the platform database. Tenant users and companies
+ * live in another database, so their IDs have no platform foreign keys. */
+export const pomeloSession = pgTable('pomelo_session', {
+  tokenHash: text('token_hash').primaryKey(),
+  csrfHash: text('csrf_hash').notNull(),
+  tenantKey: text('tenant_key').notNull(),
+  databaseName: text('database_name').notNull(),
+  masterFn: text('master_fn').notNull(),
+  activeCompanyFn: text('active_company_fn').notNull(),
+  userId: bigint('user_id', { mode: 'number' }).notNull(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  idleExpiresAt: timestamp('idle_expires_at', { withTimezone: true }).notNull(),
+}, (t) => [
+  index('idx_pomelo_session_idle_expiry').on(t.idleExpiresAt),
+]);
+
 export const rolePermission = pgTable('role_permission', {
   masterFn: text('master_fn').notNull(),
   roleId: bigint('role_id', { mode: 'number' }).notNull().references(() => role.roleId),

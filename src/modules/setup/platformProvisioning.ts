@@ -161,8 +161,7 @@ export async function createMasterWithin(
     .from(master).where(eq(master.loginCode, loginCode)).limit(1);
   if (existing) throw new PlatformAccessError(409, 'master_login_code_exists', 'A Master with this login code already exists.');
   const masterFn = `M-${randomUUID().replaceAll('-', '').slice(0, 12).toUpperCase()}`;
-  await exec.insert(master).values({ masterFn, loginCode, name });
-  await initializeMasterEntitlementDefaultsWithin(exec, masterFn);
+  await insertMasterWithin(exec, { masterFn, loginCode, name });
   for (const [moduleKey, value] of defaults) {
     const baseline = defaultMasterModuleConfiguration().get(moduleKey)!;
     if (value.enabled !== baseline.enabled || value.defaultCompanyAllocated !== baseline.defaultCompanyAllocated) {
@@ -191,7 +190,14 @@ export async function createMasterWithin(
   };
 }
 
-async function insertRole(
+export async function insertMasterWithin(
+  exec: DB, input: Pick<typeof master.$inferInsert, 'masterFn' | 'name' | 'loginCode'>,
+) {
+  await exec.insert(master).values(input);
+  await initializeMasterEntitlementDefaultsWithin(exec, input.masterFn);
+}
+
+export async function insertProvisionedCompanyRole(
   exec: DB,
   masterFn: string,
   companyFn: string,
@@ -267,19 +273,12 @@ export async function createCompanyWithin(
   // command starts. Establish it immediately so the first tenant-protected
   // write (role_resource_scope) cannot rely on a superuser or BYPASSRLS.
   await setTenantContext(exec, { masterFn, companyFn });
-  await exec.insert(currency).values({
-    code: defaults.currency, name: defaults.currencyName, symbol: defaults.currencySymbol,
-  }).onConflictDoNothing();
-  await exec.insert(company).values({
-    companyFn, masterFn, name, country, currency: defaults.currency,
-    taxRegime: defaults.taxRegime, locale: language,
-    timeZone: country === 'MY' ? 'Asia/Kuala_Lumpur' : 'Asia/Singapore',
-  });
-  const ownerRoleId = await insertRole(
+  await insertCompanyWithin(exec, { masterFn, companyFn, name, country, language });
+  const ownerRoleId = await insertProvisionedCompanyRole(
     exec, masterFn, companyFn, 'Company Owner', COMPANY_OWNER_ROLE_TEMPLATE_KEY,
     COMPANY_OWNER_PERMISSION_KEYS, ['*'],
   );
-  const masterRoleId = await insertRole(
+  const masterRoleId = await insertProvisionedCompanyRole(
     exec, masterFn, companyFn, 'Master Admin', MASTER_ADMIN_ROLE_TEMPLATE_KEY,
     MASTER_ADMIN_PERMISSION_KEYS, ['admin/*', 'settings/*'],
   );
@@ -302,13 +301,46 @@ export async function createCompanyWithin(
     managedBySystem: true, assignmentSource: 'system',
   });
 
+  await initializeCompanyOperationsWithin(exec, { masterFn, companyFn, country }, ownerUserId);
+  await appendAudit(exec, {
+    masterFn, companyFn, platformPrincipalId: session.principalId, requestId,
+    entity: 'company', entityId: companyFn, action: 'platform_create',
+    after: { masterFn, companyFn, name, country, ownerUserId, masterAdminUserId },
+  });
+  return {
+    masterFn, companyFn, name, country,
+    companyOwner: { userId: ownerUserId, username: owner.username, email: owner.email },
+    masterAdmin: { userId: masterAdminUserId },
+  };
+}
+
+export async function insertCompanyWithin(exec: DB, input: {
+  masterFn: string; companyFn: string; name: string; country: keyof typeof COUNTRY_DEFAULTS; language: string;
+}) {
+  const { masterFn, companyFn, name, country, language } = input;
+  const defaults = COUNTRY_DEFAULTS[country];
+  await exec.insert(currency).values({
+    code: defaults.currency, name: defaults.currencyName, symbol: defaults.currencySymbol,
+  }).onConflictDoNothing();
+  await exec.insert(company).values({
+    companyFn, masterFn, name, country, currency: defaults.currency,
+    taxRegime: defaults.taxRegime, locale: language,
+    timeZone: country === 'MY' ? 'Asia/Kuala_Lumpur' : 'Asia/Singapore',
+  });
+}
+
+export async function initializeCompanyOperationsWithin(exec: DB, input: {
+  masterFn: string; companyFn: string; country: keyof typeof COUNTRY_DEFAULTS;
+}, ownerUserId: number | null) {
+  const { masterFn, companyFn, country } = input;
+  const defaults = COUNTRY_DEFAULTS[country];
   await exec.insert(taxRule).values({
     masterFn, companyFn, taxRegime: defaults.taxRegime, taxCode: defaults.taxCode,
     rate: defaults.taxRate, taxClassification: defaults.taxClassification,
     inputTaxRecoverablePct: defaults.inputTaxRecoverablePct,
     validFrom: defaults.taxValidFrom, sourceUrl: defaults.taxSourceUrl,
     sourceEffectiveDate: defaults.taxSourceEffectiveDate,
-    approvedByUserId: ownerUserId, reviewedAt: new Date(),
+    approvedByUserId: ownerUserId, reviewedAt: ownerUserId == null ? null : new Date(),
   });
   await createDefaultControlPlane(exec, { masterFn, companyFn }, country);
   await applyMasterCompanyAllocationDefaultsWithin(exec, masterFn, companyFn);
@@ -333,16 +365,6 @@ export async function createCompanyWithin(
     { masterFn, companyFn, code: '5000', name: 'Cost of Goods Sold', type: 'expense' },
     { masterFn, companyFn, code: '5800', name: 'Inventory Variance', type: 'expense' },
   ]);
-  await appendAudit(exec, {
-    masterFn, companyFn, platformPrincipalId: session.principalId, requestId,
-    entity: 'company', entityId: companyFn, action: 'platform_create',
-    after: { masterFn, companyFn, name, country, ownerUserId, masterAdminUserId },
-  });
-  return {
-    masterFn, companyFn, name, country,
-    companyOwner: { userId: ownerUserId, username: owner.username, email: owner.email },
-    masterAdmin: { userId: masterAdminUserId },
-  };
 }
 
 export async function listProvisioningMasters(exec: DB) {

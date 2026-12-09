@@ -685,6 +685,7 @@
       dataMode: 'api',
       scope: payload.scope,
       companies: payload.companies,
+      employeeLinked: sessionUser?.employeeLinked,
       /* /api/auth/session returns only the effective module decision for every
          signed-in user. Master entitlement and Company allocation facts remain
          in the separate Platform realm and are never probed from this adapter. */
@@ -780,7 +781,7 @@
 
   async function fetchSession(){
     var res = await fetch(API_BASE + '/auth/session', { method: 'GET', credentials: 'same-origin', cache: 'no-store' });
-    if (!res.ok) return null;
+    if (!res.ok){ state.session=null; return null; }
     state.session=await jsonBody(res);
     return state.session;
   }
@@ -796,6 +797,13 @@
   }
 
   async function loadAuthenticatedShell(){
+    var current=state.session;
+    if(typeof current?.employeeLinked==='boolean'&&!current.capabilities?.permissions?.includes('dashboard.read')){
+      if(!current.employeeLinked) throw new Error('Your account needs an active employee profile.');
+      var linked=await my.context();
+      applyMyWorkShell(linked.data,current);
+      return linked.data;
+    }
     try{
       return await loadDashboard();
     }catch(dashboardError){
@@ -960,6 +968,28 @@
       throw new Error('Sign-in succeeded, but this browser did not retain the session cookie. Enable cookies for this ERP site and try again.');
     }
     return persisted;
+  }
+
+  async function loginWithPomelo(){
+    var provider=globalThis.PomeloSession;
+    if(typeof provider?.getToken!=='function'){
+      throw new Error('Open ERP from your Pomelo workspace to sign in.');
+    }
+    var token=await provider.getToken();
+    if(typeof token!=='string'||!token.trim()){
+      throw new Error('Sign in to Pomelo, then reopen ERP.');
+    }
+    var res=await fetch(API_BASE+'/auth/pomelo/session',{
+      method:'POST',credentials:'same-origin',cache:'no-store',
+      headers:{Authorization:'Bearer '+token},
+    });
+    if(!res.ok){
+      var body=await jsonBody(res);
+      throw new Error(body?.error?.message||'Pomelo sign-in failed.');
+    }
+    if(!await fetchSession()){
+      throw new Error('Your browser did not retain the ERP session cookie.');
+    }
   }
 
   async function logout(){
@@ -1128,6 +1158,8 @@
     needsSetup: needsSetup,
     isSignedIn: isSignedIn,
     login: login,
+    loginWithPomelo: loginWithPomelo,
+    hasSession: function(){ return Boolean(state.session); },
     logout: logout,
     switchUser: function(){ return Promise.reject(new Error('Switching user without signing in as them is not offered in production mode — use the audited employee workspace action instead.')); },
     auth: {

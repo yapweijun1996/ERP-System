@@ -43,7 +43,7 @@ function isSelfServiceOnly(){
 async function loadMyWorkContext(){
   MY_WORK_CONTEXT=DB.myWorkContext||null;
   const adapter=window.ErpSystemData;
-  if(MY_WORK_CONTEXT||!adapter||!adapter.my||typeof adapter.my.context!=='function'){
+  if(MY_WORK_CONTEXT||DB.erpSystem?.employeeLinked===false||!adapter||!adapter.my||typeof adapter.my.context!=='function'){
     return MY_WORK_CONTEXT;
   }
   try{
@@ -309,6 +309,36 @@ function renderApiUnavailable(){
     </div>
   </section>`;
   host.querySelector('#apiRetryBtn').addEventListener('click',()=>location.reload());
+}
+function renderPomeloLogin(ed){
+  setAuthShell(true);
+  let host=document.getElementById('authView');
+  if(!host){
+    host=document.createElement('main');
+    host.id='authView';
+    host.className='auth-view';
+    document.body.insertBefore(host,$('#app'));
+  }
+  const hasSession=ed.hasSession();
+  host.innerHTML=`<section class="auth-panel" aria-labelledby="pomeloLoginTitle">
+    <div class="auth-brand"><span class="mark brand-logo-mark">${window.erpBrandLogo()}</span><b>Aria ERP</b></div>
+    <h1 class="wiz-h" id="pomeloLoginTitle">${hasSession?'Workspace access pending':'Sign in with Pomelo'}</h1>
+    ${hasSession?'<p class="wiz-p">Ask your ERP administrator to check your workspace access or link your employee profile.</p>':''}
+    <div class="auth-error" id="pomeloLoginError" role="alert"></div>
+    <button class="btn primary lg" id="pomeloLoginAction" type="button">${hasSession?'Sign out':'Continue with Pomelo'}</button>
+  </section>`;
+  const button=host.querySelector('#pomeloLoginAction');
+  button.addEventListener('click',async()=>{
+    if(hasSession){ await signOutDemo(); return; }
+    button.disabled=true;
+    try{
+      await ed.loginWithPomelo();
+      await boot();
+    }catch(error){
+      host.querySelector('#pomeloLoginError').textContent=error.message||'Pomelo sign-in failed.';
+      button.disabled=false;
+    }
+  });
 }
 async function startDemoDatabaseReset(){
   const demoResetBtn=$('#demoResetBtn');
@@ -2631,12 +2661,13 @@ async function boot(){
   const apiMode=typeof window.erpDataMode==='function' && window.erpDataMode()==='api';
   const setupStatus=(apiMode && window.ErpPlatformWorkspace&&typeof window.ErpPlatformWorkspace.getSetupStatus==='function')
     ?await window.ErpPlatformWorkspace.getSetupStatus():null;
+  const pomeloMode=apiMode&&setupStatus?.authMode==='pomelo';
   if(apiMode&&setupStatus&&setupStatus.requiresPlatformBootstrap
     &&window.ErpPlatformWorkspace&&typeof window.ErpPlatformWorkspace.renderBootstrap==='function'){
     window.ErpPlatformWorkspace.renderBootstrap();
     return;
   }
-  const platformSession=(apiMode
+  const platformSession=(apiMode&&!pomeloMode
     && window.ErpPlatformWorkspace&&typeof window.ErpPlatformWorkspace.getSession==='function')
     ?await window.ErpPlatformWorkspace.getSession():null;
   if(platformSession&&!platformSession.simulation&&!platformSession.tenantAccess){
@@ -2652,8 +2683,10 @@ async function boot(){
   // A retained local signed-in flag never authorizes a failed fallback workspace.
   // Preserve the stored flags and data; the failure shell offers diagnosis/retry only.
   if(!apiMode&&showDemoStartupFailure())return;
-  const signedIn = (ed && typeof ed.isSignedIn==='function') ? await ed.isSignedIn() : isDemoSignedIn();
+  const signedIn = (!pomeloMode || setupStatus.sessionCookiePresent) &&
+    ((ed && typeof ed.isSignedIn==='function') ? await ed.isSignedIn() : isDemoSignedIn());
   if(!signedIn){
+    if(pomeloMode){ renderPomeloLogin(ed); return; }
     if(typeof window.erpDataMode==='function' && window.erpDataMode()==='api'
       && window.ErpPlatformWorkspace&&typeof window.ErpPlatformWorkspace.renderLogin==='function'){
       window.ErpPlatformWorkspace.renderLogin(setupStatus&&setupStatus.hasPlatformAdmin&&!setupStatus.hasTenantAdmin?'platform':'tenant',setupStatus);
@@ -2690,11 +2723,11 @@ async function boot(){
   syncAccountUi();
   syncPomeloUi();
   syncImpersonationUi();
-  if(window.ErpPlatformWorkspace&&typeof window.ErpPlatformWorkspace.syncSimulationBanner==='function'){
+  if(!pomeloMode&&window.ErpPlatformWorkspace&&typeof window.ErpPlatformWorkspace.syncSimulationBanner==='function'){
     await window.ErpPlatformWorkspace.syncSimulationBanner();
   }
   ensureUserSwitcherMenuItem();
-  ensureEmployeeWorkspaceMenuItem();
+  if(!pomeloMode) ensureEmployeeWorkspaceMenuItem();
   // restore persisted working period, then paint the fiscal-period switcher
   try{ const sp=localStorage.getItem('aria-period'); if(sp){ const parts=sp.split('|'); const fy=(DB.fiscalYears||[]).find(y=>y.fyLabel===parts[0]); if(fy){ DB.fiscal=fy; const i=+parts[1]; if(i>=1&&i<=fy.periodCount) fy.selectedPeriod=i; } } }catch{}
   applyPeriod(DB.fiscal.selectedPeriod);
