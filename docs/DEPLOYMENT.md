@@ -1,5 +1,7 @@
 # Deployment
 
+For the company-database satellite on Cloud Run, see [Pomelo satellite deployment](POMELO-TENANT-DB.md).
+
 System Settings layout release — 2026-09-25: revision
 `bc9cf0595dbd6a5580e47bad832f7394bf99eeb3` is live at
 `https://gmb01.xyz/erp/` in Compose project `erp-system-production-fresh`.

@@ -153,7 +153,11 @@ role                (role_id, master_fn, name, is_superadmin)
 5. Cross-company reporting (group consolidation) is an explicit, audited feature — never
    an accidental missing filter.
 
-## 6. Why not schema-per-tenant or database-per-tenant?
+## 6. Standalone deployment placement
+
+The standalone deployment uses a shared PostgreSQL schema. The [Pomelo satellite](POMELO-TENANT-DB.md)
+places each company in its Pomelo-owned database with ERP in schema `erp`. Both
+placements use identical migrations, application scopes and the production RLS overlay.
 
 | Model | Verdict at 100–800 GB, SG+MY |
 | --- | --- |
@@ -161,8 +165,8 @@ role                (role_id, master_fn, name, is_superadmin)
 | Schema-per-tenant | Migration sprawl across hundreds of schemas; rejected |
 | **Shared schema + `master_fn`/`company_fn` + RLS** | ✅ One schema, one migration set, scales, matches dual-mode invariant |
 
-Shared-schema row scoping is the only model compatible with "one schema, two modes" and
-with consolidated group reporting across companies.
+Shared-schema row scoping supports standalone consolidated group reporting across
+companies. Satellite requests are company-bound by the platform session.
 
 ## Company-owned authorization
 

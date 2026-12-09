@@ -1,5 +1,11 @@
 # Project Status — reviewed 2026-09-29
 
+## Pomelo satellite (EPIC-070)
+
+TASK-261 implements Pomelo sign-in, per-company database routing, canonical migrations
+and RLS, and the combined API/web image. The [deployment guide](POMELO-TENANT-DB.md)
+tracks the remaining Pomelo control-plane, networking, and production rollout work.
+
 TASK-255 Receipts archive/report local verification — 2026-09-29: Company
 Receipts category-keyword search and current-year period were passed into the
 Company-scoped register query and frozen Receipt Pack; built Demo preview,

@@ -2785,6 +2785,8 @@ tasks is planning only: no runtime feature or release is claimed.
 
 ## EPIC-070 — Pomelo satellite integration
 
-Tenant-database placement, Pomelo authentication, schema isolation and Cloud Run
-packaging for the ERP satellite. Infrastructure ownership and production launch
-remain with the Pomelo control plane.
+TASK-261 adds Pomelo authentication, TK-1432 placement, schema-isolated company
+databases, migration and RLS tooling, and a Cloud Run image for the ERP satellite.
+The Pomelo control plane owns company database creation and the production launch.
+See [Pomelo satellite deployment](POMELO-TENANT-DB.md) for the operating contract
+and rollout prerequisites.
