@@ -3397,3 +3397,5 @@ desktop/375px and critical Chromium/Firefox/WebKit flows. Current-Chrome cold lo
 8.905 seconds and common-route p95 was 38.7 ms. TASK-017 remains blocked for a physical
 phone. See
 [EMPLOYEE_ACCESS_DEMO_AND_ONBOARDING.md](EMPLOYEE_ACCESS_DEMO_AND_ONBOARDING.md).
+
+2026-12-09: Added Pomelo satellite app contract v1 integration for ERP (`erp.pomelostem.com`), including PKCE/OS session, billed receipt AI path and Cloud Run hosting; server data backend remains pending owner decision.

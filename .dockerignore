@@ -7,3 +7,9 @@ dist
 .env
 .env.*
 !.env.example
+tests
+test-results
+playwright-report
+docs/review-assets
+docs
+references

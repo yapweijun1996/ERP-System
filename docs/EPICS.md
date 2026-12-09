@@ -2782,3 +2782,14 @@ the reporting Agent can read the reasoned outcome; cross-Company and revoked
 access remain denied; retry and audit invariants hold; and pilot owners
 approve or defer wider rollout from measured evidence. Registration of these
 tasks is planning only: no runtime feature or release is claimed.
+## EPIC-070 — Pomelo satellite integration
+
+ERP is integrated as Pomelo App Contract v1 app `erp`: browser PKCE session, Pomelo OS bridge, billed gateway AI, account control, and Cloud Run hosting are documented in [POMELO-INTEGRATION.md](POMELO-INTEGRATION.md).
+
+| Task | Status | Scope |
+| --- | --- | --- |
+| TASK-261 | Done | Pomelo config/session, PKCE, refresh/revoke, OS bridge and shell account UI |
+| TASK-262 | Done | Pomelo gateway receipt assistant with model discovery, header allowlist and billing errors |
+| TASK-263 | Done | Cloud Run SPA hosting, PWA root serving and integration documentation |
+
+Server data backend integration remains pending owner decision.
