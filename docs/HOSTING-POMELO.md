@@ -7,7 +7,7 @@ IndexedDB. The Cloud Run service serves files and exposes a health check.
 | Component | Configuration |
 | --- | --- |
 | Cloud Run | Service `erp`, project `pomelo-stem`, region `asia-southeast1` |
-| Image | Root Dockerfile builds the demo for `/`; Node 22 serves it as the non-root `node` user on port 8080 |
+| Image | The root Dockerfile builds the demo for `/`. Node 22 serves it as the non-root `node` user on port 8080 |
 | Framing | CSP allows the same origin and `https://os.pomelostem.com` |
 | Caching | Hashed Vite files under `/assets/bundled/` are immutable for one year. The HTML, service worker, manifest and classic scripts revalidate |
 | Release identification | `/release.txt` contains the build's source revision |
@@ -15,7 +15,7 @@ IndexedDB. The Cloud Run service serves files and exposes a health check.
 
 ## Local verification
 
-From the repository root with Node 22:
+Run these commands from the repository root with Node 22.
 
 ```sh
 npm ci
@@ -26,7 +26,7 @@ node hosting/server.mjs
 
 Open `http://localhost:8080/`. Extensionless routes serve the SPA. Missing assets
 return 404, so an incorrect WASM or data URL cannot return the HTML shell. The
-service worker registers at scope `/`; Chrome DevTools shows its status under
+service worker registers at scope `/`. Chrome DevTools shows its status under
 Application → Service Workers. The [integration guide](POMELO-INTEGRATION.md)
 describes localhost mock sign-in and the production sign-in gate.
 

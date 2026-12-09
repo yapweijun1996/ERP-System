@@ -205,8 +205,7 @@ html,body{
     max-width:none;
   }
   .topbar .pomelo-account-control{
-    flex:0 1 auto;
-    max-width:152px;
+    flex:0 0 104px;
     padding-inline:5px;
     font-size:calc(11px * var(--fs,1));
   }
@@ -222,7 +221,7 @@ html,body{
   .topbar #themeBtn{display:none;}
 }
 
-@media (max-width:400px){
+@media (max-width:420px){
   /* Quick Create remains available in the command palette. */
   .topbar #qcBtn{display:none;}
 }
@@ -231,6 +230,7 @@ html,body{
   /* Team Calendar remains available in My Work on the narrowest screens. */
   .topbar #calendarBtn{display:none;}
   .topbar{column-gap:4px;}
+  .topbar .pomelo-account-control{flex-basis:96px;}
   .topbar .search{
     flex:0 0 44px;
     width:44px;

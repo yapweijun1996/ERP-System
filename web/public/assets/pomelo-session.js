@@ -15,7 +15,8 @@
   const OS_ORIGIN = 'https://os.pomelostem.com';
   const LOCAL_OS = /^http:\/\/localhost:419[0-9]$/;
 
-  let session = readSession();
+  let session = readSession() ?? {};
+  let sessionStorageWritable = true;
   let initialization;
   let refreshTimer;
   let refreshing;
@@ -26,11 +27,11 @@
 
   function readSession() {
     try {
-      const stored = JSON.parse(root.localStorage.getItem(SESSION_KEY)) || {};
+      const stored = JSON.parse(root.localStorage.getItem(SESSION_KEY) ?? '{}') || {};
       if (!MOCK && stored.tokens?.accessToken === MOCK_TOKEN) return {};
       return stored;
     } catch {
-      return {};
+      return undefined;
     }
   }
 
@@ -46,8 +47,10 @@
       } else {
         root.localStorage.removeItem(SESSION_KEY);
       }
+      sessionStorageWritable = true;
     } catch {
       // Storage may be unavailable in an embedded or private session.
+      sessionStorageWritable = false;
     }
     notify();
   }
@@ -214,15 +217,22 @@
     if (!tokens?.refreshToken || MOCK) return;
     if (refreshing?.tokens === tokens) return refreshing.promise;
 
-    const promise = requestTokens({
-      grant_type: 'refresh_token',
-      refresh_token: tokens.refreshToken,
-    }, tokens.refreshToken).then((updated) => {
-      if (session.tokens !== tokens) return;
+    const renew = async () => {
+      // Another tab may have rotated or removed the token while we waited.
+      if (session.tokens !== tokens || !keepCurrentStoredSession(tokens)) return;
+      const updated = await requestTokens({
+        grant_type: 'refresh_token',
+        refresh_token: tokens.refreshToken,
+      }, tokens.refreshToken);
+      if (session.tokens !== tokens || !keepCurrentStoredSession(tokens)) return;
       writeSession({ ...session, tokens: updated });
       scheduleRefresh(updated.expiresAt - Date.now() <= REFRESH_MARGIN_MS);
-    }).catch((error) => {
-      if (session.tokens !== tokens) return;
+    };
+    // Serialize rotating refresh tokens across tabs where Web Locks is available.
+    const locks = root.navigator?.locks;
+    const request = locks ? locks.request(SESSION_KEY, renew) : renew();
+    const promise = request.catch((error) => {
+      if (session.tokens !== tokens || !keepCurrentStoredSession(tokens)) return;
       if (error.status === 400 || error.status === 401) {
         writeSession({ pending: session.pending });
       } else {
@@ -255,16 +265,21 @@
         bridgeAccount = undefined;
         bridgeSignedOut = true;
         notify();
-      } else if (ownTokens && response.status === 401 && retryAfterRefresh) {
-        await refreshTokens();
-        if (getToken() && getToken() !== token) return refreshAccount(true, false);
+      } else if (ownTokens && response.status === 401) {
+        if (ownTokens.refreshToken && retryAfterRefresh) {
+          await refreshTokens();
+          if (getToken() && getToken() !== token) return refreshAccount(true, false);
+        } else if (session.tokens === ownTokens && keepCurrentStoredSession(ownTokens)) {
+          clearTimeout(refreshTimer);
+          writeSession({ pending: session.pending });
+        }
       } else if (response.ok) {
         const result = await response.json();
         if (getToken() !== token || !result || typeof result !== 'object' || Array.isArray(result)) return getAccount();
 
         const updated = { ...result, fetched_at: Date.now() };
         if (ownTokens) {
-          writeSession({ ...session, account: updated });
+          if (keepCurrentStoredSession(ownTokens)) writeSession({ ...session, account: updated });
         } else {
           bridgeAccount = updated;
           notify();
@@ -361,7 +376,11 @@
   }
 
   async function pullBridgeToken() {
-    if (bridgeSignedOut || bridgeTokens?.expiresAt - Date.now() > 60_000) return;
+    if (bridgeSignedOut) return;
+    if (bridgeTokens?.expiresAt - Date.now() > 60_000) {
+      if (!bridgeAccount && bridgeTokens.accessToken === getToken()) await refreshAccount();
+      return;
+    }
     const previous = bridgeTokens?.accessToken;
     try {
       const token = await bridge('token.get', {});
@@ -385,24 +404,44 @@
     }
   }
 
-  function syncFromStorage(event) {
-    if (event.key !== SESSION_KEY && event.key !== null) return;
-    const previous = session.tokens;
+  function sameTokens(left, right) {
+    return left?.accessToken === right?.accessToken && left?.refreshToken === right?.refreshToken &&
+      left?.expiresAt === right?.expiresAt;
+  }
+
+  function keepCurrentStoredSession(tokens) {
+    if (!sessionStorageWritable) return true;
     const stored = readSession();
-    if (previous && stored.tokens?.accessToken === previous.accessToken &&
-        stored.tokens.refreshToken === previous.refreshToken && stored.tokens.expiresAt === previous.expiresAt) {
-      stored.tokens = previous;
-    }
+    if (!stored || sameTokens(stored.tokens, tokens)) return true;
+    applyStoredSession(stored);
+    return false;
+  }
+
+  function applyStoredSession(stored) {
+    const previous = session.tokens;
+    if (sameTokens(stored.tokens, previous)) stored.tokens = previous;
     session = stored;
     scheduleRefresh();
     notify();
     if (session.tokens !== previous) void refreshAccount();
   }
 
+  function syncFromStorage(event) {
+    if (event.key !== SESSION_KEY && event.key !== null) return;
+    const stored = readSession();
+    if (stored) applyStoredSession(stored);
+  }
+
   async function start() {
     root.addEventListener('storage', syncFromStorage);
     root.document.addEventListener('visibilitychange', () => {
       if (root.document.visibilityState === 'visible') void refreshWhenVisible();
+    });
+    const osConnection = connectOsBridge().catch(() => null).then(async (connection) => {
+      if (!connection) return;
+      bridge = connection;
+      await pullBridgeToken();
+      setInterval(() => void pullBridgeToken(), RETRY_MS);
     });
 
     let signInError = '';
@@ -419,13 +458,9 @@
     await refreshWhenVisible();
     // A failed startup refresh has already set a retry timer.
     if (refreshTimer === undefined) scheduleRefresh();
-    if (getToken()) void refreshAccount(true);
+    if (session.tokens?.expiresAt > Date.now()) void refreshAccount(true);
 
-    bridge = await connectOsBridge();
-    if (bridge) {
-      await pullBridgeToken();
-      setInterval(() => void pullBridgeToken(), RETRY_MS);
-    }
+    await osConnection;
     return signInError;
   }
 

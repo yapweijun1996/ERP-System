@@ -47,6 +47,8 @@ origin. Over the port, ERP uses `token.get` for the access token and
 `window.set` for the title. The bridge token stays in memory and is checked
 against the issuer's account endpoint. Signing out of ERP's Pomelo control stops
 its use of the OS token for that window. The OS retains its own session.
+Use the Vite development server for a local OS shell. The Cloud Run framing
+policy permits the production OS origin.
 
 ## Receipt assistant and AI credit
 

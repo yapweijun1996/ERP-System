@@ -166,7 +166,8 @@
     return { search, provider: 'pomelo', model, providerCalls: 1 };
   }
 
-  async function propose(payload, { signal: callerSignal } = {}) {
+  async function propose(payload, options) {
+    const callerSignal = options?.signal;
     const message = String(payload?.message || '').trim();
     if (!message || message.length > 4000) throw failure('demo_gateway_input_invalid');
     if (callerSignal?.aborted) throw cancelled();

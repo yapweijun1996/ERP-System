@@ -47,7 +47,7 @@ async function main(){
   try{
     await waitForServer();
     browser=await chromium.launch({headless:true});
-    context=await browser.newContext({viewport:{width:1440,height:900}});
+    context=await browser.newContext({viewport:{width:1440,height:900},serviceWorkers:'block'});
     const page=await context.newPage();
     page.on('console',message=>{if(message.type()==='error')browserErrors.push(message.text());});
     page.on('pageerror',error=>browserErrors.push(error.message));
@@ -57,7 +57,7 @@ async function main(){
         signedIn:true,email:'admin@acme.co',at:new Date(0).toISOString(),
       }));
     });
-    await page.goto(`${BASE_URL}/?company-receipts-e2e=${Date.now()}#dashboard`,{
+    await page.goto(`${BASE_URL}/?pomelo_mock=1&company-receipts-e2e=${Date.now()}#dashboard`,{
       waitUntil:'domcontentloaded',timeout:30000,
     });
     try {
@@ -504,12 +504,13 @@ async function main(){
     assert(new Date(actualPack.retentionUntil).getTime()>new Date('2026-08-12T00:00:00.000Z').getTime(),
       'Demo Receipt Pack retention must be derived from managed-document retention evidence');
     // Inject only the model transport; the Demo ERP commands remain real PGlite commands.
-    await page.route('https://gpt.yapweijun1996.com/demo/**', async route=>{
-      const session=route.request().url().endsWith('/session');
-      await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(session
-        ?{token:'dmo_e2e-fixture'}
-        :{status:'completed',output:[{type:'message',content:[{type:'output_text',text:'{"search":""}'}]}]})});
+    await page.route('https://gateway.pomelostem.com/v1/**', async route=>{
+      const listing=route.request().url().endsWith('/models');
+      await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(listing
+        ?{data:[{id:'pomelo-chat'}]}
+        :{choices:[{message:{content:'{"search":""}'}}]})});
     });
+    await page.evaluate(()=>window.PomeloSession.beginSignIn());
     const actualAssistant=await page.evaluate(async()=>{
       const actual=window.__actualCompanyReceiptAdapter;
       let run=await actual.receiptAssistant({message:'Prepare the confirmed Company Receipt Pack.',dateFrom:'2026-08-12',dateTo:'2026-08-12',locale:'en'});
