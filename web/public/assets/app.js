@@ -155,22 +155,109 @@ function syncAccountUi(){
   }
 }
 function syncPomeloUi(){
-  const session=window.PomeloSession, button=$('#pomeloAccountBtn');
-  if(!session||!button)return;
-  const signed=session.isSignedIn(), os=session.isInOs(), account=session.getAccount(), credit=session.creditOf(account);
-  button.hidden=!!(signed&&os);
-  button.classList.toggle('signed-in',signed);
-  button.textContent=signed?((account&&account.company_name)||'Pomelo')+' · '+(credit.unlimited?'Unlimited':(credit.points===null?'—':credit.points.toLocaleString())):'Sign in with Pomelo';
-  button.onclick=function(){
-    if(!signed)return session.beginSignIn().catch(function(e){toast(e.message||'Pomelo sign-in failed.','danger');});
-    togglePop('acctMenu',button);
-  };
-  const menu=$('#acctMenu'); if(!menu)return;
-  var existing=menu.querySelector('[data-acct="pomelo-topup"]');
-  if(existing)existing.remove();
-  if(signed){var section=menu.querySelector('.menu-section');if(section){var top=document.createElement('button');top.className='menu-item';top.dataset.acct='pomelo-topup';top.innerHTML='<span class="pomelo-dot">●</span><span>Top up AI credit</span>';section.insertBefore(top,section.firstChild);top.onclick=function(){location.href=(window.PomeloConfig.ISSUER+'/app/ai/credit');};}}
-  var signout=menu.querySelector('[data-acct="signout"]');
-  if(signout)signout.onclick=function(){session.signOut().then(function(){location.reload();});};
+  const session=window.PomeloSession;
+  const signedIn=session.isSignedIn();
+  const account=session.getAccount();
+  const credit=session.creditOf(account);
+  const label=signedIn ? account?.company_name||'Pomelo'
+    : t(session.signInOpen?'pomelo.signIn':'pomelo.signInComingSoon');
+  const balance=credit.unlimited?t('pomelo.unlimited'):credit.points===null?'—':formatNumber(credit.points);
+
+  $$('[data-pomelo-control]').forEach(button=>{
+    button.hidden=false;
+    button.disabled=!signedIn&&!session.signInOpen;
+    button.classList.toggle('signed-in',signedIn);
+    button.innerHTML=`<span class="pomelo-account-label">${esc(label)}</span>${signedIn
+      ?`<span class="pomelo-credit-chip">${esc(balance)}</span>` : ''}`;
+    button.title=signedIn?`${label} · ${t('pomelo.aiCredit')}: ${balance}`:label;
+    if(signedIn){
+      button.setAttribute('aria-label',button.title);
+      button.setAttribute('aria-haspopup','menu');
+      button.setAttribute('aria-controls','pomeloMenu');
+      if(!button.hasAttribute('aria-expanded')) button.setAttribute('aria-expanded','false');
+    }else{
+      ['aria-label','aria-haspopup','aria-controls','aria-expanded'].forEach(attribute=>button.removeAttribute(attribute));
+    }
+    button.onclick=handlePomeloControl;
+    button.onkeydown=event=>{
+      if(signedIn&&event.key==='ArrowDown'){
+        event.preventDefault();
+        if(button.getAttribute('aria-expanded')!=='true') button.click();
+      }
+    };
+  });
+
+  const menu=$('#pomeloMenu');
+  if(!signedIn&&menu.classList.contains('show')) closeAllPops();
+  menu.setAttribute('aria-label',t('pomelo.account'));
+  $('#pomeloTopUp').href=`${window.PomeloConfig.ISSUER}/app/ai/credit`;
+  $('#pomeloTopUp').innerHTML=`${ic('coins')}<span>${esc(t('pomelo.topUp'))}</span>`;
+  $('#pomeloSignOut').innerHTML=`${ic('signout')}<span>${esc(t('acct.signout'))}</span>`;
+}
+
+function showPomeloSignInError(message){
+  const error=$('#loginError');
+  if(error) error.textContent=message;
+  else toast(message,'danger');
+}
+
+function handlePomeloControl(event){
+  event.stopPropagation();
+  const button=event.currentTarget;
+  const session=window.PomeloSession;
+  if(!session.isSignedIn()){
+    void session.beginSignIn().catch(()=>showPomeloSignInError(t('pomelo.signInFailed')));
+    return;
+  }
+
+  const menu=$('#pomeloMenu');
+  togglePop('pomeloMenu',button);
+  if(!menu.classList.contains('show')) return;
+  const rect=button.getBoundingClientRect();
+  const right=Math.max(8,Math.min(innerWidth-rect.right,innerWidth-menu.offsetWidth-8));
+  const top=rect.bottom+8;
+  menu.style.right=right+'px';
+  menu.style.top=(top+menu.offsetHeight>innerHeight
+    ?Math.max(8,rect.top-menu.offsetHeight-8):top)+'px';
+  $('#pomeloTopUp').focus();
+  void session.refreshAccount();
+}
+
+function wirePomeloUi(){
+  const session=window.PomeloSession;
+  const menu=$('#pomeloMenu');
+  const items=[...menu.querySelectorAll('[role="menuitem"]')];
+  function dismiss(){
+    const anchor=$('[data-pomelo-control][aria-expanded="true"]');
+    closeAllPops();
+    anchor?.focus();
+  }
+  $('#pomeloTopUp').addEventListener('click',dismiss);
+  $('#pomeloSignOut').addEventListener('click',()=>{
+    dismiss();
+    void session.signOut();
+  });
+  menu.addEventListener('keydown',event=>{
+    const index=items.indexOf(document.activeElement);
+    if(event.key==='Escape'){
+      event.stopPropagation();
+      dismiss();
+    }else if(event.key==='ArrowDown'||event.key==='ArrowUp'){
+      event.preventDefault();
+      const offset=event.key==='ArrowDown'?1:-1;
+      items[(index+offset+items.length)%items.length].focus();
+    }
+  });
+  document.addEventListener('click',event=>{
+    if(menu.classList.contains('show')&&!menu.contains(event.target)) closeAllPops();
+  });
+  window.addEventListener(session.SESSION_EVENT,syncPomeloUi);
+  window.addEventListener('erp:localechange',syncPomeloUi);
+  syncPomeloUi();
+  void session.initialize().then(error=>{
+    if(error) showPomeloSignInError(error);
+    void session.setOsTitle(document.title);
+  }).catch(()=>showPomeloSignInError(t('pomelo.signInFailed')));
 }
 function syncImpersonationUi(){
   const banner=$('#impersonationBanner');
@@ -295,7 +382,7 @@ function renderLogin(){
       ${apiMode?'<p class="auth-help">Use the credentials created during first-run setup. The password is never stored in this browser.</p>':''}
       <button class="btn ${apiMode?'primary':'soft'} lg" type="submit">${ic('signout')}<span>Sign in</span></button>
       ${demoOneClickAvailable?`<button class="btn soft lg" type="button" id="demoLoginBtn">${ic('user')}<span>Continue as ${esc(u.name)}</span></button>`:''}
-      <button class="btn soft lg pomelo-login-btn" type="button" id="pomeloLoginBtn">Sign in with Pomelo</button>
+      <button class="btn soft lg pomelo-login-btn" type="button" id="pomeloLoginBtn" data-pomelo-control hidden></button>
       ${!apiMode?`<div class="auth-help" role="status" id="demoStartupStatus"></div><div data-demo-diagnostic hidden></div><div class="auth-demo-actions">
         <button class="btn soft" type="button" id="demoResetBtn">${ic('refresh')}<span>Reset demo database</span></button>
         <small>Restore the original demo data in this browser.</small>
@@ -360,8 +447,7 @@ function renderLogin(){
     }
     doLogin(u.email);
   });
-  const pomeloBtn=$('#pomeloLoginBtn');
-  pomeloBtn&&pomeloBtn.addEventListener('click',()=>window.PomeloSession&&window.PomeloSession.beginSignIn().catch(err=>{ $('#loginError').textContent=err.message||'Pomelo sign-in failed.'; }));
+  syncPomeloUi();
   const showcaseBtn=$('#loginShowcase');
   showcaseBtn&&showcaseBtn.addEventListener('click',async()=>{
     showcaseBtn.disabled=true;
@@ -2571,6 +2657,7 @@ async function boot(){
     if(typeof window.erpDataMode==='function' && window.erpDataMode()==='api'
       && window.ErpPlatformWorkspace&&typeof window.ErpPlatformWorkspace.renderLogin==='function'){
       window.ErpPlatformWorkspace.renderLogin(setupStatus&&setupStatus.hasPlatformAdmin&&!setupStatus.hasTenantAdmin?'platform':'tenant',setupStatus);
+      syncPomeloUi();
       return;
     }
     renderLogin();
@@ -2752,6 +2839,6 @@ function handleHotkey(e){
    PGlite (or applied its offline fallback) — see erp-system-data-adapter.js. */
 document.addEventListener('DOMContentLoaded',()=>{
   syncDemoBootProgress();
-  if(window.PomeloSession&&typeof window.PomeloSession.initialize==='function') window.PomeloSession.initialize().catch(()=>{});
+  wirePomeloUi();
   (window.ErpSystemDemoReady||Promise.resolve()).then(boot);
 });

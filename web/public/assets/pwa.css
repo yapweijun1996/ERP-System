@@ -114,6 +114,7 @@ html,body{
      discoverable without relying on hover. */
   .topbar .iconbtn,
   .topbar .avatar{width:44px;height:44px;min-width:44px;min-height:44px;}
+  .topbar .pomelo-account-control{min-height:44px;}
   .topbar .avatar svg{width:22px;height:22px;}
   [data-list-filters] .chip,
   .toolbar .btn,
@@ -143,7 +144,7 @@ html,body{
   .topbar{
     flex-wrap:nowrap;
     justify-content:flex-start;
-    column-gap:clamp(4px,2vw,10px);
+    column-gap:4px;
     padding-top:calc(6px + var(--safe-top));
     padding-bottom:6px;
     overflow:hidden;
@@ -203,13 +204,34 @@ html,body{
     height:44px;
     max-width:none;
   }
+  .topbar .pomelo-account-control{
+    flex:0 1 auto;
+    max-width:152px;
+    padding-inline:5px;
+    font-size:calc(11px * var(--fs,1));
+  }
+  .topbar .pomelo-account-control.signed-in{
+    flex-direction:column;
+    gap:2px;
+  }
+  .topbar .pomelo-account-label{max-width:100%;}
+}
+
+@media (max-width:480px){
+  /* Appearance is also available in the ERP account menu. */
+  .topbar #themeBtn{display:none;}
+}
+
+@media (max-width:400px){
+  /* Quick Create remains available in the command palette. */
+  .topbar #qcBtn{display:none;}
 }
 
 @media (max-width:360px){
   /* Preserve seven 44px touch targets at normal phone widths. At the
      narrowest supported layout, Quick Create remains available in the
      command palette and can yield its slot to the primary navigation. */
-  .topbar #qcBtn{display:none;}
+  .topbar #calendarBtn{display:none;}
   .topbar{column-gap:4px;}
   .topbar .search{
     flex:0 0 44px;

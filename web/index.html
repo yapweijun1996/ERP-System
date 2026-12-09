@@ -87,7 +87,7 @@
       <button class="iconbtn" id="calendarBtn" data-tip="Team Calendar" data-i18n-tip="myWork.nav.teamCalendar" data-i18n-aria-label="myWork.nav.teamCalendar" aria-label="Team Calendar" hidden></button>
       <button class="iconbtn" id="langBtn" data-tip="Language" data-i18n-tip="tip.language" aria-haspopup="true" aria-expanded="false"></button>
       <button class="iconbtn" id="themeBtn" data-tip="Toggle appearance" data-i18n-tip="tip.theme" aria-label="Toggle appearance"></button>
-      <button class="pomelo-account-control" id="pomeloAccountBtn" type="button">Sign in with Pomelo</button>
+      <button class="pomelo-account-control" id="pomeloAccountBtn" type="button" data-pomelo-control hidden></button>
       <div class="popwrap">
         <button class="avatar" id="avatarBtn" data-tip="Account · Dana Reyes" aria-haspopup="true" aria-expanded="false">
           <svg class="profile-avatar-fallback" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"
@@ -114,6 +114,12 @@
 <div class="pop langmenu" id="langMenu" style="width:208px" role="menu" aria-label="Language"></div>
 <div class="pop companymenu" id="companyMenu" style="width:300px" role="menu" aria-label="Company switcher"></div>
 <div class="pop periodmenu" id="periodMenu" style="width:320px" role="menu" aria-label="Fiscal period switcher"></div>
+<div class="pop pomelo-menu" id="pomeloMenu" role="menu" aria-label="Pomelo account">
+  <div class="menu-section" role="presentation">
+    <a class="menu-item" id="pomeloTopUp" role="menuitem" target="_blank" rel="noopener"></a>
+    <button class="menu-item danger" id="pomeloSignOut" role="menuitem" type="button"></button>
+  </div>
+</div>
 <div class="pop acctmenu" id="acctMenu" style="width:280px" role="menu" aria-label="Account">
   <div class="acct-head">
     <div class="av">

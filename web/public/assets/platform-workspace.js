@@ -531,6 +531,7 @@
         <label class="auth-remember" id="platformRememberDeviceRow" hidden><input id="platformRememberDevice" type="checkbox"><span>${esc(pt('login.rememberDevice','Remember this device (up to 30 days)'))}</span></label>
         <div class="auth-error" id="loginError" role="alert"></div>
         <button class="btn primary lg" type="submit">${esc(pt('action.signIn','Sign in'))}</button>
+        <button class="btn soft lg pomelo-login-btn" type="button" id="pomeloLoginBtn" data-pomelo-control hidden></button>
       </form>
       <div class="auth-foot"><span class="cap ok"><span class="dot"></span>${esc(pt('login.production','Production'))}</span><span>${esc(pt('login.realmIsolation','Credentials and sessions are isolated by realm.'))}</span></div>
     </section>`;
