@@ -60,8 +60,7 @@ import { createMcpRouter } from './routes/mcp';
 import type { McpAuthorizationAdapter } from './mcpAuthorization';
 import type { McpRateLimitPolicy } from './mcpRateLimit';
 import { createTenantModuleEntitlementGate } from './moduleEntitlement';
-import { PomeloVerifier } from '../auth/pomelo';
-import { createTenantPlacementResolver, type TenantPlacementResolver } from '../data/tenantPlacement';
+import { createPomeloSatellite, sendPomeloError } from './pomeloSatellite';
 import {
   configureAuditAttributionStorage,
   runWithAuditAttribution,
@@ -103,8 +102,7 @@ export interface AppOptions {
   agentAllowedEgressHosts?: readonly string[];
   /** Server-owned Receipt assistant adapter; absent means the assistant is unavailable. */
   receiptAssistant?: ReceiptAssistantRouterOptions;
-  pomeloVerifier?: PomeloVerifier;
-  tenantPlacementResolver?: TenantPlacementResolver;
+  pomelo?: ReturnType<typeof createPomeloSatellite>;
 }
 
 const CSRF_EXEMPT_PATHS = new Set([
@@ -112,7 +110,6 @@ const CSRF_EXEMPT_PATHS = new Set([
   '/api/auth/invitations/actions/accept',
   '/api/auth/password-reset/actions/request',
   '/api/auth/password-reset/actions/confirm',
-  '/api/auth/pomelo/session',
   '/api/setup/actions/complete',
   '/api/setup/platform-superadmin/actions/complete',
   // Agent calls use their own bearer issuer and never use browser CSRF state.
@@ -131,9 +128,10 @@ function platformSessionToken(req: express.Request): string | undefined {
   return parseCookies(req.headers.cookie)[PLATFORM_SESSION_COOKIE];
 }
 
-export function createApp(db: DB, options: AppOptions = {}): Express {
+export function createApp(platformDb: DB, options: AppOptions = {}): Express {
   ensureAuditAttributionStorage();
   const app = express();
+  const db = options.pomelo?.db ?? platformDb;
   if (process.env.ERP_SERVE_WEB === '1') {
     const webDist = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../web/dist');
     app.use((req, res, next) => {
@@ -154,13 +152,22 @@ export function createApp(db: DB, options: AppOptions = {}): Express {
   app.use('/api/agent/cases', express.json({ limit: '8kb' }));
   app.use(express.json({ limit: '1mb' }));
 
+  if (options.pomelo) {
+    app.get('/api/setup/status', (_req, res) => {
+      res.setHeader('Cache-Control', 'no-store');
+      res.json({ authMode: 'pomelo' });
+    });
+    app.use('/api', options.pomelo.router, options.pomelo.gate);
+  }
+
+
   // A valid platform session gains tenant access only through one explicit,
   // active exact-user simulation or elevated tenant-access window. In both
   // cases target SessionData replaces rather than augments tenant identity,
   // while AsyncLocalStorage preserves the real Platform principal for every
   // existing appendAudit call reached by the request.
   app.use(async (req, res, next) => {
-    if (!req.path.startsWith('/api/') || req.path === '/api/platform' || req.path.startsWith('/api/platform/')) {
+    if (options.pomelo || !req.path.startsWith('/api/') || req.path === '/api/platform' || req.path.startsWith('/api/platform/')) {
       next();
       return;
     }
@@ -185,7 +192,7 @@ export function createApp(db: DB, options: AppOptions = {}): Express {
     // Platform routes authenticate with their separate bearer session and run
     // their own platform-CSRF check; a tenant erp_session must never be used
     // as a platform credential or become their CSRF authority.
-    if (req.path === '/api/platform' || req.path.startsWith('/api/platform/')) {
+    if (options.pomelo || req.path === '/api/platform' || req.path.startsWith('/api/platform/')) {
       next();
       return;
     }
@@ -242,7 +249,7 @@ export function createApp(db: DB, options: AppOptions = {}): Express {
 
   app.get('/health', async (_req, res) => {
     try {
-      await db.execute(sql`select 1`);
+      await platformDb.execute(sql`select 1`);
       res.json({
         status: 'ok',
         service: 'erp-system-api',
@@ -273,8 +280,6 @@ export function createApp(db: DB, options: AppOptions = {}): Express {
   app.use('/api/auth', createAuthRouter(db, {
     secureCookies: options.secureCookies ?? false,
     lifecycle,
-    pomeloVerifier: options.pomeloVerifier ?? new PomeloVerifier(),
-    tenantPlacementResolver: options.tenantPlacementResolver ?? createTenantPlacementResolver(),
   }));
 
   app.use('/api/platform', createPlatformRouter(db, {
@@ -377,6 +382,7 @@ export function createApp(db: DB, options: AppOptions = {}): Express {
     _next: express.NextFunction,
   ) => {
     if (!res.headersSent) {
+      if (options.pomelo && sendPomeloError(res, error)) return;
       const httpError = error as { status?: number; type?: string };
       if (httpError.status === 400 && httpError.type === 'entity.parse.failed') {
         apiError(res, 400, 'invalid_json', 'Request body is not valid JSON.');
@@ -387,7 +393,8 @@ export function createApp(db: DB, options: AppOptions = {}): Express {
         return;
       }
     }
-    console.error(`[erp-system-api] request ${context(res).requestId} failed`, error);
+    console.error(`[erp-system-api] request ${context(res).requestId} failed`,
+      options.pomelo && error instanceof Error ? error.name : error);
     if (!res.headersSent) {
       apiError(res, 500, 'internal_error', 'The request could not be completed.');
     }

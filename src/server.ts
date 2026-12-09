@@ -1,6 +1,8 @@
 // Production process bootstrap. HTTP behavior lives in createApp() so the same
 // app can be exercised against PGlite and PostgreSQL without opening a port.
 import { createApp } from './api/app';
+import { createPomeloSatellite } from './api/pomeloSatellite';
+import { validateTenantProvisioning } from './data/tenantProvisioning';
 import { createPostgresDb } from './data/db';
 import { receiptAssistantOptionsFromEnvironment } from './receiptAssistantBootstrap';
 
@@ -13,10 +15,15 @@ if (!databaseUrl) {
   process.exit(1);
 }
 
-const db = await createPostgresDb(databaseUrl);
+validateTenantProvisioning();
+const pomeloMode = process.env.ERP_AUTH_MODE === 'pomelo';
+const secureCookies = process.env.COOKIE_SECURE === 'true';
+const db = await createPostgresDb(databaseUrl, pomeloMode ? 2 : undefined);
+const pomelo = pomeloMode ? createPomeloSatellite(db, { secureCookies }) : undefined;
 const app = createApp(db, {
   // Local Docker runs over HTTP; real TLS deployments must set COOKIE_SECURE=true.
-  secureCookies: process.env.COOKIE_SECURE === 'true',
+  secureCookies,
+  pomelo,
   trustProxy: process.env.TRUST_PROXY === 'true',
   tokenEncryptionKey: process.env.ERP_TOKEN_ENCRYPTION_KEY,
   publicUrl: process.env.ERP_PUBLIC_URL,
@@ -24,6 +31,17 @@ const app = createApp(db, {
   receiptAssistant: receiptAssistantOptionsFromEnvironment(process.env),
 });
 
-app.listen(port, () => {
+const server = app.listen(port, () => {
   console.log(`[erp-system-api] listening on :${port} — durable auth + canonical API ready`);
 });
+
+
+if (pomelo) {
+  const shutdown = () => server.close(() => {
+    void Promise.all([pomelo.close(), db.$client.end()]).catch(() => {
+      process.exitCode = 1;
+    });
+  });
+  process.once('SIGINT', shutdown);
+  process.once('SIGTERM', shutdown);
+}

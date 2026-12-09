@@ -3,7 +3,6 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { sql } from 'drizzle-orm';
 import { readMigrationFiles } from 'drizzle-orm/migrator';
-import type { DB } from './db';
 import { createPlacedDb } from './placedDb';
 import { assertTenantAvailable, tenantIdentifier, workspaceUpdating, type TenantPlacement } from './tenantPlacement';
 import type { TenantPoolManager } from './tenantPool';
@@ -46,7 +45,7 @@ export function createTenantMigrator(pools: TenantPoolManager) {
     const journal = sql.raw(journalName);
     const db = createPlacedDb(pools, placement);
 
-    async function getStatus(tx: DB) {
+    async function getStatus(tx: Parameters<Parameters<typeof db.transaction>[0]>[0]) {
       const { rows: [relation] } = await tx.execute<{ journal: string | null }>(
         sql`select to_regclass(${journalName}) as journal`,
       );

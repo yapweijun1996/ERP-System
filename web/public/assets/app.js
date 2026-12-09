@@ -205,6 +205,36 @@ function renderApiUnavailable(){
   </section>`;
   host.querySelector('#apiRetryBtn').addEventListener('click',()=>location.reload());
 }
+function renderPomeloLogin(ed){
+  setAuthShell(true);
+  let host=document.getElementById('authView');
+  if(!host){
+    host=document.createElement('main');
+    host.id='authView';
+    host.className='auth-view';
+    document.body.insertBefore(host,$('#app'));
+  }
+  const hasSession=ed.hasSession();
+  host.innerHTML=`<section class="auth-panel" aria-labelledby="pomeloLoginTitle">
+    <div class="auth-brand"><span class="mark brand-logo-mark">${window.erpBrandLogo()}</span><b>Aria ERP</b></div>
+    <h1 class="wiz-h" id="pomeloLoginTitle">${hasSession?'Workspace access pending':'Sign in with Pomelo'}</h1>
+    ${hasSession?'<p class="wiz-p">Ask your ERP administrator to check your workspace access or link your employee profile.</p>':''}
+    <div class="auth-error" id="pomeloLoginError" role="alert"></div>
+    <button class="btn primary lg" id="pomeloLoginAction" type="button">${hasSession?'Sign out':'Continue with Pomelo'}</button>
+  </section>`;
+  const button=host.querySelector('#pomeloLoginAction');
+  button.addEventListener('click',async()=>{
+    if(hasSession){ await signOutDemo(); return; }
+    button.disabled=true;
+    try{
+      await ed.loginWithPomelo();
+      await boot();
+    }catch(error){
+      host.querySelector('#pomeloLoginError').textContent=error.message||'Pomelo sign-in failed.';
+      button.disabled=false;
+    }
+  });
+}
 async function startDemoDatabaseReset(){
   const demoResetBtn=$('#demoResetBtn');
   const errorBox=$('#loginError');
@@ -2524,12 +2554,13 @@ async function boot(){
   const apiMode=typeof window.erpDataMode==='function' && window.erpDataMode()==='api';
   const setupStatus=(apiMode && window.ErpPlatformWorkspace&&typeof window.ErpPlatformWorkspace.getSetupStatus==='function')
     ?await window.ErpPlatformWorkspace.getSetupStatus():null;
+  const pomeloMode=apiMode&&setupStatus?.authMode==='pomelo';
   if(apiMode&&setupStatus&&setupStatus.requiresPlatformBootstrap
     &&window.ErpPlatformWorkspace&&typeof window.ErpPlatformWorkspace.renderBootstrap==='function'){
     window.ErpPlatformWorkspace.renderBootstrap();
     return;
   }
-  const platformSession=(apiMode
+  const platformSession=(apiMode&&!pomeloMode
     && window.ErpPlatformWorkspace&&typeof window.ErpPlatformWorkspace.getSession==='function')
     ?await window.ErpPlatformWorkspace.getSession():null;
   if(platformSession&&!platformSession.simulation&&!platformSession.tenantAccess){
@@ -2547,6 +2578,7 @@ async function boot(){
   if(!apiMode&&showDemoStartupFailure())return;
   const signedIn = (ed && typeof ed.isSignedIn==='function') ? await ed.isSignedIn() : isDemoSignedIn();
   if(!signedIn){
+    if(pomeloMode){ renderPomeloLogin(ed); return; }
     if(typeof window.erpDataMode==='function' && window.erpDataMode()==='api'
       && window.ErpPlatformWorkspace&&typeof window.ErpPlatformWorkspace.renderLogin==='function'){
       window.ErpPlatformWorkspace.renderLogin(setupStatus&&setupStatus.hasPlatformAdmin&&!setupStatus.hasTenantAdmin?'platform':'tenant',setupStatus);

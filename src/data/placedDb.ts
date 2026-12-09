@@ -1,21 +1,23 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { drizzle } from 'drizzle-orm/node-postgres';
+import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import type { PgTransactionConfig } from 'drizzle-orm/pg-core';
-import type { Client, Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 import { schema, type DB } from './db';
 import type { Scope } from './repo';
 import type { TenantPlacement } from './tenantPlacement';
 import { setTenantContext, setTenantSearchPath } from './tenantTransaction';
 import type { TenantPoolManager } from './tenantPool';
 
+type PlacedTransaction = Parameters<Parameters<NodePgDatabase<typeof schema>['transaction']>[0]>[0];
+
 /**
  * Adapt the normal Drizzle entry points to a placement. Standalone statements
  * get one transaction each. Explicit transaction callbacks keep their original
  * boundary and receive Drizzle's real transaction (including savepoints).
  */
-export function createPlacedDb(pools: TenantPoolManager, placement: TenantPlacement, scope?: Scope): DB {
+export function createPlacedDb(pools: TenantPoolManager, placement: TenantPlacement, scope?: Scope) {
   async function inTransaction<T>(
-    command: (tx: DB, client: Client) => Promise<T>,
+    command: (tx: PlacedTransaction, client: PoolClient) => Promise<T>,
     config?: PgTransactionConfig,
   ): Promise<T> {
     return pools.withPool(placement, async (pool) => {
@@ -46,7 +48,7 @@ export function createPlacedDb(pools: TenantPoolManager, placement: TenantPlacem
     });
   }
 
-  const query = ((...args: Parameters<Client['query']>) => inTransaction(
+  const query = ((...args: Parameters<PoolClient['query']>) => inTransaction(
     async (_tx, client) => Reflect.apply(client.query, client, args),
   )) as Pool['query'];
   // Drizzle's implicit query builders use only the promise-based query method.

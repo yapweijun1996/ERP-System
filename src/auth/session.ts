@@ -57,10 +57,17 @@ export function hashSecret(value: string): string {
   return createHash('sha256').update(value).digest('hex');
 }
 
-function secretsMatch(expectedHash: string, rawValue: string): boolean {
+export function secretsMatch(expectedHash: string, rawValue: string): boolean {
   const actual = Buffer.from(hashSecret(rawValue), 'hex');
   const expected = Buffer.from(expectedHash, 'hex');
   return actual.length === expected.length && timingSafeEqual(actual, expected);
+}
+
+export function newSessionCredentials(rememberedDevice = false) {
+  return {
+    sessionId: `${rememberedDevice ? REMEMBERED_SESSION_PREFIX : NORMAL_SESSION_PREFIX}${newToken()}`,
+    csrfToken: newToken(),
+  };
 }
 
 export async function createSession(db: DB, data: NewSessionData): Promise<CreatedSession> {
@@ -73,8 +80,7 @@ export async function createSession(db: DB, data: NewSessionData): Promise<Creat
    * changing it invalidates the hash, so the client cannot upgrade a normal
    * session; existing rows still use the expiry heuristic below during the
    * rolling upgrade. */
-  const sessionId = `${data.rememberedDevice ? REMEMBERED_SESSION_PREFIX : NORMAL_SESSION_PREFIX}${newToken()}`;
-  const csrfToken = newToken();
+  const { sessionId, csrfToken } = newSessionCredentials(data.rememberedDevice);
 
   const [assignment] = await db.select({ companyFn: userCompany.companyFn })
     .from(userCompany)
@@ -99,7 +105,6 @@ export async function createSession(db: DB, data: NewSessionData): Promise<Creat
     userId: data.userId,
     masterFn: data.masterFn,
     activeCompanyFn: data.activeCompanyFn,
-    tenantKey: data.tenantKey ?? null,
     expiresAt,
     idleExpiresAt: new Date(now.getTime() + idleTtlMs),
     lastSeenAt: now,
@@ -124,7 +129,6 @@ export async function getSession(
       impersonatedAt: appSession.impersonatedAt,
       masterFn: appSession.masterFn,
       activeCompanyFn: appSession.activeCompanyFn,
-      tenantKey: appSession.tenantKey,
       username: appUser.username,
       email: appUser.email,
       fullName: appUser.fullName,
@@ -170,7 +174,6 @@ export async function getSession(
     userId: row.userId,
     masterFn: row.masterFn,
     activeCompanyFn: row.activeCompanyFn,
-    tenantKey: row.tenantKey ?? undefined,
     username: row.username,
     email: row.email,
     fullName: row.fullName,
