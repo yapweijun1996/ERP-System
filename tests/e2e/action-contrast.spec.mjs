@@ -239,6 +239,8 @@ async function main() {
           }
           if (viewport.label === 'mobile') {
             const palettes = await page.evaluate(() => window.ERP_COLOR_PALETTE_OPTIONS.map(palette => palette.id));
+            await page.locator('#pwaToast [data-pwa-secondary]').click();
+            await page.locator('#pwaToast.show').waitFor({ state: 'hidden' });
             await page.locator('#langBtn').click();
             const heading = page.locator('#langMenu .menu-head');
             await heading.waitFor({ state: 'visible', timeout: TIMEOUT });

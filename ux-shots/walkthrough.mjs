@@ -1,8 +1,14 @@
 import assert from 'node:assert/strict';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, writeFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
 
 const phase = process.argv[2] ?? 'before';
+const pass2 = phase === 'pass2';
+const pass2Captures = new Set([
+  'd-dashboard', 'd-gl-healthy', 'e6b-quotation-targets', 'e10-order-draft',
+  'e14a-invoice-delivery', 'f4-po-review', 'f5-po-create-pending',
+  'h2-staff-detail', 'i1-language-menu', 'k-my-po-review',
+]);
 const origin = process.env.UX_ORIGIN || 'http://127.0.0.1:4300';
 const issuer = 'https://app.pomelostem.com';
 const browser = await chromium.launch();
@@ -62,6 +68,8 @@ try {
       await el(selector).selectOption(value);
     };
     const shot = async (name) => {
+      if (pass2 && ((!mobile && name === 'd-dashboard') ||
+          (!pass2Captures.has(name) && !name.endsWith('-blocked')))) return null;
       const path = `${directory}/${name}.png`;
       await page.screenshot({ path, animations: 'disabled' });
       return path;
@@ -141,6 +149,14 @@ try {
         assert.equal(await page.evaluate(() => DB.erpSystem.scope.companyFn), 'C-SG');
       });
       await step('d-dashboard', () => view('dashboard').waitFor(), '#globalSearch');
+      if (pass2) {
+        await step('d-gl-healthy', async () => {
+          const journal = el('.wcard[data-route="journal-entry"]');
+          assert.match(await journal.innerText(), /Open journal/);
+          assert.equal(await el('[data-dashboard-attention] [data-route="journal-entry"]').count(), 0);
+          await journal.scrollIntoViewIfNeeded();
+        });
+      }
       await recordBoot('d-warm', () => page.reload({ waitUntil: 'commit' }), '#globalSearch');
       await journey('e-sales', async () => {
         await step('e1-enquiries', () => search('Enquiries', 'enquiries'), '[data-list-table]');
@@ -161,11 +177,23 @@ try {
         await el('[data-line-qty]').last().fill('1');
         await el('[data-line-price]').last().fill('10');
         if (await el('[data-quote-line]').count() > 1) await el('[data-remove-line]').first().click();
+        if (pass2) await step('e6b-quotation-targets', () => el('[data-quote-line]').first().scrollIntoViewIfNeeded());
         await step('e7-quote-created', () => el('[data-create-quote]').click(), '[data-quote-action="issue"]');
         await step('e8-quote-issued', () => el('[data-quote-action="issue"]').click(), '[data-quote-action="accept"]');
         await step('e9-quote-accepted', () => el('[data-quote-action="accept"]').click(), '[data-quote-action="convert-to-order"]');
         await step('e10-order-draft', () => el('[data-quote-action="convert-to-order"]').click(), '#viewRoot[data-screen-route="sales-order"] .dnum');
         const orderNo = await el('#viewRoot .dnum').innerText();
+        if (pass2) await step('e10-print-order', async () => {
+          await page.evaluate(() => {
+            window.print = () => {
+              window.printedOrder = document.querySelector('.sales-print-document h1')?.textContent;
+              window.dispatchEvent(new Event('afterprint'));
+            };
+          });
+          await el('[data-so-print]').click();
+          await page.waitForFunction(no => window.printedOrder?.endsWith(no), orderNo);
+          assert.equal(new URL(page.url()).hash, '#sales-order');
+        });
         if (await el('[data-so-review]').count()) {
           await step('e10a-order-review', () => el('[data-so-review]').click(), '[data-sales-review-approve]');
           await step('e10b-order-approval', () => el('[data-sales-review-approve]').click(), '#salesApprovalNote');
@@ -174,14 +202,26 @@ try {
         }
         await step('e11-order-confirmed', () => el('[data-act="confirm-order"]').click(), '[data-so-delivery]');
         await step('e13-delivery', () => el('[data-so-delivery]').click(), '[data-view-delivery-invoice]');
+        const deliveryNo = await el('#viewRoot .dnum').innerText();
         await step('e14-invoice', () => el('[data-view-delivery-invoice]').click(), '#viewRoot[data-screen-route="sales-invoice"] .dochead .dnum');
         const invoice = await el('#viewRoot .dnum').innerText();
         assert.equal(invoice, 'INV-' + orderNo);
         assert((await el('#viewRoot .dochead').innerText()).includes('UX Audit Trading'));
+        if (pass2) {
+          await step('e14a-invoice-delivery', async () => {
+            assert.equal((await el('[data-invoice-delivery]').innerText()).trim(), deliveryNo.trim());
+            await el('[data-invoice-delivery]').scrollIntoViewIfNeeded();
+          });
+          await step('e14b-reopen-delivery', () => el('[data-invoice-delivery]').click(), '[data-view-delivery-invoice]');
+          assert.equal((await el('#viewRoot .dnum').innerText()).trim(), deliveryNo.trim());
+          await el('[data-view-delivery-invoice]').click();
+        }
         await step('e15-invoice-pdf-control', async () => {
-          const download = page.waitForEvent('download', { timeout: 1500 }).then(() => true, () => false);
+          const download = page.waitForEvent('download', { timeout: pass2 ? 30000 : 1500 }).catch(() => null);
           await page.getByRole('button', { name: 'Download PDF', exact: true }).click();
-          results.invoicePdfDownloadObserved = await download;
+          const file = await download;
+          results.invoicePdfDownloadObserved = Boolean(file);
+          if (pass2) assert.equal(file?.suggestedFilename(), invoice + '.pdf');
         });
       });
       await journey('f-purchasing', async () => {
@@ -193,10 +233,30 @@ try {
         await select('#wPick');
         await el('#wAdd').click();
         await step('f4-po-review', () => el('#wNext').click(), '#wCreate');
+        if (pass2) {
+          assert.match(await el('#wizBody').innerText(), /9% GST, SR/);
+          await page.evaluate(() => {
+            const adapter = window.ErpSystemData;
+            const original = adapter.create;
+            const hold = new Promise(resolve => { window.releasePurchase = resolve; });
+            adapter.create = async function (resource, ...args) {
+              if (resource === 'purchasing/purchase-orders') await hold;
+              return original.call(this, resource, ...args);
+            };
+          });
+        }
         await step('f5-po-created', async () => {
           await el('#wCreate').click();
-          if (await el('#wCreate').isVisible()) await shot('f5-po-create-pending');
+          if (pass2) {
+            await page.waitForFunction(() => document.querySelector('#wSubmitStatus')?.textContent === 'Submitting for approval…');
+            assert(await el('#wCreate').isDisabled());
+            await shot('f5-po-create-pending');
+            await page.evaluate(() => window.releasePurchase());
+          } else if (await el('#wCreate').isVisible()) {
+            await shot('f5-po-create-pending');
+          }
         }, '#viewRoot[data-screen-route="purchase-orders"] [data-list-table]');
+        if (pass2) await el('#toaster .toast').filter({ hasText: poNo }).waitFor();
         await step('f6-po-approvals', () => search('PO Approvals queue', 'po-approvals'), '[data-list-table] [data-row]');
         const pending = el('[data-list-table] [data-row]').filter({ hasText: poNo ?? 'Pending' }).first();
         await step('f7-po-detail', () => pending.click(), '[data-po-approve]');
@@ -234,6 +294,7 @@ try {
         });
       });
       await journey('i-language', async () => {
+        if (pass2) await el('#toaster .toast').last().waitFor({ state: 'detached' });
         await step('i1-language-menu', () => el('#langBtn').click(), '#langMenu [data-lang="zh"]');
         await step('i2-chinese', async () => {
           await el('#langMenu [data-lang="zh"]').click();
@@ -277,9 +338,33 @@ try {
         await page.keyboard.press('Escape');
         await el('#modalEl').waitFor({ state: 'detached' });
       });
+      if (pass2) await journey('k-malaysia-tax', async () => {
+        await page.evaluate(async () => {
+          await window.ErpSystemData.switchCompany('C-MY');
+          await window.navigate('new-purchase-order');
+        });
+        await select('#wSup');
+        await el('#wNext').click();
+        await el('#wAdd').click();
+        await el('.wPrice').fill('6');
+        await step('k-my-po-review', () => el('#wNext').click(), '#wCreate');
+        assert.match(await el('#wizBody').innerText(), /8% SST, SV/);
+        assert.match(await el('#wizBody').innerText(), /0\.48/);
+      });
     } finally {
-      await writeFile(`${directory}/measurements.json`, JSON.stringify(results, null, 2) + '\n');
-      if (phase === 'after' && (results.failures.length || results.errors.length)) process.exitCode = 1;
+      const steps = Object.entries(results.steps);
+      const summary = pass2 ? {
+        viewport: results.viewport,
+        stepCount: steps.length,
+        maxHorizontalOverflow: Math.max(0, ...steps.map(([, step]) => step.rootOverflow)),
+        invoicePdfDownloadObserved: results.invoicePdfDownloadObserved,
+        captures: (await readdir(directory)).filter(file => file.endsWith('.png')).sort(),
+        errors: results.errors,
+        failures: results.failures.map(({ journey, message }) => ({ journey, message })),
+      } : results;
+      if (pass2 && steps.some(([, step]) => step.rootOverflow > 1)) process.exitCode = 1;
+      await writeFile(`${directory}/measurements.json`, JSON.stringify(summary, null, 2) + '\n');
+      if ((phase === 'after' || pass2) && (results.failures.length || results.errors.length)) process.exitCode = 1;
       await context.close();
     }
   }

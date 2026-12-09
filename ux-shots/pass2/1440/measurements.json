@@ -1,0 +1,22 @@
+{
+  "viewport": {
+    "width": 1440,
+    "height": 900
+  },
+  "stepCount": 57,
+  "maxHorizontalOverflow": 0,
+  "invoicePdfDownloadObserved": true,
+  "captures": [
+    "d-gl-healthy.png",
+    "e10-order-draft.png",
+    "e14a-invoice-delivery.png",
+    "e6b-quotation-targets.png",
+    "f4-po-review.png",
+    "f5-po-create-pending.png",
+    "h2-staff-detail.png",
+    "i1-language-menu.png",
+    "k-my-po-review.png"
+  ],
+  "errors": [],
+  "failures": []
+}
