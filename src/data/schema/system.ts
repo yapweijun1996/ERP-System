@@ -20,6 +20,7 @@ export const appSession = pgTable('app_session', {
   impersonatedAt: timestamp('impersonated_at', { withTimezone: true }),
   masterFn: text('master_fn').notNull(),
   activeCompanyFn: text('active_company_fn').notNull().references(() => company.companyFn),
+  tenantKey: text('tenant_key'),
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
   idleExpiresAt: timestamp('idle_expires_at', { withTimezone: true }).notNull(),
   lastSeenAt: timestamp('last_seen_at', { withTimezone: true }).notNull().defaultNow(),

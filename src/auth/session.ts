@@ -20,6 +20,7 @@ export interface SessionData {
   userId: number;
   masterFn: string;
   activeCompanyFn: string;
+  tenantKey?: string;
   username: string;
   email: string | null;
   fullName: string | null;
@@ -98,6 +99,7 @@ export async function createSession(db: DB, data: NewSessionData): Promise<Creat
     userId: data.userId,
     masterFn: data.masterFn,
     activeCompanyFn: data.activeCompanyFn,
+    tenantKey: data.tenantKey ?? null,
     expiresAt,
     idleExpiresAt: new Date(now.getTime() + idleTtlMs),
     lastSeenAt: now,
@@ -122,6 +124,7 @@ export async function getSession(
       impersonatedAt: appSession.impersonatedAt,
       masterFn: appSession.masterFn,
       activeCompanyFn: appSession.activeCompanyFn,
+      tenantKey: appSession.tenantKey,
       username: appUser.username,
       email: appUser.email,
       fullName: appUser.fullName,
@@ -167,6 +170,7 @@ export async function getSession(
     userId: row.userId,
     masterFn: row.masterFn,
     activeCompanyFn: row.activeCompanyFn,
+    tenantKey: row.tenantKey ?? undefined,
     username: row.username,
     email: row.email,
     fullName: row.fullName,

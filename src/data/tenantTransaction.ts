@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import type { PgTransactionConfig } from 'drizzle-orm/pg-core';
 import type { DB } from './db';
 import type { Scope } from './repo';
+import type { TenantPlacement } from './tenantPlacement';
 
 export const MAX_LOCAL_STATEMENT_TIMEOUT_MS = 120_000;
 
@@ -31,6 +32,11 @@ export async function setTenantContext(exec: DB, scope: Scope): Promise<void> {
   await exec.execute(sql`select set_config('app.company_fn', ${scope.companyFn}, true)`);
 }
 
+export async function setTenantSearchPath(exec: DB, schema: string): Promise<void> {
+  if (!/^[a-z_][a-z0-9_]{0,62}$/.test(schema)) throw new Error('Unsafe tenant schema');
+  await exec.execute(sql.raw(`set local search_path to "${schema}", pg_catalog`));
+}
+
 /**
  * Every production business query runs inside a transaction with tenant
  * settings. PostgreSQL RLS policies read these transaction-local values;
@@ -41,8 +47,10 @@ export function withTenantTransaction<T>(
   scope: Scope,
   command: (tx: DB) => Promise<T>,
   config?: PgTransactionConfig,
+  placement?: TenantPlacement,
 ): Promise<T> {
   return db.transaction(async (tx) => {
+    if (placement) await setTenantSearchPath(tx, placement.schema);
     await setTenantContext(tx, scope);
     return command(tx);
   }, config);
