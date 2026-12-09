@@ -158,7 +158,7 @@ SCREENS['new-purchase-order'] = async function(root, params){
 
   /* ---------------- STEP 3 — review & confirm ---------------- */
   function step3(){
-    const s=sup(), t=totals();
+    const s=sup(), summary=totals();
     const rows=S.lines.map((l,i)=>`<tr><td class="lineno">${i+1}</td>
       <td class="l li-name"><b>${esc(l.name)}</b><small>${esc(l.sku)}</small></td>
       <td class="tnum">${num(l.qty)} ${esc(l.uom)}</td><td class="tnum">${money(l.price)}</td>
@@ -176,7 +176,7 @@ SCREENS['new-purchase-order'] = async function(root, params){
       <aside class="summary">
         <div class="sumcard">${totalsCard()}</div>
         <div class="sumcard"><div class="sectitle" style="margin-top:0;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);font-weight:700;margin-bottom:10px">Approval routing</div>
-          ${indicator({tone:'accent',icon:'flow',label:'Approval required',value:money0(t.total),sub:'Creates a pending approval request. The order is issued only after an authorized checker approves it.'})}
+          ${indicator({tone:'accent',icon:'flow',label:'Approval required',value:money0(summary.total),sub:'Creates a pending approval request. The order is issued only after an authorized checker approves it.'})}
         </div>
       </aside></div>`;
   }

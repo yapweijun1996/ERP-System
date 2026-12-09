@@ -2,7 +2,7 @@
 /*
  * TASK-221 procurement receiving workflow.
  *
- * The audit approves the seeded purchase order, verifies the next receive
+ * The audit creates and approves a purchase order, verifies the next receive
  * action on the approval detail, reviews warehouse/date/full line quantities,
  * posts the receipt, and checks that the goods-receipt register no longer
  * advertises unsupported partial receiving or QC controls.
@@ -93,15 +93,25 @@ async function runViewport(browser, viewport) {
         at: new Date(0).toISOString(),
       }));
     });
-    await page.goto(`${BASE_URL}/?task221-e2e=${viewport.width}#po-approvals`, {
+    await page.goto(`${BASE_URL}/?task221-e2e=${viewport.width}#new-purchase-order`, {
       waitUntil: 'domcontentloaded',
       timeout: 30000,
     });
-    await page.locator('#viewRoot[data-screen-route="po-approvals"]').waitFor({ state: 'visible', timeout: TIMEOUT });
-    const pendingRow = page.locator('[data-list-table] [data-row]').first();
+    await page.locator('#wSup').waitFor({ state: 'visible', timeout: TIMEOUT });
+    const docNo = await page.locator('#viewRoot input[readonly][value^="PO-"]').inputValue();
+    await page.locator('#wSup').selectOption({ index: 1 });
+    await page.locator('#wNext').click();
+    await page.locator('#wAdd').click();
+    await page.locator('#wNext').click();
+    await page.locator('#wCreate').waitFor({ state: 'visible', timeout: TIMEOUT });
+    assert((await page.locator('#wizBody').innerText()).includes(docNo), 'PO review lost the draft document number');
+    await page.locator('#wCreate').click();
+    await page.locator('#viewRoot[data-screen-route="purchase-orders"]').waitFor({ state: 'visible', timeout: TIMEOUT });
+    await page.evaluate(() => window.navigate('po-approvals'));
+    const pendingRow = page.locator('[data-list-table] [data-row]').filter({ hasText: docNo });
     await pendingRow.waitFor({ state: 'visible', timeout: TIMEOUT });
     const pendingRowText = await pendingRow.innerText();
-    assert(/Pending/i.test(pendingRowText), 'seeded pending purchase order was not loaded');
+    assert(/Pending/i.test(pendingRowText), 'new purchase order was not submitted for approval');
 
     await pendingRow.click();
     await page.locator('[data-po-approve]').waitFor({ state: 'visible', timeout: TIMEOUT });
