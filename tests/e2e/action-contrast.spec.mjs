@@ -237,6 +237,33 @@ async function main() {
               failures.push(`${theme}/${viewport.label}/${target.label}/disabled: treatment drifted`);
             }
           }
+          if (viewport.label === 'mobile') {
+            const palettes = await page.evaluate(() => window.ERP_COLOR_PALETTE_OPTIONS.map(palette => palette.id));
+            await page.locator('#langBtn').click();
+            const heading = page.locator('#langMenu .menu-head');
+            await heading.waitFor({ state: 'visible', timeout: TIMEOUT });
+            for (const palette of palettes) {
+              await page.evaluate(id => applyPalette(id, false), palette);
+              const foreground = await heading.evaluate(element => getComputedStyle(element).color);
+              const screenshot = await heading.screenshot({ animations: 'disabled' });
+              const background = await page.evaluate(async base64 => {
+                const image = new Image();
+                image.src = 'data:image/png;base64,' + base64;
+                await image.decode();
+                const canvas = document.createElement('canvas');
+                canvas.width = image.width;
+                canvas.height = image.height;
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(image, 0, 0);
+                const [r, g, b] = ctx.getImageData(image.width - 12, Math.floor(image.height / 2), 1, 1).data;
+                return `rgb(${r}, ${g}, ${b})`;
+              }, screenshot.toString('base64'));
+              const ratio = contrastRatio(foreground, background);
+              if (ratio < 4.5) failures.push(`${theme}/${palette}/language menu: contrast ${ratio.toFixed(3)}:1`);
+              console.log(`Language menu contrast: ${theme}/${palette} ${ratio.toFixed(3)}:1`);
+            }
+            await page.keyboard.press('Escape');
+          }
           const layout = await page.evaluate(() => ({
             documentWidth: document.documentElement.clientWidth,
             scrollWidth: document.documentElement.scrollWidth,

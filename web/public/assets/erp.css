@@ -452,7 +452,7 @@ body.auth-locked{overflow:auto;}
 .acct-role svg{width:12px;height:12px;}
 .menu-section{padding:6px;}
 .menu-section+.menu-section{border-top:1px solid var(--hairline);}
-.menu-head{font-size:calc(10.5px * var(--fs,1));text-transform:uppercase;letter-spacing:.05em;color:var(--faint);font-weight:700;padding:8px 11px 4px;display:flex;align-items:center;}
+.menu-head{font-size:calc(10.5px * var(--fs,1));text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:700;padding:8px 11px 4px;display:flex;align-items:center;}
 .menu-head .clearall{margin-left:auto;color:var(--accent);font-weight:600;text-transform:none;letter-spacing:0;font-size:calc(11.5px * var(--fs,1));}
 .menu-item{display:flex;align-items:center;gap:11px;width:100%;text-align:left;padding:9px 11px;border-radius:var(--r-s);font-size:calc(13.5px * var(--fs,1));color:var(--fg);transition:background .1s;}
 .menu-item:hover{background:var(--hairline);}
