@@ -1,3 +1,4 @@
+import { resolveWarehouseWithin } from '../inventory/warehouse';
 // Sales — confirm order: the full cross-module flow in ONE transaction.
 //   sales_order + lines → issue stock per line → invoice → balanced gl_entry.
 // Any failure (e.g. a line with insufficient stock) rolls the ENTIRE chain back: no order,
@@ -39,7 +40,7 @@ export interface ConfirmOrderInput {
 }
 export interface ConfirmDraftOrderInput {
   salesOrderId: number;
-  warehouseId: number;
+  warehouseId?: number;
 }
 
 export class PostingError extends Error {
@@ -137,7 +138,9 @@ async function postOrderWithin(
     }
   }
 
+  const warehouseIds = [...new Set(lines.map(line => line.warehouseId))];
   await exec.update(salesOrder).set({
+    warehouseId: warehouseIds.length === 1 ? warehouseIds[0] : undefined,
     status: 'confirmed',
     version: bumpVersion ? order.version + 1 : order.version,
     updatedAt: sql`now()`,
@@ -325,6 +328,7 @@ export async function confirmDraftSalesOrderWithin(
     version: salesOrder.version,
     orderDate: salesOrder.orderDate,
     currency: salesOrder.currency,
+    warehouseId: salesOrder.warehouseId,
     netAmount: salesOrder.netAmount,
     taxAmount: salesOrder.taxAmount,
     totalAmount: salesOrder.totalAmount,
@@ -373,6 +377,12 @@ export async function confirmDraftSalesOrderWithin(
     eq(salesOrderLine.orderId, order.id),
   )).orderBy(salesOrderLine.lineNo);
 
+  const stockLines = lines.filter((line) => line.lineType === 'stock');
+  const warehouseId = stockLines.length || input.warehouseId != null
+    ? await resolveWarehouseWithin(exec, scope, input.warehouseId ?? order.warehouseId)
+    : null;
+  if (stockLines.length && !warehouseId) throw new PostingError('No warehouse is available in this company');
+
   return postOrderWithin(exec, scope, {
     id: order.id,
     docNo: order.docNo,
@@ -384,11 +394,11 @@ export async function confirmDraftSalesOrderWithin(
     tax: Number(order.taxAmount),
     total: Number(order.totalAmount),
     version: order.version,
-  }, lines.filter((line) => line.lineType === 'stock').map((line) => ({
+  }, stockLines.map((line) => ({
     orderLineId: line.orderLineId,
     lineNo: line.lineNo,
     productId: Number(line.productId),
-    warehouseId: input.warehouseId,
+    warehouseId: warehouseId!,
     qty: Number(line.qty),
   })), true, lines.length);
 }

@@ -4428,6 +4428,42 @@ export const DEMO_SCHEMA_LINEAGE = {
           "count": 29
         }
       }
+    },
+    {
+      "version": 123,
+      "tag": "0123_right_roland_deschain",
+      "sqlHash": "3b4f256d053bc0a9a12628d10cfc849071641dc13b7ded587a860ba50eee74a3",
+      "structuralHash": "1999751a0cfc824aa218b76bf8f6b8294666223415d2033690f2b6cd2ba67e75",
+      "categories": {
+        "tables": {
+          "hash": "11f6e913c2bc56302b2f8c9a2c26ba08dbf1043df2a2f857c163d0be5d250cca",
+          "count": 272
+        },
+        "columns": {
+          "hash": "fae92185c9a92cc1d104f366dcea341937aab254767f0d20c585eba5bd83be74",
+          "count": 3734
+        },
+        "constraints": {
+          "hash": "f90c1601efa65f014b721c15c1519d6990aff331b669cad4f112c4d20436a815",
+          "count": 4842
+        },
+        "indexes": {
+          "hash": "53d46169366faaf5f66a11b957a8a7ef756231af313c064341d74bbeb0bb0271",
+          "count": 851
+        },
+        "sequences": {
+          "hash": "d607ec15ffea39d06ffcb024a61286817189169ac06a8289a4a2a1339c102655",
+          "count": 251
+        },
+        "triggers": {
+          "hash": "fc967c1fc3d0d62df9ad4a362eec603491702d5a4fa3d38f95a988c851882f55",
+          "count": 68
+        },
+        "functions": {
+          "hash": "d3b4f75ac34fc6b4b6c821d8778203536fef3de7b7560e2aabfb2ee3fc965b1d",
+          "count": 29
+        }
+      }
     }
   ],
   "ownedTables": [
@@ -4736,8 +4772,8 @@ export const DEMO_SCHEMA_LINEAGE = {
     "prevent_tax_evidence_fact_change()"
   ],
   "assetHashes": {
-    "erp-system-schema.sql": "1e51048cbac9cc99fbf4ed5d2aa682d593ea0735a91616ae0b67927ed891ffe5",
-    "erp-system-migrations.sql": "c15f4cc7818993f57aac641b6e6a0252563872576a9901393255e20a46eff6e0"
+    "erp-system-schema.sql": "18d6239b3affde2f3c0fa6b2d177f17ebc9c89ca8c137b11483eafc634d6e6d0",
+    "erp-system-migrations.sql": "909c2e8d0815db624f5e9811deaea5c606f9f93233385a2b63f2a932a3f2d2fd"
   },
   "legacyRoleRepair": {
     "absentSinceVersion": 73,

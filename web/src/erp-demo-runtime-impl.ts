@@ -1,3 +1,4 @@
+import { createWarehouseWithin, listDefaultWarehouseWithin } from '../../src/modules/inventory/warehouse';
 import { seedShowcaseInventoryOpening } from '../../src/demo/inventoryOpening';
 import { listStockValuationSummaryWithin, listStockValuationWithin, setInventoryCostingWithin } from '../../src/modules/inventory/valuation';
 import { readDashboardFinanceExceptions } from '../../src/modules/finance/dashboardExceptions';
@@ -1357,6 +1358,12 @@ export const erpDemoRuntime = Object.freeze({
     },
     seedShowcaseInventoryOpening(db: DemoOrm) {
       return seedShowcaseInventoryOpening(asDomainDb(db));
+    },
+    createWarehouseWithin(db: DemoOrm, scope: Scope, input: Parameters<typeof createWarehouseWithin>[2]) {
+      return createWarehouseWithin(asDomainDb(db), scope, input);
+    },
+    listDefaultWarehouseWithin(db: DemoOrm, scope: Scope, input: { cursor: number }) {
+      return listDefaultWarehouseWithin(asDomainDb(db), scope, input);
     },
     listStockValuationWithin(db: DemoOrm, scope: Scope, input: { cursor: number; limit: number }) {
       return listStockValuationWithin(asDomainDb(db), scope, input);

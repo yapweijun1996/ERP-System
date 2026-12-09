@@ -1,3 +1,4 @@
+import { createWarehouseWithin } from '../modules/inventory/warehouse';
 import type { DB } from '../data/db';
 import type { Scope } from '../data/repo';
 import {
@@ -217,6 +218,13 @@ const CREATES: Record<string, CreateDefinition> = {
     audit: 'required',
     execute(tx, scope, payload) {
       return createProductWithin(tx, scope, payload as unknown as CreateProductInput);
+    },
+  },
+  'inventory/warehouses': {
+    permission: 'inventory.track',
+    audit: 'required',
+    execute(tx, scope, payload) {
+      return createWarehouseWithin(tx, scope, payload);
     },
   },
   'inventory/bins': {

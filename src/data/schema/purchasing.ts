@@ -236,6 +236,7 @@ export const purchaseOrder = pgTable('purchase_order', {
   id: bigint('id', { mode: 'number' }).generatedAlwaysAsIdentity().primaryKey(),
   ...tenant,
   docNo: text('doc_no').notNull(),
+  warehouseId: bigint('warehouse_id', { mode: 'number' }).references(() => warehouse.id),
   supplierId: bigint('supplier_id', { mode: 'number' }).notNull().references(() => supplier.id),
   requisitionId: bigint('requisition_id', { mode: 'number' }).references(() => purchaseRequisition.id),
   supplierQuotationId: bigint('supplier_quotation_id', { mode: 'number' }).references(() => supplierQuotation.id),

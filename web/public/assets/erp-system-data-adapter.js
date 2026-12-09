@@ -37,7 +37,7 @@
   var PG_DATA_DIR = 'idb://erp-system-demo';
   var PG_IDB_NAME = '/pglite/erp-system-demo';
   var BOOT_TIMEOUT_MS = 45000;
-  var DEMO_SCHEMA_VERSION = 122;
+  var DEMO_SCHEMA_VERSION = 123;
   var DEMO_PACK_VERSION = '16';
   var DEMO_IMPERSONATOR_KEY = 'aria-demo-impersonator-email';
 
@@ -1930,6 +1930,7 @@
     'inventory/location-balances':'stock_location_balance',
     'inventory/adjustments':'inventory_adjustment',
     'inventory/transfers':'stock_transfer',
+    'inventory/transfer-lines':'stock_transfer_line',
     'warehouse/picks':'warehouse_pick',
     'warehouse/pick-lines':'warehouse_pick_line',
     'warehouse/reservations':'stock_reservation',
@@ -2168,9 +2169,11 @@
         nextCursor:notificationPage.nextCursor==null?null:String(notificationPage.nextCursor),
       }};
     }
-    if(key==='inventory/valuation'||key==='inventory/valuation-summary'||key==='sales/analytics'||key==='sales/salespeople'||key==='bi/analytics'||key==='integration/events'||key==='integration/import-jobs'||key==='purchasing/vendor-performance'||key==='purchasing/analytics'||key==='purchasing/price-variance'){
+    if(key==='inventory/warehouse-default'||key==='inventory/valuation'||key==='inventory/valuation-summary'||key==='sales/analytics'||key==='sales/salespeople'||key==='bi/analytics'||key==='integration/events'||key==='integration/import-jobs'||key==='purchasing/vendor-performance'||key==='purchasing/analytics'||key==='purchasing/price-variance'){
       query=query||{};
-      var derivedCommand=key==='inventory/valuation'
+      var derivedCommand=key==='inventory/warehouse-default'
+        ?state.runtime.commands.listDefaultWarehouseWithin
+        :key==='inventory/valuation'
         ?state.runtime.commands.listStockValuationWithin
         :key==='inventory/valuation-summary'
         ?state.runtime.commands.listStockValuationSummaryWithin
@@ -2243,6 +2246,8 @@
       'inventory/stock-movements':{refId:'ref_id'},
       'purchasing/purchase-order-lines':{orderId:'order_id'},
       'purchasing/goods-receipts':{orderId:'order_id'},
+      'inventory/transfer-lines':{transferId:'transfer_id'},
+      'inventory/valuation-layers':{movementId:'movement_id',productId:'product_id'},
       'payroll/run-lines':{runId:'run_id'},
       'finance/bank-statements':{bankAccountId:'bank_account_id'},
       'finance/bank-statement-lines':{statementId:'statement_id'},
@@ -2404,6 +2409,13 @@
       });
       await refresh();
       return {data:newActivity,meta:{}};
+    }
+    if(key==='inventory/warehouses'){
+      if(!userHasAnyPermission(['inventory.track'])) throw new Error('Permission denied');
+      var warehouseResult=await requireDemoDb().transaction(function(tx){
+        return state.runtime.commands.createWarehouseWithin(state.runtime.createOrm(tx),SCOPE,payload);
+      });
+      return {data:warehouseResult,meta:{}};
     }
     if(key==='inventory/bins'){
       var bin = await requireDemoDb().transaction(function(tx){
@@ -3415,12 +3427,12 @@
       return {data:decidedPurchaseOrder,meta:{}};
     }
     if(key==='sales/orders'&&name==='confirm'){
-      if(Number.isSafeInteger(Number(id))&&payload&&Number.isSafeInteger(payload.warehouseId)){
+      if(Number.isSafeInteger(Number(id))){
         var confirmedOrder = await requireDemoDb().transaction(function(tx){
           return state.runtime.commands.confirmDraftSalesOrderWithin(
             state.runtime.createOrm(tx), SCOPE, {
               salesOrderId:Number(id),
-              warehouseId:payload.warehouseId,
+              warehouseId:payload?.warehouseId,
             });
         });
         await refresh();
@@ -3442,7 +3454,7 @@
       return {data:decidedSalesOrder,meta:{}};
     }
     if((key==='purchasing/orders'||key==='purchasing/purchase-orders')&&name==='receive'){
-      if(payload&&Number.isSafeInteger(payload.warehouseId)){
+      if(Number.isSafeInteger(Number(id))&&payload?.docNo){
         var canonicalReceipt = await requireDemoDb().transaction(function(tx){
           return state.runtime.commands.receiveGoodsWithin(
             state.runtime.createOrm(tx), SCOPE, {

@@ -95,6 +95,7 @@ export const ACCESS_MATRIX: readonly AccessMatrixEntry[] = [
   resourceProbe('supplier-invoice', 'purchasing', 'purchasing/supplier-invoices', 'purchasing.read'),
 
   resourceProbe('stock-on-hand', 'inventory', 'inventory/stock-levels', 'inventory.read'),
+  resourceProbe('stock-transfers', 'inventory', 'inventory/transfers', 'inventory.read'),
   resourceProbe('stock-movement', 'inventory', 'inventory/stock-movements', 'inventory.read'),
   resourceProbe('work-orders', 'manufacturing', 'manufacturing/work-orders', 'manufacturing.read'),
   resourceProbe('work-order', 'manufacturing', 'manufacturing/work-orders', 'manufacturing.read'),

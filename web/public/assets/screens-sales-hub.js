@@ -173,19 +173,20 @@ async function prepareCanonicalSalesData(){
     listPage('sales/order-lines'),
     listPage('sales/invoices'),
     listPage('inventory/products'),
-    listPage('inventory/warehouses'),
+    listAllPages('inventory/warehouses'),
+    listPage('inventory/warehouse-default'),
     listPage('inventory/stock-levels'),
     listPage('sales/order-approvals'),
   ]);
   const [
-    customers,orders,orderLines,invoices,products,warehouses,stockLevels,approvals,
+    customers,orders,orderLines,invoices,products,warehouses,warehouseDefaults,stockLevels,approvals,
   ]=pages.map(page=>page.data);
   const customerById=new Map(customers.map(row=>[row.id,row]));
   const orderById=new Map(orders.map(row=>[row.id,row]));
   const productById=new Map(products.map(row=>[row.id,row]));
   const invoiceByOrderId=new Map(invoices.map(row=>[row.orderId,row]));
   const approvalByOrderId=new Map(approvals.map(row=>[row.orderId,row]));
-  const defaultWarehouseResource=warehouses.find(row=>row.code==='WH-SALES')||warehouses[0]||null;
+  const defaultWarehouseResource=warehouses.find(row=>row.id===warehouseDefaults[0]?.id)||warehouses[0]||null;
   const onHandByProduct=new Map();
   const onHandByProductWarehouse=new Map();
   stockLevels.forEach(row=>{
@@ -212,7 +213,7 @@ async function prepareCanonicalSalesData(){
       price:salesNumber(row.unitPrice),
       disc:0,
       avail:defaultWarehouseResource
-        ?(onHandByProductWarehouse.get(`${row.productId}:${defaultWarehouseResource.id}`)||0)
+        ?(onHandByProductWarehouse.get(`${row.productId}:${orderById.get(row.orderId)?.warehouseId??defaultWarehouseResource.id}`)||0)
         :0,
       taxCode:row.taxCode,
       taxRate:salesNumber(row.taxRate)/100,
@@ -298,6 +299,7 @@ async function prepareCanonicalSalesData(){
   const defaultWarehouse=DB.salesWarehouses.find(row=>row.id===defaultWarehouseResource?.id)
     ||DB.salesWarehouses[0]||null;
   DB.salesOrders.forEach(row=>{
+    const location=DB.salesWarehouses.find(item=>item.id===orderById.get(row.id)?.warehouseId)||defaultWarehouse;
     const customer=customerViewById.get(row.customerId)||{
       id:row.customerId,name:row.cust,code:row.custCode,terms:'—',
       limit:null,balance:0,overdue:0,
@@ -315,8 +317,8 @@ async function prepareCanonicalSalesData(){
       rawStatus:row.rawStatus,
       approvalStatus:row.approvalStatus,
       owner:row.owner,
-      warehouse:defaultWarehouse?`${defaultWarehouse.code} · ${defaultWarehouse.name}`:'—',
-      warehouseId:defaultWarehouse&&defaultWarehouse.id,
+      warehouse:location?`${location.code} · ${location.name}`:'—',
+      warehouseId:location?.id,
       currency:row.currency,
       rate:1,
       terms:customer.terms||'—',

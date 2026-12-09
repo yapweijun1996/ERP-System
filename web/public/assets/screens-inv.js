@@ -8,6 +8,7 @@ const INVENTORY_SECTIONS = [
   { route:'item-master', labelKey:'inv.nav.items', icon:'tag' },
   { route:'stock-movement', labelKey:'inv.nav.movements', icon:'history' },
   { route:'inv-valuation', labelKey:'inv.nav.valuation', icon:'chart' },
+  { route:'stock-transfers', labelKey:'route.stock-transfers', icon:'transfer' },
 ];
 const INVENTORY_ALIAS = { 'new-item':'item-master', 'new-stock-adjustment':'stock-movement' };
 
@@ -69,16 +70,20 @@ async function prepareCanonicalInventoryData(){
   const pages=await Promise.all([
     listPage('inventory/products'),
     listPage('inventory/warehouses'),
-    listPage('inventory/stock-levels'),
+    listAllPages('inventory/stock-levels'),
     listPage('inventory/stock-movements'),
-    listPage('inventory/bins'),
-    listPage('inventory/location-balances'),
+    listAllPages('inventory/bins'),
+    listAllPages('inventory/location-balances'),
   ]);
   const [products,warehouses,levels,movements,bins,locationBalances]=pages.map(page=>page.data);
   const warehouseById=new Map(warehouses.map(row=>[row.id,row]));
   const binById=new Map(bins.map(row=>[row.id,row]));
   const onHandByProduct=new Map();
+  const warehousesByProduct=new Map();
   levels.forEach(row=>{
+    const locations=warehousesByProduct.get(row.productId)||[];
+    locations.push([warehouseById.get(row.warehouseId)?.code||'—',inventoryNumber(row.qty)]);
+    warehousesByProduct.set(row.productId,locations);
     onHandByProduct.set(
       row.productId,
       (onHandByProduct.get(row.productId)||0)+inventoryNumber(row.qty),
@@ -116,6 +121,7 @@ async function prepareCanonicalInventoryData(){
       trackingType:row.trackingType||'none',
       status:onHand>0?'In stock':'No stock',
       bins:binsByProduct.get(row.id)||[],
+      warehouses:warehousesByProduct.get(row.id)||[],
     };
   });
 
@@ -220,9 +226,11 @@ SCREENS['stock-on-hand'] = async function(root){
     }
     if(tabName==='locations'){
       const sum=it.bins.reduce((s,b)=>s+b[1],0);
-      return `<div class="card">${it.bins.length?it.bins.map(b=>`<div class="field"><span class="k mono">${esc(b[0])}</span><span class="v tnum">${num(b[1])} ${esc(it.uom)}</span></div>`).join(''):`<div style="color:var(--muted);font-size:13px">${esc(t('inv.nobins'))}</div>`}
+      const positions=(it.warehouses||[]).map(([warehouse,qty])=>`<div class="field"><span class="k">${esc(warehouse)}</span><b class="v tnum">${num(qty)} ${esc(it.uom)}</b></div>`).join('');
+      return `<div class="sectitle">${esc(t('common.warehouse'))}</div><div class="card">${positions||'—'}</div>
+        <div class="sectitle">${esc(t('inv.tab.locations'))}</div><div class="card">${it.bins.length?it.bins.map(b=>`<div class="field"><span class="k mono">${esc(b[0])}</span><span class="v tnum">${num(b[1])} ${esc(it.uom)}</span></div>`).join(''):`<div style="color:var(--muted);font-size:13px">${esc(t('inv.nobins'))}</div>`}
         ${it.bins.length?`<div class="field" style="border-top:2px solid var(--border);margin-top:4px"><span class="k"><b>${esc(t('inv.totalbins'))}</b></span><span class="v tnum"><b>${num(sum)} ${esc(it.uom)}</b> ${sum===it.onHand?cap(t('inv.reconciled'),'ok'):cap(t('inv.mismatch'),'warn')}</span></div>`:''}</div>
-        <div style="margin-top:12px">${btn(t('inv.movebins'),{icon:'transfer',cls:'soft'})} ${btn(t('inv.cyclecount'),{icon:'count',cls:'soft',attrs:'onclick="toast(\'Cycle count task created\',\'ok\')"'})}</div>`;
+        <div style="margin-top:12px">${btn(t('route.stock-transfers'),{icon:'transfer',cls:'soft',attrs:'onclick="navigate(\'stock-transfers\')"'})} ${btn(t('inv.cyclecount'),{icon:'count',cls:'soft',attrs:'onclick="toast(\'Cycle count task created\',\'ok\')"'})}</div>`;
     }
     const events=itemMovements.slice().reverse().map(row=>({
       kind:row.qty<0?'sub':'add',
@@ -722,4 +730,101 @@ SCREENS['inv-valuation'] = async function(root){
     ],
     empty:{icon:'box',title:t('inv.cost.empty')},
   });
+};
+
+SCREENS['stock-transfers'] = async function(root){
+  const [{data:transfers},{data:warehouses},{data:products},{data:bins},{data:lots},{data:serials},{data:lines}]=await Promise.all([
+    listAllPages('inventory/transfers'),listAllPages('inventory/warehouses'),listAllPages('inventory/products'),
+    listAllPages('inventory/bins'),listAllPages('inventory/lots'),listAllPages('inventory/serials'),
+    listAllPages('inventory/transfer-lines'),
+  ]);
+  const warehouseById=new Map(warehouses.map(row=>[row.id,row]));
+  const productById=new Map(products.map(row=>[row.id,row]));
+  const warehouseLabel=id=>warehouseById.get(id)?.code||'—';
+  const selectOptions=(rows,label)=>rows.map(row=>({value:String(row.id),label:label(row)}));
+  const warehouseChoices=selectOptions(warehouses,row=>`${row.code} · ${row.name}`);
+  const binChoices=selectOptions(bins.filter(row=>row.isActive),row=>`${warehouseLabel(row.warehouseId)} / ${row.code}`);
+  const optionalChoices=choices=>[{value:'',label:t('inv.warehouse.default')},...choices];
+  const canTransfer=userHasAnyPermission(['inventory.transfer']);
+  const canTrack=userHasAnyPermission(['inventory.track']);
+  const reload=()=>SCREENS['stock-transfers'](root);
+  const editor=(title,fields,values,resource,payload)=>{
+    MasterDataEditor.open({
+      title:t(title),fields,values,saveLabel:t('inv.warehouse.save'),cancelLabel:t('common.cancel'),
+      errorMessage:t('inv.warehouse.saveError'),
+      onSave:input=>window.ErpSystemData.create(resource,payload(input),crypto.randomUUID()),
+      onSaved:reload,
+    });
+  };
+  const select=(key,label,options,required=true)=>({key,label:t(label),type:'select',options,required});
+  function newTransfer(){
+    editor('inv.transfer.new',[
+      select('from','inv.transfer.from',warehouseChoices),select('to','inv.transfer.to',warehouseChoices),
+      select('productId','inv.col.item',selectOptions(products,row=>`${row.sku} · ${row.name}`)),
+      {key:'qty',label:t('inv.col.onhand'),type:'number',min:0.0001,step:0.0001,required:true},
+      select('fromBin','inv.transfer.fromBin',optionalChoices(binChoices),false),
+      select('toBin','inv.transfer.toBin',optionalChoices(binChoices),false),
+      select('lotId','inv.transfer.lot',optionalChoices(selectOptions(lots,row=>`${productById.get(row.productId)?.sku||''} · ${row.lotNo}`)),false),
+      select('serialId','inv.transfer.serial',optionalChoices(selectOptions(serials,row=>`${productById.get(row.productId)?.sku||''} · ${row.serialNo}`)),false),
+    ],{from:String(warehouses[0]?.id||''),to:String(warehouses[1]?.id||''),qty:'1'},'inventory/transfers',input=>({
+      docNo:`TRF-${crypto.randomUUID().slice(0,8).toUpperCase()}`,
+      transferDate:workingPeriodEndDate(),fromWarehouseId:Number(input.from),toWarehouseId:Number(input.to),
+      lines:[{productId:Number(input.productId),qty:input.qty,fromBinId:Number(input.fromBin)||null,
+        toBinId:Number(input.toBin)||null,lotId:Number(input.lotId)||null,serialId:Number(input.serialId)||null}],
+    }));
+  }
+  function newWarehouse(){
+    editor('inv.warehouse.new',[
+      {key:'code',label:t('inv.warehouse.code'),required:true,maxLength:40},
+      {key:'name',label:t('inv.warehouse.name'),required:true,maxLength:120},
+    ],{},'inventory/warehouses',input=>input);
+  }
+  function newLocation(){
+    editor('inv.warehouse.newBin',[
+      select('warehouseId','common.warehouse',warehouseChoices),
+      {key:'code',label:t('inv.warehouse.code'),required:true},
+      {key:'name',label:t('inv.warehouse.name'),required:true},
+    ],{},'inventory/bins',input=>({...input,warehouseId:Number(input.warehouseId)}));
+  }
+  const linesByTransfer=new Map();
+  for(const line of lines){
+    const items=linesByTransfer.get(line.transferId)||[];
+    items.push(`${productById.get(line.productId)?.sku||''} × ${num(Number(line.qty))}`);
+    linesByTransfer.set(line.transferId,items);
+  }
+  transactionListPage(root,{
+    module:'inventory',route:'stock-transfers',title:t('route.stock-transfers'),
+    rows:transfers,rowId:row=>row.id,rowAction:null,
+    primaryAction:canTransfer?{label:t('inv.transfer.new'),onClick:newTransfer,disabled:warehouses.length<2||!products.length}:null,
+    toolbarContent:canTrack?[
+      btn(t('inv.warehouse.new'),{icon:'plus',cls:'soft',attrs:'data-create-warehouse'}),
+      warehouses.length?btn(t('inv.warehouse.newBin'),{icon:'plus',cls:'soft',attrs:'data-create-warehouse-bin'}):'',
+    ].join(''):'',
+    filters:[['all',t('common.all')],['draft',t('inv.transfer.draft')],['completed',t('inv.transfer.done')]],
+    filterFn:(row,status)=>row.status===status,
+    columns:[
+      {label:t('inv.transfer.number'),sticky:true,render:row=>`<b class="docnum">${esc(row.docNo)}</b>`},
+      {label:t('inv.transfer.from'),render:row=>esc(warehouseLabel(row.fromWarehouseId))},
+      {label:t('inv.transfer.to'),render:row=>esc(warehouseLabel(row.toWarehouseId))},
+      {label:t('inv.col.item'),render:row=>esc((linesByTransfer.get(row.id)||[]).join(', '))},
+      {label:t('inv.transfer.status'),render:row=>esc(t('inv.transfer.'+(row.status==='completed'?'done':row.status)))},
+      {label:t('inv.transfer.action'),render:row=>canTransfer&&row.status==='draft'
+        ?btn(t('inv.transfer.complete'),{icon:'check',cls:'soft',attrs:`data-complete-transfer="${row.id}"`}):'—'},
+    ],
+    empty:{icon:'transfer',title:t('inv.transfer.empty')},
+    afterRender:()=>{
+      const body=root.querySelector('[data-list-route=stock-transfers]');
+      if(body) body.onclick=onClick;
+    },
+  });
+  function onClick(event){
+    const button=event.target.closest('[data-create-warehouse],[data-create-warehouse-bin],[data-complete-transfer]');
+    if(!button) return;
+    if(button.hasAttribute('data-create-warehouse')){newWarehouse();return;}
+    if(button.hasAttribute('data-create-warehouse-bin')){newLocation();return;}
+    button.disabled=true;
+    const id=Number(button.dataset.completeTransfer);
+    window.ErpSystemData.action('inventory/transfers',id,'complete',{},`inventory-transfer-${id}`)
+      .then(reload).catch(()=>{button.disabled=false;toast(t('inv.transfer.completeError'),'danger');});
+  }
 };

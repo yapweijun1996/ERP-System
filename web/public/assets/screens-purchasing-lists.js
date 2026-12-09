@@ -772,7 +772,7 @@ function openPurchaseOrderReceiveModal(order,{onSuccess}={}){
   const receivedDate=typeof workingBusinessDate==='function'
     ?workingBusinessDate():new Date().toISOString().slice(0,10);
   const docNo=`GR-PO-${order.id}`;
-  const warehouseOptions=warehouses.map((location,index)=>`<option value="${esc(String(location.id))}" ${index===0?'selected':''}>${esc(location.code)} · ${esc(location.name)}</option>`).join('');
+  const warehouseOptions=warehouseOptionsHtml(warehouses,order.warehouseId??DB.purchasingDefaultWarehouseId);
   const lineRows=lines.map(line=>`<tr><td class="l"><b>${esc(line.name)}</b><small>${esc(line.sku)} · ${esc(line.uom)}</small></td><td class="tnum"><b>${num(line.qty)}</b> ${esc(line.uom)}</td></tr>`).join('');
   appModal({
     icon:'receive',title:c('title'),width:'min(720px, calc(100vw - 24px))',body:`

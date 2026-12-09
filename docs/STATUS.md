@@ -7,6 +7,10 @@ clear GRNI for valued receipts. The reconciliation explicitly reports historical
 differences on retained Demo databases.
 
 
+TASK-286 adds persisted PO/SO warehouse selection, warehouse and location
+creation, and a transfer register. Existing receipt and confirmation workflows
+default to the document warehouse, with the Company default as a fallback.
+
 ## Pomelo satellite (EPIC-070)
 
 TASK-267 implements Pomelo sign-in, per-company database routing, canonical migrations

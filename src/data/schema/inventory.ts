@@ -248,6 +248,10 @@ export const stockTransferLine = pgTable('stock_transfer_line', {
   transferId: bigint('transfer_id', { mode: 'number' }).notNull().references(() => stockTransfer.id),
   lineNo: integer('line_no').notNull(),
   productId: bigint('product_id', { mode: 'number' }).notNull().references(() => product.id),
+  fromBinId: bigint('from_bin_id', { mode: 'number' }).references(() => warehouseBin.id),
+  toBinId: bigint('to_bin_id', { mode: 'number' }).references(() => warehouseBin.id),
+  lotId: bigint('lot_id', { mode: 'number' }).references(() => inventoryLot.id),
+  serialId: bigint('serial_id', { mode: 'number' }).references(() => inventorySerial.id),
   qty: numeric('qty', { precision: 18, scale: 4 }).notNull(),
   ...timestamps,
 }, (t) => [

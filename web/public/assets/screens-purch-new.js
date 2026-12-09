@@ -18,7 +18,7 @@ SCREENS['new-purchase-order'] = async function(root, params){
   const S={ step:0, reached:0,
     supplier:(params&&params.supplier)||'', orderDate:TODAY,
     requisitionId:(params&&params.requisitionId)?Number(params.requisitionId):null,
-    projectId:null, taxRule:null, submitting:false,
+    projectId:null, warehouseId:DB.purchasingDefaultWarehouseId, taxRule:null, submitting:false,
     lines:[] /* {sku,name,uom,qty,price} */ };
   const sourceReq=S.requisitionId?(DB.purchaseReqs||[]).find(r=>r.id===S.requisitionId):null;
 
@@ -60,7 +60,8 @@ SCREENS['new-purchase-order'] = async function(root, params){
           <div class="fld" style="margin-top:12px"><span>Project (optional)</span>
             <select id="wProject"><option value="">No project</option>
               ${DB.projects.map(p=>`<option value="${p.id}" ${p.id===S.projectId?'selected':''}>${esc(p.no)} · ${esc(p.name)}</option>`).join('')}</select></div>
-          <div style="margin-top:12px;color:var(--muted);font-size:12.5px">Warehouse, receipt date and tracking details are recorded when goods are received.</div>
+          <label class="fld" style="margin-top:12px"><span>${esc(t('common.warehouse'))}</span>
+            <select id="wWarehouse">${warehouseOptionsHtml(DB.purchasingWarehouses||[],S.warehouseId)}</select></label>
         </div>
       </div>
     </div>
@@ -75,6 +76,8 @@ SCREENS['new-purchase-order'] = async function(root, params){
       S.reached=0;
       render();
     });
+    const warehouse=$('#wWarehouse');
+    warehouse.addEventListener('change',()=>{ S.warehouseId=Number(warehouse.value)||null; });
     const pr=$('#wProject'); pr&&pr.addEventListener('change',()=>{ S.projectId=pr.value?Number(pr.value):null; });
   }
 
@@ -259,6 +262,7 @@ SCREENS['new-purchase-order'] = async function(root, params){
         const response=await adapter.create('purchasing/purchase-orders',{
           docNo:poDocNo,
           supplierId:s.id,
+          warehouseId:S.warehouseId,
           orderDate:S.orderDate,
           currency:DB.company.currency,
           requisitionId:S.requisitionId,

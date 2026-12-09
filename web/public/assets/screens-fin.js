@@ -222,7 +222,9 @@ SCREENS['sales-order'] = async function(root, params){
         <div class="dm"><small>${esc(t('common.customer'))}</small><div class="partner">${profileAvatar({name:c.name,cls:'pav',size:26})}<b>${esc(c.name)}</b></div></div>
         <div class="dm"><small>${esc(t('so.col.date'))}</small><b>${esc(d.date)}</b></div>
         <div class="dm"><small>${esc(t('so.col.deliver'))}</small><b>${esc(d.deliver)}</b></div>
-        <div class="dm"><small>${esc(t('common.warehouse'))}</small><b>${esc(d.warehouse)}</b></div>
+        <div class="dm">${canConfirm&&d.lines.some(line=>line.productId)&&DB.salesWarehouses?.length
+          ?`<label class="fld"><span>${esc(t('common.warehouse'))}</span><select data-so-warehouse>${warehouseOptionsHtml(DB.salesWarehouses,d.warehouseId)}</select></label>`
+          :`<small>${esc(t('common.warehouse'))}</small><b>${esc(d.warehouse)}</b>`}</div>
         <div class="dm"><small>${esc(t('doc.terms'))}</small><b>${esc(d.terms)} · ${esc(d.currency)}</b></div>
       </div>
       <div class="docaddr">
@@ -325,12 +327,12 @@ SCREENS['sales-order'] = async function(root, params){
     if(!(window.ErpSystemData&&window.ErpSystemData.action)){ toast(copy.adapterMissing,'warn'); return; }
     confirmBtn.disabled=true; confirmBtn.querySelector('span')&&(confirmBtn.querySelector('span').textContent=copy.confirming);
     try{
-      if(!Number.isSafeInteger(d.warehouseId)) throw new Error(copy.noWarehouse);
+      const warehouseId=Number(root.querySelector('[data-so-warehouse]')?.value)||d.warehouseId;
       const response=await window.ErpSystemData.action(
         'sales/orders',
         d.id,
         'confirm',
-        {warehouseId:d.warehouseId},
+        warehouseId?{warehouseId}:{},
         'sales-confirm-'+d.id,
       );
       const res=response.data;

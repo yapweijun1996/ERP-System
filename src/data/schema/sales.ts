@@ -25,6 +25,7 @@ export const salesOrder = pgTable('sales_order', {
   id: bigint('id', { mode: 'number' }).generatedAlwaysAsIdentity().primaryKey(),
   ...tenant,
   docNo: text('doc_no').notNull(),
+  warehouseId: bigint('warehouse_id', { mode: 'number' }).references(() => warehouse.id),
   customerId: bigint('customer_id', { mode: 'number' }).notNull().references(() => customer.id),
   // Immutable commercial owner snapshot. Customer ownership can change after
   // an order is booked, but historical revenue/commission attribution cannot.

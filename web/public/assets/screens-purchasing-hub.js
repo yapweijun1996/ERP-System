@@ -104,7 +104,8 @@ async function prepareCanonicalPurchasingData(){
     listPage('purchasing/supplier-invoices'),
     listPage('inventory/products'),
     listPage('inventory/stock-levels'),
-    listPage('inventory/warehouses'),
+    listAllPages('inventory/warehouses'),
+    listPage('inventory/warehouse-default'),
     listPage('purchasing/purchase-requisitions'),
     listPage('purchasing/purchase-requisition-lines'),
     listPage('purchasing/rfqs'),
@@ -127,7 +128,7 @@ async function prepareCanonicalPurchasingData(){
   ]);
   const [
     suppliers,purchaseOrders,purchaseOrderLines,goodsReceipts,supplierInvoices,
-    products,stockLevels,warehouses,purchaseRequisitions,purchaseRequisitionLines,
+    products,stockLevels,warehouses,warehouseDefaults,purchaseRequisitions,purchaseRequisitionLines,
     purchaseRfqs,purchaseRfqLines,purchaseRfqSuppliers,supplierQuotations,supplierQuotationLines,
     purchaseReturns,purchaseReturnLines,supplierCreditNotes,supplierCreditNoteLines,supplierDebitNotes,
     inventoryBins,inventoryLots,inventorySerials,locationBalances,landedCosts,landedCostLines,
@@ -165,6 +166,7 @@ async function prepareCanonicalPurchasingData(){
     );
   });
 
+  DB.purchasingDefaultWarehouseId=warehouseDefaults[0]?.id;
   DB.purchasingWarehouses=warehouses.map(row=>({
     id:row.id,code:row.code,name:row.name,
   }));
@@ -215,6 +217,8 @@ async function prepareCanonicalPurchasingData(){
       supp:supplier.name||`Supplier #${row.supplierId}`,
       suppCode:supplier.code||'—',
       supplierId:row.supplierId,
+      warehouseId:row.warehouseId,
+      warehouse:warehouseById.get(row.warehouseId)?.code,
       date:dateValue(row.orderDate),
       expect:dateValue(row.orderDate),
       status:PO_STATUS_UI[row.status]||row.status,

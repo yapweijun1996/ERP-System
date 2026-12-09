@@ -1,3 +1,4 @@
+import { resolveWarehouseWithin } from '../inventory/warehouse';
 // Sales — create an approval-gated order in one transaction. Creation is a
 // commercial-document event only: it writes the order, immutable tax snapshots
 // and one approval request, but never stock, invoice or GL rows. The existing
@@ -35,6 +36,7 @@ export interface CreateSalesOrderLineInput {
 export interface CreateSalesOrderInput {
   docNo: string;
   customerId: number;
+  warehouseId?: number | null;
   orderDate: string;
   currency: string;
   lines: CreateSalesOrderLineInput[];
@@ -134,11 +136,13 @@ export async function createSalesOrderWithin(
   }
   const productById = new Map(productRows.map((row) => [row.id, row]));
 
+  const warehouseId = await resolveWarehouseWithin(exec, scope, input.warehouseId);
   const [order] = await exec.insert(salesOrder).values({
     masterFn: scope.masterFn,
     companyFn: scope.companyFn,
     docNo,
     customerId: buyer.id,
+    warehouseId,
     salespersonUserId: buyer.salespersonUserId,
     status: 'pending_approval',
     orderDate: input.orderDate,

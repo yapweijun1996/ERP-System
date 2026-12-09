@@ -245,15 +245,14 @@ export async function allocateLandedCostWithin(exec: DB, scope: Scope, landedCos
   const inventoryId = capitalized.gt(0) ? await accountId(exec, scope, '1400') : null;
   const accrualId = await accountId(exec, scope, '2300');
   await exec.insert(glEntry).values([
-    {
-      masterFn: scope.masterFn,
-      companyFn: scope.companyFn,
-      journalRef: header.docNo,
-      accountId: inventoryId,
-      debit: header.totalAddedCost,
-      credit: '0',
-      memo: 'Capitalized landed cost',
-    },
+    ...(inventoryId ? [{
+      ...scope, journalRef: header.docNo, accountId: inventoryId,
+      debit: capitalized.toFixed(2), credit: '0', memo: 'Capitalized landed cost',
+    }] : []),
+    ...(!capitalized.eq(header.totalAddedCost) ? [{
+      ...scope, journalRef: header.docNo, accountId: await valuationAccountWithin(exec, scope, '5800'),
+      debit: lineTotal.minus(capitalized).toFixed(2), credit: '0', memo: 'Standard cost landed expense',
+    }] : []),
     {
       masterFn: scope.masterFn,
       companyFn: scope.companyFn,

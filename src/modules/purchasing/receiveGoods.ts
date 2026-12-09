@@ -1,3 +1,4 @@
+import { resolveWarehouseWithin } from '../inventory/warehouse';
 // Purchasing — receive goods: the purchasing-side mirror of inventory/stock.ts's
 // issueStockWithin, but incrementing instead of decrementing. Receives EVERY line of
 // a purchase order in one transaction (mirrors confirmOrder.ts's all-lines-at-once
@@ -15,7 +16,6 @@ import {
   goodsReceipt,
   purchaseOrder,
   purchaseOrderLine,
-  warehouse,
 } from '../../data/schema';
 import { InvalidPurchaseOrderStateError, PostingError } from './errors';
 import { resolveTaxPostingProfile } from '../localization/tax';
@@ -23,14 +23,14 @@ import { receiveStockWithin } from '../inventory/stock';
 
 export interface ReceiveGoodsInput {
   purchaseOrderId: number;
-  warehouseId: number;
+  warehouseId?: number;
   docNo: string;
   receivedDate: string; // YYYY-MM-DD
 }
 
 export async function receiveGoodsWithin(exec: DB, scope: Scope, input: ReceiveGoodsInput) {
   const [order] = await exec
-    .select({ id: purchaseOrder.id, status: purchaseOrder.status })
+    .select({ id: purchaseOrder.id, status: purchaseOrder.status, warehouseId: purchaseOrder.warehouseId })
     .from(purchaseOrder)
     .where(and(
       eq(purchaseOrder.masterFn, scope.masterFn),
@@ -45,14 +45,8 @@ export async function receiveGoodsWithin(exec: DB, scope: Scope, input: ReceiveG
       `Purchase order ${input.purchaseOrderId} is '${order.status}', not 'open' — cannot receive goods twice`,
     ); // → ROLLBACK
   }
-  const [location] = await exec.select({ id: warehouse.id }).from(warehouse).where(and(
-    eq(warehouse.masterFn, scope.masterFn),
-    eq(warehouse.companyFn, scope.companyFn),
-    eq(warehouse.id, input.warehouseId),
-  ));
-  if (!location) {
-    throw new PostingError(`Warehouse ${input.warehouseId} is not available in this company`);
-  }
+  const warehouseId = await resolveWarehouseWithin(exec, scope, input.warehouseId ?? order.warehouseId);
+  if (!warehouseId) throw new PostingError('No warehouse is available in this company');
 
   const lines = await exec
     .select({
@@ -76,7 +70,7 @@ export async function receiveGoodsWithin(exec: DB, scope: Scope, input: ReceiveG
 
   const [receipt] = await exec.insert(goodsReceipt).values({
     masterFn: scope.masterFn, companyFn: scope.companyFn,
-    docNo: input.docNo, orderId: order.id, warehouseId: input.warehouseId,
+    docNo: input.docNo, orderId: order.id, warehouseId,
     receivedDate: input.receivedDate,
   }).returning({ id: goodsReceipt.id });
 
@@ -91,7 +85,7 @@ export async function receiveGoodsWithin(exec: DB, scope: Scope, input: ReceiveG
     const acquisitionValue = new Decimal(ln.netAmount).plus(tax?.nonRecoverableTax ?? 0);
     const received = await receiveStockWithin(exec, scope, {
       productId: ln.productId,
-      warehouseId: input.warehouseId,
+      warehouseId,
       qty: Number(ln.qty),
       valuation: { acquisitionValue, offset: '2115', journalRef: input.docNo },
       refType: 'goods_receipt',

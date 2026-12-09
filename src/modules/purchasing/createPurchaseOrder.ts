@@ -1,3 +1,4 @@
+import { resolveWarehouseWithin } from '../inventory/warehouse';
 // Purchasing — create a purchase order: header + lines, effective-dated tax snapshot
 // per line, in ONE transaction. No stock or GL impact yet — a PO is a commitment
 // document; those happen later at receiveGoods.ts (stock) and
@@ -48,6 +49,7 @@ export interface PurchaseOrderLineInput {
 export interface CreatePurchaseOrderInput {
   docNo: string;
   supplierId: number;
+  warehouseId?: number | null;
   orderDate: string; // YYYY-MM-DD
   currency: string;
   lines: PurchaseOrderLineInput[];
@@ -176,9 +178,10 @@ export async function createPurchaseOrderWithin(exec: DB, scope: Scope, input: C
     supplierQuotationId = quoteRow.id;
   }
 
+  const warehouseId = await resolveWarehouseWithin(exec, scope, input.warehouseId);
   const [order] = await exec.insert(purchaseOrder).values({
     masterFn: scope.masterFn, companyFn: scope.companyFn,
-    docNo: input.docNo, supplierId: input.supplierId, requisitionId, supplierQuotationId, projectId,
+    docNo: input.docNo, supplierId: input.supplierId, requisitionId, supplierQuotationId, projectId, warehouseId,
     status: 'pending_approval', orderDate: input.orderDate, currency: input.currency,
   }).returning({ id: purchaseOrder.id });
 

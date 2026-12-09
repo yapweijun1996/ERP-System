@@ -9,6 +9,7 @@ import {
   warehouse,
 } from '../../data/schema';
 import { fixedString, fixedUnits } from './decimal';
+import { resolveTrackingWithin } from './tracking';
 import { issueStockWithin, receiveStockWithin } from './stock';
 
 export class StockTransferValidationError extends Error {
@@ -31,7 +32,10 @@ export interface CreateStockTransferInput {
   toWarehouseId: number;
   transferDate: string;
   reference?: string | null;
-  lines: Array<{ productId: number; qty: string | number }>;
+  lines: Array<{
+    productId: number; qty: string | number; fromBinId?: number | null; toBinId?: number | null;
+    lotId?: number | null; serialId?: number | null;
+  }>;
 }
 
 export async function createStockTransferWithin(
@@ -83,6 +87,17 @@ export async function createStockTransferWithin(
     throw new StockTransferValidationError('Every product must exist in this company');
   }
 
+  for (const line of input.lines) {
+    const selection = { productId: line.productId, qty: Number(line.qty), lotId: line.lotId, serialId: line.serialId };
+    await resolveTrackingWithin(exec, scope, {
+      ...selection, warehouseId: input.fromWarehouseId, direction: 'out', binId: line.fromBinId,
+    });
+    await resolveTrackingWithin(exec, scope, {
+      ...selection, warehouseId: input.toWarehouseId, direction: 'in', binId: line.toBinId,
+      serialTransferDraft: true,
+    });
+  }
+
   const [header] = await exec.insert(stockTransfer).values({
     masterFn: scope.masterFn,
     companyFn: scope.companyFn,
@@ -104,6 +119,7 @@ export async function createStockTransferWithin(
     lineNo: index + 1,
     productId: line.productId,
     qty: fixedString(fixedUnits(line.qty)),
+    fromBinId: line.fromBinId, toBinId: line.toBinId, lotId: line.lotId, serialId: line.serialId,
   })));
   return { ...header, lines: input.lines.length };
 }
@@ -130,6 +146,8 @@ export async function completeStockTransferWithin(exec: DB, scope: Scope, transf
   const lines = await exec.select({
     productId: stockTransferLine.productId,
     qty: stockTransferLine.qty,
+    fromBinId: stockTransferLine.fromBinId, toBinId: stockTransferLine.toBinId,
+    lotId: stockTransferLine.lotId, serialId: stockTransferLine.serialId,
   }).from(stockTransferLine).where(and(
     eq(stockTransferLine.masterFn, scope.masterFn),
     eq(stockTransferLine.companyFn, scope.companyFn),
@@ -144,6 +162,7 @@ export async function completeStockTransferWithin(exec: DB, scope: Scope, transf
     const out = await issueStockWithin(exec, scope, {
       productId: line.productId,
       warehouseId: header.fromWarehouseId,
+      binId: line.fromBinId, lotId: line.lotId, serialId: line.serialId,
       qty,
       refType: 'stock_transfer',
       refId: header.id,
@@ -152,6 +171,7 @@ export async function completeStockTransferWithin(exec: DB, scope: Scope, transf
     const inbound = await receiveStockWithin(exec, scope, {
       productId: line.productId,
       warehouseId: header.toWarehouseId,
+      binId: line.toBinId, lotId: line.lotId, serialId: line.serialId,
       qty,
       valuation: { carriedValue: new Decimal(out.value).neg() },
       refType: 'stock_transfer',

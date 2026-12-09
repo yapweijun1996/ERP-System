@@ -194,6 +194,7 @@ export async function receiveStockWithin(exec: DB, scope: Scope, args: ReceiveAr
   const tracking = await resolveTrackingWithin(exec, scope, {
     ...args,
     direction: 'in',
+    serialReentry: args.refType === 'stock_transfer' || args.refType === 'sales_return',
   });
   if (tracking.trackingType === 'none') {
     await seedLegacyUntrackedLocation(exec, scope, {

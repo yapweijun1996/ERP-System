@@ -17,9 +17,9 @@ export class InventoryTrackingError extends Error {
 }
 
 export interface TrackingSelection {
-  binId?: number;
-  lotId?: number;
-  serialId?: number;
+  binId?: number | null;
+  lotId?: number | null;
+  serialId?: number | null;
 }
 
 export interface ResolvedTracking {
@@ -65,7 +65,7 @@ async function resolveBin(
   exec: DB,
   scope: Scope,
   warehouseId: number,
-  binId?: number,
+  binId?: number | null,
 ): Promise<number> {
   if (binId == null) return ensureDefaultBinWithin(exec, scope, warehouseId);
   if (!Number.isSafeInteger(binId) || binId <= 0) {
@@ -90,6 +90,8 @@ export async function resolveTrackingWithin(
     warehouseId: number;
     qty: number;
     direction: 'in' | 'out';
+    serialReentry?: boolean;
+    serialTransferDraft?: boolean;
   } & TrackingSelection,
 ): Promise<ResolvedTracking> {
   const [item] = await exec.select({
@@ -167,7 +169,8 @@ export async function resolveTrackingWithin(
     eq(inventorySerial.id, Number(input.serialId)),
   )).for('update');
   if (!serial) throw new InventoryTrackingError('Serial does not belong to this product');
-  const expectedStatus = input.direction === 'in' ? 'registered' : 'available';
+  const expectedStatus = input.direction === 'out' || input.serialTransferDraft ? 'available'
+    : input.serialReentry ? 'issued' : 'registered';
   if (serial.status !== expectedStatus) {
     throw new InventoryTrackingError(
       `Serial is '${serial.status}', expected '${expectedStatus}' for this movement`,

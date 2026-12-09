@@ -862,6 +862,13 @@
       "when": 1796824097171,
       "tag": "0122_overjoyed_miracleman",
       "breakpoints": true
+    },
+    {
+      "idx": 123,
+      "version": "7",
+      "when": 1796824627580,
+      "tag": "0123_right_roland_deschain",
+      "breakpoints": true
     }
   ]
 }

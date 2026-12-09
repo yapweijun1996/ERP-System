@@ -1,3 +1,4 @@
+import { listDefaultWarehouseWithin } from '../modules/inventory/warehouse';
 import { listStockValuationSummaryWithin, listStockValuationWithin } from '../modules/inventory/valuation';
 import { and, asc, eq, gt, gte, inArray, lte, sql } from 'drizzle-orm';
 import type { DataScope } from '../auth/accessCatalog';
@@ -67,6 +68,7 @@ import {
   stockLocationBalance,
   stockReservation,
   stockTransfer,
+  stockTransferLine,
   warehouse,
   warehouseBin,
   warehousePick,
@@ -212,7 +214,11 @@ const RESOURCE_DEFINITIONS: Record<string, ResourceDefinition> = {
     updatePermission: 'inventory.write',
     updateDefinition: updateDefinitionFor('inventory/products') ?? undefined,
   }),
-  'inventory/warehouses': resource(warehouse, 'inventory.read'),
+  'inventory/warehouses': resource(warehouse, 'inventory.read', { createPermission: 'inventory.track' }),
+  'inventory/warehouse-default': derivedResource(warehouse, 'inventory.read', listDefaultWarehouseWithin),
+  'inventory/transfer-lines': resource(stockTransferLine, 'inventory.read', {
+    numericFilters: { transferId: stockTransferLine.transferId },
+  }),
   'inventory/stock-levels': resource(stockLevel, 'inventory.read'),
   'inventory/valuation': derivedResource(stockLevel, 'inventory.read', listStockValuationWithin),
   'inventory/valuation-summary': {

@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { DB } from '../../data/db';
-import { product, stockLevel, stockMovement, warehouse } from '../../data/schema';
+import { glEntry, product, stockLevel, stockMovement, stockValuationLayer, warehouse } from '../../data/schema';
 import { freshDb, TEST_SCOPE as SCOPE } from '../../test/helpers';
-import { getStockQty } from './stock';
+import { getStockLocationQty, getStockQty, receiveStock } from './stock';
+import { createWarehouseBinWithin } from './tracking';
 import {
   completeStockTransfer,
   createStockTransfer,
@@ -54,6 +55,33 @@ describe('stock transfer', () => {
     expect(movements.map((row) => row.direction).sort()).toEqual(['in', 'out']);
     expect(movements.every((row) =>
       row.refType === 'stock_transfer' && row.refId === draft.id)).toBe(true);
+  });
+
+  it('moves value and quantity between selected bins without posting to GL', async () => {
+    const db = await freshDb();
+    const fx = await fixture(db);
+    const source = await db.transaction(tx => createWarehouseBinWithin(tx, SCOPE, {
+      warehouseId: fx.fromWarehouseId, code: 'A-STOCK', name: 'A Stock',
+    }));
+    const destination = await db.transaction(tx => createWarehouseBinWithin(tx, SCOPE, {
+      warehouseId: fx.toWarehouseId, code: 'B-STOCK', name: 'B Stock',
+    }));
+    await receiveStock(db, SCOPE, {
+      productId: fx.productId, warehouseId: fx.fromWarehouseId, binId: source.id, qty: 10,
+      valuation: { acquisitionValue: '150.00' },
+    });
+    const draft = await createStockTransfer(db, SCOPE, {
+      docNo: 'TRF-VALUED', fromWarehouseId: fx.fromWarehouseId, toWarehouseId: fx.toWarehouseId,
+      transferDate: '2026-07-18',
+      lines: [{ productId: fx.productId, qty: 6, fromBinId: source.id, toBinId: destination.id }],
+    });
+    const completed = await completeStockTransfer(db, SCOPE, draft.id);
+    const layers = await db.select().from(stockValuationLayer);
+    expect(layers.filter(layer => completed.movementIds.includes(layer.movementId ?? 0)).map(layer => layer.value))
+      .toEqual(['-30.00', '30.00']);
+    expect(await getStockLocationQty(db, SCOPE, fx.productId, fx.fromWarehouseId, source.id)).toBe(24);
+    expect(await getStockLocationQty(db, SCOPE, fx.productId, fx.toWarehouseId, destination.id)).toBe(6);
+    expect(await db.select().from(glEntry)).toHaveLength(0);
   });
 
   it('rolls back both legs when source stock is insufficient', async () => {

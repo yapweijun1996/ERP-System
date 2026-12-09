@@ -22,6 +22,10 @@ async function listPage(resource, query){
   return { data:response.data, nextCursor:response.meta&&response.meta.nextCursor||null };
 }
 
+function warehouseOptionsHtml(warehouses,selectedId){
+  return warehouses.map(row=>`<option value="${esc(String(row.id))}" ${Number(row.id)===Number(selectedId)?'selected':''}>${esc(row.code)} · ${esc(row.name)}</option>`).join('');
+}
+
 /**
  * Read every page for bounded child collections whose totals must never be
  * calculated from a silently truncated first page (for example payroll lines).

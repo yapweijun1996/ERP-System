@@ -1,3 +1,4 @@
+import { authorizeWithin } from '../auth/authorization';
 import { setInventoryCostingWithin } from '../modules/inventory/valuation';
 import { ActionDispatchError, type ActionDefinition } from './actionDispatcher';
 import { and, eq } from 'drizzle-orm';
@@ -490,7 +491,9 @@ const ACTIONS: Record<string, ActionDefinition> = {
     permission: 'settings.manage',
     idempotency: 'required',
     audit: 'required',
-    execute(tx, scope, input) {
+    async execute(tx, scope, input) {
+      const access = await authorizeWithin(tx, { ...scope, userId: input.actorUserId }, 'settings.manage');
+      if (!access.allowed) throw new ActionDispatchError(403, 'permission_denied', 'Company settings permission is required');
       return setInventoryCostingWithin(tx, scope, input.payload.method);
     },
   },
@@ -921,8 +924,8 @@ const ACTIONS: Record<string, ActionDefinition> = {
     async execute(tx, scope, input) {
       const payload = input.payload as { warehouseId?: unknown };
       if (
-        !Number.isSafeInteger(payload.warehouseId)
-        || Number(payload.warehouseId) <= 0
+        payload.warehouseId != null && (!Number.isSafeInteger(payload.warehouseId)
+        || Number(payload.warehouseId) <= 0)
       ) {
         throw new ActionDispatchError(
           400,
@@ -932,7 +935,7 @@ const ACTIONS: Record<string, ActionDefinition> = {
       }
       return confirmDraftSalesOrderWithin(tx, scope, {
         salesOrderId: input.resourceId,
-        warehouseId: Number(payload.warehouseId),
+        warehouseId: payload.warehouseId == null ? undefined : Number(payload.warehouseId),
       });
     },
   },
@@ -983,8 +986,7 @@ const ACTIONS: Record<string, ActionDefinition> = {
     async execute(tx, scope, input) {
       const payload = input.payload as unknown as Omit<ReceiveGoodsInput, 'purchaseOrderId'>;
       if (
-        !Number.isSafeInteger(payload.warehouseId)
-        || payload.warehouseId <= 0
+        (payload.warehouseId != null && (!Number.isSafeInteger(payload.warehouseId) || payload.warehouseId <= 0))
         || typeof payload.docNo !== 'string'
         || !payload.docNo.trim()
         || typeof payload.receivedDate !== 'string'
@@ -993,7 +995,7 @@ const ACTIONS: Record<string, ActionDefinition> = {
         throw new ActionDispatchError(
           400,
           'invalid_action_payload',
-          'warehouseId, docNo and receivedDate are required to receive a purchase order.',
+          'docNo and receivedDate are required to receive a purchase order.',
         );
       }
       return receiveGoodsWithin(tx, scope, {

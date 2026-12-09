@@ -2015,3 +2015,12 @@ quantity and compares the total to account 1400. Retained databases preserve
 prior ledger facts and estimate opening value from existing quantities and costs.
 The report exposes differences from legacy or manual journals for reconciliation.
 See `src/modules/inventory/valuation.ts` and `src/modules/inventory/stock.ts`.
+
+## Warehouse fulfilment and transfers
+
+Purchase and sales orders can carry a scoped planned warehouse. Receipt and
+delivery confirmation accept a selected warehouse, defaulting to the document
+warehouse, the Company's configured default code, or the first warehouse.
+Transfers stay company-internal and atomically move draft lines between
+warehouse bins, including lot or serial identity when applicable. The stock
+on-hand item detail shows both warehouse and bin positions.
