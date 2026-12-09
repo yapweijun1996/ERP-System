@@ -8,7 +8,7 @@
    accounts, tax rule, admin app_user and user<->company link in one
    PGlite or PostgreSQL transaction. Production setup is allowed only
    against an empty database and needs no deployment token. Only then does it
-   mark setup complete in localStorage and reload into the normal
+   mark setup complete in localStorage and move into the normal
    login/dashboard flow — a failed write leaves the wizard open so
    the user can retry.
 
@@ -33,11 +33,11 @@ function clearSetupWizardFlag(){
 
 function demoStartupCopy(languageOverride){
   var messages={
-    en:{entry:'Open the complete sample demo',denied:'The sample account no longer has access to the sample Company.',waiting:'Preparing the local demo database. Setup will become available when it is ready.',failed:'The local demo could not finish starting. Your existing data has not been reset. Reload to retry.',ready:'The sample demo uses fictional data stored only in this browser.'},
-    zh:{entry:'打开完整示例演示',denied:'示例账户已无权访问示例公司。',waiting:'正在准备本地演示数据库。准备完成后才能保存设置。',failed:'本地演示未能完成启动。现有数据未被重置，请重新加载以重试。',ready:'示例演示使用虚构数据，仅存储于此浏览器。'},
-    ms:{entry:'Buka demo contoh lengkap',denied:'Akaun contoh tidak lagi mempunyai akses kepada syarikat contoh.',waiting:'Menyediakan pangkalan data demo setempat. Persediaan tersedia apabila ia sedia.',failed:'Demo setempat tidak dapat selesai dimulakan. Data sedia ada tidak ditetapkan semula. Muat semula untuk mencuba lagi.',ready:'Demo contoh menggunakan data rekaan yang disimpan dalam pelayar ini sahaja.'},
-    ja:{entry:'完全なサンプルデモを開く',denied:'サンプルアカウントはサンプル会社にアクセスできません。',waiting:'ローカルのデモデータベースを準備中です。準備完了後に設定を保存できます。',failed:'ローカルデモの起動を完了できませんでした。既存のデータはリセットされていません。再読み込みして再試行してください。',ready:'サンプルデモの架空データは、このブラウザーにのみ保存されます。'},
-    vi:{entry:'Mở bản demo mẫu đầy đủ',denied:'Tài khoản mẫu không còn quyền truy cập công ty mẫu.',waiting:'Đang chuẩn bị cơ sở dữ liệu demo cục bộ. Có thể lưu thiết lập khi đã sẵn sàng.',failed:'Không thể hoàn tất khởi động demo cục bộ. Dữ liệu hiện có chưa bị đặt lại. Hãy tải lại để thử lại.',ready:'Demo mẫu dùng dữ liệu giả định chỉ lưu trong trình duyệt này.'},
+    en:{opening:'Opening the sample workspace…',saving:'Saving your workspace…',entry:'Open the complete sample demo',denied:'The sample account no longer has access to the sample Company.',waiting:'Preparing the local demo database. Setup will become available when it is ready.',failed:'The local demo could not finish starting. Your existing data has not been reset. Reload to retry.',ready:'The sample demo uses fictional data stored only in this browser.'},
+    zh:{opening:'正在打开示例工作区…',saving:'正在保存工作区…',entry:'打开完整示例演示',denied:'示例账户已无权访问示例公司。',waiting:'正在准备本地演示数据库。准备完成后才能保存设置。',failed:'本地演示未能完成启动。现有数据未被重置，请重新加载以重试。',ready:'示例演示使用虚构数据，仅存储于此浏览器。'},
+    ms:{opening:'Membuka ruang kerja contoh…',saving:'Menyimpan ruang kerja anda…',entry:'Buka demo contoh lengkap',denied:'Akaun contoh tidak lagi mempunyai akses kepada syarikat contoh.',waiting:'Menyediakan pangkalan data demo setempat. Persediaan tersedia apabila ia sedia.',failed:'Demo setempat tidak dapat selesai dimulakan. Data sedia ada tidak ditetapkan semula. Muat semula untuk mencuba lagi.',ready:'Demo contoh menggunakan data rekaan yang disimpan dalam pelayar ini sahaja.'},
+    ja:{opening:'サンプルワークスペースを開いています…',saving:'ワークスペースを保存しています…',entry:'完全なサンプルデモを開く',denied:'サンプルアカウントはサンプル会社にアクセスできません。',waiting:'ローカルのデモデータベースを準備中です。準備完了後に設定を保存できます。',failed:'ローカルデモの起動を完了できませんでした。既存のデータはリセットされていません。再読み込みして再試行してください。',ready:'サンプルデモの架空データは、このブラウザーにのみ保存されます。'},
+    vi:{opening:'Đang mở không gian làm việc mẫu…',saving:'Đang lưu không gian làm việc của bạn…',entry:'Mở bản demo mẫu đầy đủ',denied:'Tài khoản mẫu không còn quyền truy cập công ty mẫu.',waiting:'Đang chuẩn bị cơ sở dữ liệu demo cục bộ. Có thể lưu thiết lập khi đã sẵn sàng.',failed:'Không thể hoàn tất khởi động demo cục bộ. Dữ liệu hiện có chưa bị đặt lại. Hãy tải lại để thử lại.',ready:'Demo mẫu dùng dữ liệu giả định chỉ lưu trong trình duyệt này.'},
   };
   i18nLegacy(messages);
   var language=languageOverride||(typeof getLang==='function'?getLang():'en');
@@ -152,7 +152,7 @@ function renderSetupWizard(){
       errAdminPasswordMismatch:'Passwords do not match.',
       errAdminUsernameTaken:'This username is already assigned to a different email address.',
       errAdminEmailTaken:'This email address is already assigned to a different username.',
-      finished:'Setup complete — reloading.',
+      finished:'Setup complete.',
     },
     ms:{
       brand:'Persediaan pertama', back:'Kembali', cont:'Teruskan', finish:'Selesai persediaan',
@@ -188,7 +188,7 @@ function renderSetupWizard(){
       errAdminPasswordMismatch:'Kata laluan tidak sepadan.',
       errAdminUsernameTaken:'Nama pengguna ini telah dipadankan dengan alamat e-mel lain.',
       errAdminEmailTaken:'Alamat e-mel ini telah dipadankan dengan nama pengguna lain.',
-      finished:'Persediaan selesai — memuat semula.',
+      finished:'Persediaan selesai.',
     },
     zh:{
       brand:'首次设置', back:'上一步', cont:'继续', finish:'完成设置',
@@ -224,7 +224,7 @@ function renderSetupWizard(){
       errAdminPasswordMismatch:'两次输入的密码不一致。',
       errAdminUsernameTaken:'此用户名已关联其他电子邮箱。',
       errAdminEmailTaken:'此电子邮箱已关联其他用户名。',
-      finished:'设置完成 — 正在重新加载。',
+      finished:'设置完成。',
     },
 
     "ja":{
@@ -311,7 +311,7 @@ function renderSetupWizard(){
       "errAdminPasswordMismatch": "パスワードが一致しません。",
       "errAdminUsernameTaken": "このユーザー名は別のメールアドレスに割り当てられています。",
       "errAdminEmailTaken": "このメールアドレスは別のユーザー名に割り当てられています。",
-      "finished": "セットアップが完了しました — リロード中です。"
+      "finished": "セットアップが完了しました。"
     },
     "vi":{
       "brand": "Thiết lập lần chạy đầu tiên",
@@ -397,7 +397,7 @@ function renderSetupWizard(){
       "errAdminPasswordMismatch": "Mật khẩu không khớp.",
       "errAdminUsernameTaken": "Tên người dùng này đã được gán cho một địa chỉ email khác.",
       "errAdminEmailTaken": "Địa chỉ email này đã được gán cho một tên người dùng khác.",
-      "finished": "Thiết lập hoàn tất - đang tải lại."
+      "finished": "Thiết lập hoàn tất."
     },};
 
   var MODULE_STEP_COPY = {
@@ -1086,12 +1086,23 @@ function renderSetupWizard(){
     var showcase=document.getElementById('wizardShowcase');
     if(showcase) showcase.addEventListener('click',async function(){
       showcase.disabled=true;
-      try{await window.ErpSystemData.openShowcase();localStorage.setItem('aria-lang',S.lang);location.reload();}
-      catch(error){showcase.disabled=false;var status=document.getElementById('demoStartupStatus');if(status)status.textContent=error.code==='demo_sample_access_denied'?demoStartupCopy(S.lang).denied:error.message;}
+      var status=document.getElementById('demoStartupStatus');
+      var copy=demoStartupCopy(S.lang);
+      if(status) status.textContent=copy.opening;
+      try{
+        await window.ErpSystemData.openShowcase();
+        await setLang(S.lang);
+        await boot();
+      }catch(error){
+        showcase.disabled=false;
+        if(status) status.textContent=error.code==='demo_sample_access_denied'?copy.denied:error.message;
+      }
     });
     var finish=document.getElementById('wizFinish');
     if(finish) finish.addEventListener('click',function(){
       finish.setAttribute('disabled','');
+      var status=document.getElementById('demoStartupStatus');
+      if(status) status.textContent=demoStartupCopy(S.lang).saving;
       clearDemoGatewaySession();
       var dataAdapter = window.ErpSystemData || window.ErpSystemDemo;
       var run = (dataAdapter && dataAdapter.completeSetup)
@@ -1101,11 +1112,16 @@ function renderSetupWizard(){
             moduleKeys:S.moduleKeys,
           })
         : Promise.reject(new Error('ERP data adapter is not ready yet — wait a moment and try again.'));
-      run.then(function(){
+      run.then(async function(){
         try{ localStorage.setItem('aria-lang', S.lang); }catch{}
         markSetupWizardComplete();
         if(typeof toast==='function') toast(s('finished'),'ok');
-        setTimeout(function(){ location.reload(); }, 350);
+        if(IS_API){
+          setTimeout(function(){ location.reload(); }, 350);
+        }else{
+          await setLang(S.lang);
+          await boot();
+        }
       }).catch(function(e){
         var msg=(e&&e.message)?e.message:String(e);
         var identityError='';
@@ -1128,6 +1144,7 @@ function renderSetupWizard(){
           return;
         }
         finish.removeAttribute('disabled');
+        if(status) status.textContent=demoStartupCopy(S.lang).ready;
         if(typeof toast==='function') toast(msg,'danger');
       });
     });

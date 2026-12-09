@@ -378,6 +378,7 @@ function renderLogin(){
   const showcaseCopy=!apiMode?demoStartupCopy():null;
   const companyLabel=(!apiMode && DB.company && DB.company.name) ? (esc(DB.company.name)+' · Static demo') : (apiMode?'Production':'Static demo');
   setAuthShell(true);
+  $('#setupWizardView')?.remove();
   closeAllPops();
   closePalette();
   closeModal();
@@ -482,8 +483,10 @@ function renderLogin(){
   const showcaseBtn=$('#loginShowcase');
   showcaseBtn&&showcaseBtn.addEventListener('click',async()=>{
     showcaseBtn.disabled=true;
-    try{await window.ErpSystemData.openShowcase();location.reload();}
-    catch(error){$('#loginError').textContent=error.code==='demo_sample_access_denied'?showcaseCopy.denied:error.message;showcaseBtn.disabled=false;}
+    const status=$('#demoStartupStatus');
+    status.textContent=showcaseCopy.opening;
+    try{await window.ErpSystemData.openShowcase();await boot();}
+    catch(error){$('#loginError').textContent=error.code==='demo_sample_access_denied'?showcaseCopy.denied:error.message;updateDemoStartupControls();}
   });
   if(!apiMode)updateDemoStartupControls();
   const demoResetBtn=$('#demoResetBtn');
@@ -2702,8 +2705,8 @@ async function boot(){
     renderLogin();
     return;
   }
-  const auth=$('#authView'); if(auth) auth.remove();
-  const wiz=$('#setupWizardView'); if(wiz) wiz.remove();
+  const auth=$('#authView');
+  const wiz=$('#setupWizardView');
   const apiUnavail=$('#apiUnavailableView'); if(apiUnavail) apiUnavail.remove();
   // theme
   let themePref='light'; try{themePref=localStorage.getItem('aria-theme')||'light';}catch{}
@@ -2806,6 +2809,13 @@ async function boot(){
   // the canonical company/session payload is still loading.
   await navigate(start);
   setAuthShell(false);
+  auth?.remove();
+  wiz?.remove();
+  if(auth||wiz){
+    const heading=$('#viewRoot h1');
+    heading?.setAttribute('tabindex','-1');
+    heading?.focus({preventScroll:true});
+  }
 }
 /* ---------- keyboard shortcuts reference ---------- */
 const SHORTCUTS=[

@@ -43,8 +43,10 @@ try {
     assert.equal(await page.locator('#wizardShowcase').innerText(), label);
   }
   await page.locator('#wizTopLang').selectOption('ja');
+  const wizardDocument = await page.evaluate(() => performance.timeOrigin);
   await page.locator('#wizardShowcase').click();
   await page.locator('#globalSearch').waitFor({ timeout: 180000 });
+  assert.equal(await page.evaluate(() => performance.timeOrigin), wizardDocument, 'showcase entry keeps the open wizard document');
   console.log('real fresh sample entry reached dashboard');
   assert.equal(await page.evaluate(() => localStorage.getItem('aria-lang')), 'ja');
   assert.equal(await page.evaluate(() => getLang()), 'ja');
@@ -59,12 +61,14 @@ try {
   await page.reload({ waitUntil: 'domcontentloaded' });
   await ready(page);
   assert.ok(await page.evaluate(() => window.observedDemoBootProgress.includes(28)), 'retained boot still runs compatibility checks');
+  const loginDocument = await page.evaluate(() => performance.timeOrigin);
   await page.locator('#loginShowcase').click();
   try { await page.locator('#globalSearch').waitFor({ timeout: 180000 }); }
   catch (error) {
     console.log('reload diagnostic', await page.evaluate(() => ({ mode: window.ErpSystemData?.mode, progress: window.__ERP_DEMO_PROGRESS__, text: document.body.innerText.slice(-1800) })));
     throw error;
   }
+  assert.equal(await page.evaluate(() => performance.timeOrigin), loginDocument, 'sample sign-in keeps the open login document');
   assert.equal(await page.evaluate(() => DB.company.name), 'Synthetic retained company');
   assert.equal(await page.evaluate(() => localStorage.getItem('startup-preservation-sentinel')), 'retained');
   const assignmentMatrix = await page.evaluate(async () => {

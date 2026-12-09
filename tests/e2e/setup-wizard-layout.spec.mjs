@@ -116,9 +116,13 @@ async function runModuleVisibilityAfterSetup(browser) {
       }
     }
 
+    const setupDocument = await page.evaluate(() => performance.timeOrigin);
     await page.locator('#wizFinish').click();
     await page.waitForFunction(() => localStorage.getItem('aria-setup-wizard-complete') === '1', null, { timeout: TIMEOUT });
     await page.locator('#loginEmail').waitFor({ state: 'visible', timeout: TIMEOUT });
+    if (await page.evaluate(() => performance.timeOrigin) !== setupDocument) {
+      throw new Error('finishing Demo setup reopened the document and database');
+    }
     await page.locator('#loginEmail').fill('admin.acme@acme.co');
     await page.locator('#loginPassword').fill('demo1234');
     await page.locator('#loginForm button[type="submit"]').click();
