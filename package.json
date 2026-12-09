@@ -24,6 +24,8 @@
     "migrate": "drizzle-kit migrate",
     "demo": "tsx src/demo.ts",
     "server": "tsx src/server.ts",
+    "tenant:provision": "tsx scripts/tenant-provision.ts",
+    "tenant:migrate-all": "tsx scripts/tenant-migrate-all.ts",
     "worker": "tsx src/worker.ts",
     "worker:calendar": "tsx src/worker/calendar.ts",
     "seed": "tsx src/seed.ts",

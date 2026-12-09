@@ -2782,3 +2782,9 @@ the reporting Agent can read the reasoned outcome; cross-Company and revoked
 access remain denied; retry and audit invariants hold; and pilot owners
 approve or defer wider rollout from measured evidence. Registration of these
 tasks is planning only: no runtime feature or release is claimed.
+
+## EPIC-070 — Pomelo satellite integration
+
+Tenant-database placement, Pomelo authentication, schema isolation and Cloud Run
+packaging for the ERP satellite. Infrastructure ownership and production launch
+remain with the Pomelo control plane.
