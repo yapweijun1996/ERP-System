@@ -10,8 +10,8 @@ COPY src/ ./src/
 COPY scripts/public-base-path.* ./scripts/
 COPY web/ ./web/
 COPY hosting/release.txt ./hosting/release.txt
-# Set to 1 once Pomelo app OAuth (TK-1225) and token CORS (TK-1529) are live.
-ARG ERP_POMELO_SIGNIN=0
+# Pomelo app OAuth (TK-1225) and token CORS (TK-1529) are live since 2026-12-09; set 0 to close sign-in.
+ARG ERP_POMELO_SIGNIN=1
 ENV ERP_POMELO_SIGNIN=$ERP_POMELO_SIGNIN
 RUN npm --prefix web run build:demo -- --base / --assetsDir assets/bundled \
     && cp hosting/release.txt web/dist/release.txt
