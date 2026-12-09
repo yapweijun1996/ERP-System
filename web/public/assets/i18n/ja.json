@@ -1609,6 +1609,8 @@
   "st.enquiries": "引合",
   "st.runs": "実行",
   "st.contracts": "契約",
+  "purchase.tax": "税額",
+  "purchase.taxUnavailable": "この注文日に適用できる税ルールがありません。",
   "purchase.replenishment": "補充",
   "purchase.belowReorder": "発注点を下回る品目",
   "purchase.replenishmentHint": "次のステップで追加します。数量は補充ルールから事前入力されます。",

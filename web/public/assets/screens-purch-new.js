@@ -10,10 +10,6 @@
 SCREENS['new-purchase-order'] = async function(root, params){
   await Promise.all([prepareCanonicalPurchasingData(), prepareCanonicalProjectData()]);
   const TODAY=typeof workingPeriodEndDate==='function'?workingPeriodEndDate():new Date().toISOString().slice(0,10);
-  /* TASK-023: 9% matches the real seeded SG GST rate (tax_rule 'SR', effective
-     2024-01-01) — createPurchaseOrder looks this up for real per line at
-     submit time; this constant is only a live preview while the user edits. */
-  const TAX=0.09;
   const poSuffix=typeof crypto!=='undefined'&&crypto.randomUUID
     ?crypto.randomUUID().replaceAll('-','').slice(0,8).toUpperCase()
     :String(Date.now()).slice(-8);
@@ -22,7 +18,7 @@ SCREENS['new-purchase-order'] = async function(root, params){
   const S={ step:0, reached:0,
     supplier:(params&&params.supplier)||'', orderDate:TODAY,
     requisitionId:(params&&params.requisitionId)?Number(params.requisitionId):null,
-    projectId:null,
+    projectId:null, taxRule:null,
     lines:[] /* {sku,name,uom,qty,price} */ };
   const sourceReq=S.requisitionId?(DB.purchaseReqs||[]).find(r=>r.id===S.requisitionId):null;
 
@@ -30,8 +26,7 @@ SCREENS['new-purchase-order'] = async function(root, params){
   // suggest the items this supplier is most likely to replenish: those at/under reorder
   const lowItems=()=>DB.items.filter(it=>it.onHand-it.alloc<=it.reorder);
   function totals(){
-    let sub=0; S.lines.forEach(l=>sub+=l.qty*l.price);
-    const tax=sub*TAX; return {sub,tax,total:sub+tax};
+    return window.ErpReportRuntime.estimatePurchaseOrder(S.lines,S.taxRule?.rate??null);
   }
 
   /* ---------------- STEP 1 — supplier & details ---------------- */
@@ -74,8 +69,12 @@ SCREENS['new-purchase-order'] = async function(root, params){
   function wire1(){
     const su=$('#wSup'); su.addEventListener('change',()=>{ S.supplier=su.value; render(); });
     bindSelectFilter($('#wSupSearch'),su,t('quickCreate.noMatches'));
-    const bind=(id,key)=>{ const el=$('#'+id); el&&el.addEventListener('change',()=>S[key]=el.value); };
-    bind('wDate','orderDate');
+    $('#wDate').addEventListener('change',event=>{
+      S.orderDate=event.target.value;
+      S.taxRule=null;
+      S.reached=0;
+      render();
+    });
     const pr=$('#wProject'); pr&&pr.addEventListener('change',()=>{ S.projectId=pr.value?Number(pr.value):null; });
   }
 
@@ -118,11 +117,14 @@ SCREENS['new-purchase-order'] = async function(root, params){
     <aside class="summary"><div class="sumcard" id="wTotals">${totalsCard()}</div></aside></div>`;
   }
   function totalsCard(){
-    const t=totals();
+    const summary=totals();
+    const rule=S.taxRule;
+    const taxLabel=rule?`${t('purchase.tax')} (${Number(rule.rate)}% ${rule.regime}, ${rule.code})`:t('purchase.tax');
     return `<div class="sectitle" style="margin-top:0;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);font-weight:700;margin-bottom:6px">Order summary</div>
-      <div class="sumrow"><span class="sk2">Goods subtotal</span><span class="sv tnum">${money(t.sub)}</span></div>
-      <div class="sumrow"><span class="sk2">Tax (9% GST)</span><span class="sv tnum">${money(t.tax)}</span></div>
-      <div class="sumrow total"><span class="sk2">PO total</span><span class="sv tnum">${money(t.total)}</span></div>`;
+      <div class="sumrow"><span class="sk2">Goods subtotal</span><span class="sv tnum">${money(summary.sub)}</span></div>
+      <div class="sumrow"><span class="sk2">${esc(taxLabel)}</span><span class="sv tnum">${money(summary.tax)}</span></div>
+      <div class="sumrow total"><span class="sk2">PO total</span><span class="sv tnum">${money(summary.total)}</span></div>
+      ${rule?'':`<p role="status" class="muted">${esc(t('purchase.taxUnavailable'))}</p>`}`;
   }
   function addItem(sku,qty){
     const it=DB.items.find(x=>x.sku===sku); if(!it) return;
@@ -176,7 +178,7 @@ SCREENS['new-purchase-order'] = async function(root, params){
       <aside class="summary">
         <div class="sumcard">${totalsCard()}</div>
         <div class="sumcard"><div class="sectitle" style="margin-top:0;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);font-weight:700;margin-bottom:10px">Approval routing</div>
-          ${indicator({tone:'accent',icon:'flow',label:'Approval required',value:money0(summary.total),sub:'Creates a pending approval request. The order is issued only after an authorized checker approves it.'})}
+          ${indicator({tone:'accent',icon:'flow',label:'Approval required',value:summary.total===null?'—':money0(summary.total),sub:'Creates a pending approval request. The order is issued only after an authorized checker approves it.'})}
         </div>
       </aside></div>`;
   }
@@ -184,12 +186,12 @@ SCREENS['new-purchase-order'] = async function(root, params){
   /* ---------------- shell / render ---------------- */
   const steps=[['Supplier','truck'],['Order lines','box'],[t('common.review'),'checkc']];
   function stepper(){ return wizardStepper(steps, S.step, S.reached); }
-  function canAdvance(){ if(S.step===0) return !!S.supplier; if(S.step===1) return S.lines.length>0; return true; }
+  function canAdvance(){ if(S.step===0) return Boolean(S.supplier&&S.orderDate); if(S.step===1) return S.lines.length>0; return true; }
   function footer(){
     const adv=canAdvance();
     const right=S.step<2
       ? btn('Continue',{icon:'arrowR',cls:'primary',sm:false,attrs:`id="wNext" ${adv?'':'disabled style="opacity:.5;pointer-events:none"'}`})
-      : btn('Create PO',{icon:'check',cls:'primary',sm:false,attrs:'id="wCreate"'});
+      : btn('Create PO',{icon:'check',cls:'primary',sm:false,attrs:`id="wCreate" ${S.taxRule?'':'disabled'}`});
     const left=S.step>0?btn('Back',{icon:'chevL',cls:'soft',attrs:'id="wBack"'}):btn('Cancel',{cls:'soft',attrs:'id="wCancel"'});
     const hint=S.step===0?'Step 1 of 3 · choose who you’re buying from'
       :S.step===1?`Step 2 of 3 · ${S.lines.length} line${S.lines.length===1?'':'s'} added`
@@ -222,7 +224,20 @@ SCREENS['new-purchase-order'] = async function(root, params){
   function updateFooter(){ const f=$('#wizFoot'); if(f){ f.innerHTML=footer(); wireShell(); } }
   function wireShell(){
     $$('#viewRoot .step[data-step]').forEach(b=>b.addEventListener('click',()=>{ S.step=+b.dataset.step; render(); }));
-    const next=$('#wNext'); next&&next.addEventListener('click',()=>{ if(!canAdvance())return; S.step++; S.reached=Math.max(S.reached,S.step); render(); });
+    const next=$('#wNext');
+    next?.addEventListener('click',async()=>{
+      if(!canAdvance())return;
+      if(S.step===0){
+        next.disabled=true;
+        const taxRule=await window.ErpSystemData.getPurchaseOrderTax(S.orderDate)
+          .then(response=>response.data,()=>null);
+        if(!next.isConnected)return;
+        S.taxRule=taxRule;
+      }
+      S.step++;
+      S.reached=Math.max(S.reached,S.step);
+      render();
+    });
     const back=$('#wBack'); back&&back.addEventListener('click',()=>{ S.step--; render(); });
     const cancel=$('#wCancel'); cancel&&cancel.addEventListener('click',()=>S.requisitionId?navigate('purchase-request',{requisitionId:S.requisitionId}):navigate('purchase-orders'));
     const create=$('#wCreate'); create&&create.addEventListener('click',async()=>{
@@ -242,7 +257,7 @@ SCREENS['new-purchase-order'] = async function(root, params){
             productId:l.productId,
             qty:l.qty,
             unitCost:l.price,
-            taxCode:DB.company.taxRegime==='SST'?'SV':'SR',
+            taxCode:S.taxRule.code,
           })),
         });
         const res=response.data;

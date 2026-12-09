@@ -67,6 +67,7 @@ import { SalesPricingError } from '../../modules/sales/pricing';
 import { SalesCreditError } from '../../modules/sales/creditControl';
 import { SalesOrderValidationError } from '../../modules/sales/createSalesOrder';
 import { SalesOrderApprovalError } from '../../modules/sales/salesOrderApproval';
+import { getPurchaseOrderTax } from '../../modules/purchasing/createPurchaseOrder';
 import { PurchaseOrderApprovalError } from '../../modules/purchasing/purchaseOrderApproval';
 import { SupplierPricingError } from '../../modules/purchasing/supplierPricing';
 import { SalesCommissionError } from '../../modules/sales/commission';
@@ -367,6 +368,35 @@ export function createResourceRouter(db: DB): Router {
       }
       throw error;
     }
+  });
+
+  router.get('/purchasing/purchase-order-tax', async (req, res) => {
+    const session = await requireSession(db, req, res);
+    if (!session) return;
+    const resource = 'purchasing/purchase-orders';
+    if (!(await authorize(db, {
+      principal: principalFromSession(session),
+      permissionKey: readPermissionForResource(resource),
+      resourceKey: resource,
+    })).allowed) {
+      apiError(res, 403, 'permission_denied', 'You cannot read purchase order tax.');
+      return;
+    }
+    if (await moduleAccessDenied(session, 'purchasing')) {
+      apiError(res, 403, 'module_not_enabled', 'The purchasing module is not enabled for this organization.');
+      return;
+    }
+    const orderDate = String(req.query.orderDate ?? '');
+    const date = new Date(orderDate + 'T00:00:00Z');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(orderDate) || !Number.isFinite(date.getTime())
+      || date.toISOString().slice(0, 10) !== orderDate || orderDate.startsWith('0000-')) {
+      apiError(res, 400, 'invalid_date', 'orderDate must be a valid date in YYYY-MM-DD format.');
+      return;
+    }
+    const scope = { masterFn: session.masterFn, companyFn: session.activeCompanyFn };
+    const data = await withTenantTransaction(db, scope, (tx) => getPurchaseOrderTax(tx, scope, orderDate));
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ data, meta: {} });
   });
 
   router.get('/:module/:resource', async (req, res) => {

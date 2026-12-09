@@ -2,10 +2,11 @@ import { eq } from 'drizzle-orm';
 import { describe, it, expect } from 'vitest';
 import type { DB } from '../../data/db';
 import {
-  product, project, purchaseOrder, purchaseOrderApproval, purchaseRequisition, supplier, taxRule,
+  company, currency, master, product, project, purchaseOrder, purchaseOrderApproval, purchaseRequisition, supplier, taxRule,
 } from '../../data/schema';
 import { freshDb, TEST_SCOPE as SCOPE } from '../../test/helpers';
-import { createPurchaseOrder } from './createPurchaseOrder';
+import { estimatePurchaseOrder } from './orderAmounts';
+import { createPurchaseOrder, getPurchaseOrderTax } from './createPurchaseOrder';
 import { PostingError } from './errors';
 
 async function seedPurchasingFixture(db: DB) {
@@ -36,6 +37,16 @@ describe('createPurchaseOrder', () => {
       ],
     });
 
+    await db.insert(master).values({ masterFn: SCOPE.masterFn, loginCode: 'PO-TEST', name: 'Test Master' });
+    await db.insert(currency).values({ code: 'SGD', name: 'Singapore Dollar' });
+    await db.insert(company).values({
+      ...SCOPE, name: 'Test Company', country: 'SG', currency: 'SGD', taxRegime: 'GST',
+    });
+    const rule = await getPurchaseOrderTax(db, SCOPE, '2024-06-01');
+    expect(rule).toEqual({ code: 'SR', rate: '9.000', regime: 'GST' });
+    expect(estimatePurchaseOrder([{ qty: 20, price: 6 }, { qty: 7, price: '0.3333' }], rule!.rate))
+      .toEqual({ sub: res.net, tax: res.tax, total: res.total });
+    expect(await getPurchaseOrderTax(db, SCOPE, '2023-12-31')).toBeNull();
     expect(res.net).toBe(122.33);
     expect(res.tax).toBe(11.01);
     expect(res.total).toBe(133.34);

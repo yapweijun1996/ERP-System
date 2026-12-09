@@ -22,6 +22,22 @@ import {
 } from '../../data/schema';
 import { PostingError } from './errors';
 import { resolveTaxPostingProfile } from '../localization/tax';
+import { purchaseLineAmounts } from './orderAmounts';
+
+export async function getPurchaseOrderTax(exec: DB, scope: Scope, orderDate: string) {
+  const [activeCompany] = await exec.select({ taxRegime: company.taxRegime })
+    .from(company).where(and(
+      eq(company.masterFn, scope.masterFn),
+      eq(company.companyFn, scope.companyFn),
+    )).limit(1);
+  const code = activeCompany?.taxRegime === 'GST' ? 'SR'
+    : activeCompany?.taxRegime === 'SST' ? 'SV'
+    : null;
+  if (!code) return null;
+  const rule = await getEffectiveTaxRate(exec, scope, code, orderDate);
+  if (!rule || !resolveTaxPostingProfile(rule, rule.rate)) return null;
+  return { code, rate: rule.rate, regime: rule.taxRegime };
+}
 
 export interface PurchaseOrderLineInput {
   productId: number;
@@ -183,8 +199,7 @@ export async function createPurchaseOrderWithin(exec: DB, scope: Scope, input: C
     const qty = positiveDecimal(ln.qty, `Line ${lineNo} quantity`);
     const unitCost = positiveDecimal(ln.unitCost, `Line ${lineNo} unit cost`, true);
     const rate = new Decimal(taxRow.rate);
-    const net = qty.mul(unitCost).toDecimalPlaces(2);
-    const tax = net.mul(rate).div(100).toDecimalPlaces(2);
+    const { net, tax } = purchaseLineAmounts(qty, unitCost, rate);
     const taxProfile = resolveTaxPostingProfile(taxRow, tax);
     if (!taxProfile || (companyRow && taxProfile.taxRegime !== companyRow.taxRegime)) {
       throw new PostingError(

@@ -1026,6 +1026,9 @@
     get:get,
     employeeHistory:employeeHistory,
     getSalesEnquiryAggregate:getSalesEnquiryAggregate,
+    getPurchaseOrderTax:function(orderDate){
+      return apiRequest('purchasing/purchase-order-tax?orderDate='+encodeURIComponent(orderDate));
+    },
     create:create,
     update:update,
     action:action,

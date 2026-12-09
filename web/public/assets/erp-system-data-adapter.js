@@ -5316,6 +5316,14 @@
     list: list,
     get: get,
     getSalesEnquiryAggregate: getSalesEnquiryAggregate,
+    async getPurchaseOrderTax(orderDate){
+      requireEffectiveModuleForResource('purchasing/purchase-orders');
+      var scope={...SCOPE};
+      var data=await requireDemoDb().transaction(function(tx){
+        return state.runtime.commands.getPurchaseOrderTax(state.runtime.createOrm(tx),scope,orderDate);
+      });
+      return {data:data,meta:{}};
+    },
     create: create,
     update: update,
     action: action,

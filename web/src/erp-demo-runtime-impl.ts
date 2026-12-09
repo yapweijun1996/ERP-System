@@ -163,6 +163,7 @@ import { markOpportunityLostWithin } from '../../src/modules/crm/opportunityLife
 import {
   createPurchaseOrder,
   createPurchaseOrderWithin,
+  getPurchaseOrderTax,
   type CreatePurchaseOrderInput,
 } from '../../src/modules/purchasing/createPurchaseOrder';
 import {
@@ -1939,6 +1940,9 @@ export const erpDemoRuntime = Object.freeze({
     },
     completeDemoSetupWithin(db: DemoOrm, input: CompleteDemoSetupInput) {
       return completeDemoSetupWithin(asDomainDb(db), input);
+    },
+    getPurchaseOrderTax(db: DemoOrm, scope: Scope, orderDate: string) {
+      return getPurchaseOrderTax(asDomainDb(db), scope, orderDate);
     },
     createPurchaseOrder(db: DemoOrm, scope: Scope, input: CreatePurchaseOrderInput) {
       return createPurchaseOrder(asDomainDb(db), scope, input);

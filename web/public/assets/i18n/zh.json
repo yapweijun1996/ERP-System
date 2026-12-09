@@ -1619,6 +1619,8 @@
   "st.enquiries": "项询价",
   "st.runs": "次运行",
   "st.contracts": "份合同",
+  "purchase.tax": "税额",
+  "purchase.taxUnavailable": "此订单日期没有可用的有效税则。",
   "purchase.replenishment": "库存补充",
   "purchase.belowReorder": "低于补货点的物料",
   "purchase.replenishmentHint": "下一步加入这些物料；数量会按补货规则预填。",

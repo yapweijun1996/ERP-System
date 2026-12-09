@@ -72,7 +72,7 @@ function assert(condition, message) {
   if (!condition) throw new Error(message);
 }
 
-async function runViewport(browser, viewport) {
+async function runViewport(browser, viewport, company, taxRate, taxCode) {
   const context = await browser.newContext({
     viewport,
     serviceWorkers: 'block',
@@ -85,14 +85,17 @@ async function runViewport(browser, viewport) {
   page.on('pageerror', (error) => browserErrors.push(`[pageerror] ${error.message}`));
 
   try {
-    await page.addInitScript(() => {
+    await page.addInitScript((companyFn) => {
       localStorage.setItem('aria-setup-wizard-complete', '1');
+      localStorage.setItem('aria-active-company-fn', companyFn);
+      localStorage.setItem('aria-active-user-email', 'admin@acme.co');
+      localStorage.setItem('aria-lang', 'en');
       localStorage.setItem('aria-demo-auth', JSON.stringify({
         signedIn: true,
         email: 'admin@acme.co',
         at: new Date(0).toISOString(),
       }));
-    });
+    }, company);
     await page.goto(`${BASE_URL}/?task221-e2e=${viewport.width}#new-purchase-order`, {
       waitUntil: 'domcontentloaded',
       timeout: 30000,
@@ -102,11 +105,23 @@ async function runViewport(browser, viewport) {
     await page.locator('#wSup').selectOption({ index: 1 });
     await page.locator('#wNext').click();
     await page.locator('#wAdd').click();
+    await page.locator('.wPrice').fill('6');
+    const estimate = await page.locator('#wTotals').innerText();
+    assert(estimate.includes(taxRate), `Expected ${company} tax at ${taxRate}, got ${estimate}`);
     await page.locator('#wNext').click();
     await page.locator('#wCreate').waitFor({ state: 'visible', timeout: TIMEOUT });
     assert((await page.locator('#wizBody').innerText()).includes(docNo), 'PO review lost the draft document number');
     await page.locator('#wCreate').click();
     await page.locator('#viewRoot[data-screen-route="purchase-orders"]').waitFor({ state: 'visible', timeout: TIMEOUT });
+    const snapshot = await page.evaluate(async (no) => {
+      const orders = await window.ErpSystemData.list('purchasing/purchase-orders');
+      const order = orders.data.find((row) => row.docNo === no);
+      const lines = await window.ErpSystemData.list('purchasing/purchase-order-lines', { orderId: order.id });
+      const [line] = lines.data;
+      return { code: line.taxCode, rate: Number(line.taxRate), tax: Number(line.taxAmount) };
+    }, docNo);
+    assert(snapshot.code === taxCode && snapshot.rate === Number.parseFloat(taxRate)
+      && snapshot.tax === (taxCode === 'SV' ? 0.48 : 0.54), 'saved PO tax did not match the estimate');
     await page.evaluate(() => window.navigate('po-approvals'));
     const pendingRow = page.locator('[data-list-table] [data-row]').filter({ hasText: docNo });
     await pendingRow.waitFor({ state: 'visible', timeout: TIMEOUT });
@@ -173,8 +188,8 @@ async function main() {
   const preview = await startPreview();
   const browser = await chromium.launch({ headless: true });
   try {
-    await runViewport(browser, { width: 1280, height: 900 });
-    await runViewport(browser, { width: 375, height: 812 });
+    await runViewport(browser, { width: 1440, height: 900 }, 'C-SG', '9% GST', 'SR');
+    await runViewport(browser, { width: 375, height: 812 }, 'C-MY', '8% SST', 'SV');
   } finally {
     await browser.close();
     preview.kill();

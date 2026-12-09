@@ -1619,6 +1619,8 @@
   "st.enquiries": "pertanyaan",
   "st.runs": "larian",
   "st.contracts": "kontrak",
+  "purchase.tax": "Cukai",
+  "purchase.taxUnavailable": "Tiada peraturan cukai berkuat kuasa pada tarikh pesanan ini.",
   "purchase.replenishment": "Penambahan stok",
   "purchase.belowReorder": "Item di bawah paras pesanan semula",
   "purchase.replenishmentHint": "Tambah pada langkah seterusnya — kuantiti diisi daripada peraturan pesanan semula.",
