@@ -1299,11 +1299,11 @@
       reportBootProgress(95,'Loading pricing fixtures','Preparing pricing and credit examples…','loading');
       await optionalTopUp('ensureSalesPricingFixture',function(){ return ensureSalesPricingFixture(db); },freshlySeeded);
       await optionalTopUp('ensureSalesCreditFixture',function(){ return ensureSalesCreditFixture(db); },freshlySeeded);
-      if(freshlySeeded){
-        await db.transaction(function(tx){
-          return runtime.commands.seedShowcaseInventoryOpening(runtime.createOrm(tx));
-        });
-      }
+      await db.transaction(async function(tx){
+        var orm=runtime.createOrm(tx);
+        if(freshlySeeded) await runtime.commands.seedShowcaseTransfersWithin(orm);
+        await runtime.commands.reconcileDemoInventoryOpeningWithin(orm);
+      });
       reportBootProgress(98,'Reading demo workspace','Preparing the sign-in screen…','loading');
       var payload = await db.transaction(readPayload);
       if (!payload.master) throw new Error('PGlite payload empty (no master row)');

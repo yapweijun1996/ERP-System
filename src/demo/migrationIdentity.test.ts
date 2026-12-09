@@ -1,7 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { PGlite, type Transaction } from '@electric-sql/pglite';
+import { drizzle } from 'drizzle-orm/pglite';
 import vm from 'node:vm';
 import { describe, expect, it } from 'vitest';
+import { schema as databaseSchema } from '../data/db';
+import { issueStock } from '../modules/inventory/stock';
+import { listStockValuationSummaryWithin } from '../modules/inventory/valuation';
+import { reconcileDemoInventoryOpeningWithin } from './inventoryOpening';
 import { assertDemoSchemaAsset, ensureDemoMigrationIdentity, initializeDemoDatabase, preflightDemoBootstrap, upgradeDemoSchema } from './migrationIdentity';
 import { DEMO_SCHEMA_LINEAGE } from './schemaLineage.generated';
 import { demoStructuralHash, readDemoStructuralContract } from './schemaLineage';
@@ -13,10 +18,12 @@ const profileIdentity = DEMO_SCHEMA_LINEAGE.identities.find(identity => identity
 const priorSchema=schema.slice(0,schema.indexOf('-- 0118_classy_ronan'));
 const profileSql=readFileSync('drizzle/0119_company_profile.sql','utf8');
 const hrSchema=schema.slice(0,schema.indexOf('-- 0119_company_profile'));
-async function fixture(version=118,current: boolean|'hr'|'preInventory'=false) {
+async function fixture(version=118,current: boolean|'hr'|'preInventory'|'preFifo'=false) {
   const db=new PGlite();
   const inventoryStart = schema.search(/^-- 0122_/m);
-  await db.exec(current==='preInventory'?schema.slice(0,inventoryStart):current==='hr'?hrSchema:current?schema:priorSchema);
+  const fifoStart = schema.search(/^-- 0125_/m);
+  await db.exec(current==='preInventory'?schema.slice(0,inventoryStart):current==='preFifo'
+    ?schema.slice(0,fifoStart):current==='hr'?hrSchema:current?schema:priorSchema);
   await db.exec('create table "_erp_demo_migration"(version integer primary key,applied_at timestamptz not null default now())');
   await db.query('insert into "_erp_demo_migration"(version) values($1)',[version]);
   await db.exec(`
@@ -66,6 +73,13 @@ function orderedRunner() {
   return context.upgrade as (tx:Transaction)=>Promise<unknown>;
 }
 
+const retainedInventoryScope = { masterFn: 'M-FIXTURE', companyFn: 'C-FIXTURE' };
+const demoOpeningLegs = `select account.code, gl_entry.debit, gl_entry.credit from gl_entry
+  join account on account.id = gl_entry.account_id and account.master_fn = gl_entry.master_fn
+    and account.company_fn = gl_entry.company_fn
+  where gl_entry.master_fn = 'M-FIXTURE' and gl_entry.company_fn = 'C-FIXTURE'
+    and journal_ref = 'DEMO-INVENTORY-OPENING' order by account.code`;
+
 describe('identity-aware bounded retained Demo compatibility',()=>{
   it('upgrades a retained v121 inventory and preserves stock, valuation inputs and pending orders', async () => {
     const db = await fixture(121, 'preInventory');
@@ -81,6 +95,12 @@ describe('identity-aware bounded retained Demo compatibility',()=>{
           values('M-FIXTURE','C-FIXTURE','V-1','Retained supplier');
         insert into purchase_order(master_fn,company_fn,doc_no,supplier_id,order_date,currency)
           select master_fn,company_fn,'PO-RETAINED',id,'2026-06-01','SGD' from supplier;
+        insert into account(master_fn,company_fn,code,name,type) values
+          ('M-FIXTURE','C-FIXTURE','1400','Inventory','asset'),
+          ('M-FIXTURE','C-FIXTURE','3000','Owner equity','equity');
+        insert into gl_entry(master_fn,company_fn,journal_ref,account_id,debit,credit)
+          select master_fn,company_fn,'LEGACY-GL',id,case when code='1400' then 20 else 0 end,
+            case when code='3000' then 20 else 0 end from account;
       `);
       await upgradeDemoSchema(db, orderedRunner());
       expect(await structure(db)).toBe(latestIdentity.structuralHash);
@@ -91,6 +111,74 @@ describe('identity-aware bounded retained Demo compatibility',()=>{
       expect((await db.query('select qty from stock_level')).rows).toEqual([{ qty: '9.0000' }]);
       expect((await db.query('select status, warehouse_id from purchase_order')).rows)
         .toEqual([{ status: 'pending_approval', warehouse_id: null }]);
+
+      const orm = drizzle(db, { schema: databaseSchema });
+      const summary = async () => (await listStockValuationSummaryWithin(orm, retainedInventoryScope, { cursor: 0 })).data[0];
+      const originalLedger = (await db.query("select * from gl_entry where journal_ref = 'LEGACY-GL' order by id")).rows;
+      expect(await summary()).toMatchObject({ inventoryValue: '72.00', glValue: '20.00', difference: '52.00' });
+
+      await expect(orm.transaction(async tx => {
+        await reconcileDemoInventoryOpeningWithin(tx);
+        throw new Error('simulated interruption before opening balance commit');
+      })).rejects.toThrow('simulated interruption');
+      expect((await db.query(demoOpeningLegs)).rows).toEqual([]);
+      expect((await summary()).difference).toBe('52.00');
+
+      await orm.transaction(reconcileDemoInventoryOpeningWithin);
+      await orm.transaction(reconcileDemoInventoryOpeningWithin);
+      expect((await db.query(demoOpeningLegs)).rows).toEqual([
+        { code: '1400', debit: '52.00', credit: '0.00' },
+        { code: '9900', debit: '0.00', credit: '52.00' },
+      ]);
+      expect(await summary()).toMatchObject({ inventoryValue: '72.00', glValue: '72.00', difference: '0.00' });
+      expect((await db.query("select * from gl_entry where journal_ref = 'LEGACY-GL' order by id")).rows).toEqual(originalLedger);
+      expect((await db.query('select qty from stock_level')).rows).toEqual([{ qty: '9.0000' }]);
+
+      await db.exec(`
+        insert into gl_entry(master_fn,company_fn,journal_ref,account_id,debit,credit)
+          select master_fn,company_fn,'LATER-MANUAL',id,case when code='1400' then 1 else 0 end,
+            case when code='3000' then 1 else 0 end from account where code in ('1400','3000');
+      `);
+      await orm.transaction(reconcileDemoInventoryOpeningWithin);
+      expect((await summary()).difference).toBe('-1.00');
+      expect((await db.query(demoOpeningLegs)).rows).toHaveLength(2);
+    } finally {
+      await db.close();
+    }
+  });
+  it('credits an overstated retained v124 GL balance after legacy stock has received a valuation layer', async () => {
+    const db = await fixture(124, 'preFifo');
+    try {
+      await db.exec(`
+        insert into product(master_fn,company_fn,sku,name,standard_cost)
+          values('M-FIXTURE','C-FIXTURE','OVERSTATED','Legacy stock',10);
+        insert into warehouse(master_fn,company_fn,code,name)
+          values('M-FIXTURE','C-FIXTURE','MAIN','Retained warehouse');
+        insert into stock_level(master_fn,company_fn,product_id,warehouse_id,qty)
+          select product.master_fn,product.company_fn,product.id,warehouse.id,7 from product cross join warehouse;
+        insert into account(master_fn,company_fn,code,name,type) values
+          ('M-FIXTURE','C-FIXTURE','1400','Inventory','asset'),
+          ('M-FIXTURE','C-FIXTURE','9900','Opening clearing','equity');
+        insert into gl_entry(master_fn,company_fn,journal_ref,account_id,debit,credit)
+          select master_fn,company_fn,'LEGACY-GL',id,case when code='1400' then 80 else 0 end,
+            case when code='9900' then 80 else 0 end from account;
+      `);
+      await upgradeDemoSchema(db, orderedRunner());
+      const orm = drizzle(db, { schema: databaseSchema });
+      const [{ productId, warehouseId }] = await orm.select({
+        productId: databaseSchema.stockLevel.productId, warehouseId: databaseSchema.stockLevel.warehouseId,
+      }).from(databaseSchema.stockLevel);
+      await issueStock(orm, retainedInventoryScope, {
+        productId, warehouseId, qty: 2, valuation: { offset: '5000', journalRef: 'POST-CUTOVER-ISSUE' },
+      });
+      const summary = async () => (await listStockValuationSummaryWithin(orm, retainedInventoryScope, { cursor: 0 })).data[0];
+      expect(await summary()).toMatchObject({ inventoryValue: '50.00', glValue: '60.00', difference: '-10.00' });
+      await orm.transaction(reconcileDemoInventoryOpeningWithin);
+      expect((await db.query(demoOpeningLegs)).rows).toEqual([
+        { code: '1400', debit: '0.00', credit: '10.00' },
+        { code: '9900', debit: '10.00', credit: '0.00' },
+      ]);
+      expect(await summary()).toMatchObject({ inventoryValue: '50.00', glValue: '50.00', difference: '0.00' });
     } finally {
       await db.close();
     }

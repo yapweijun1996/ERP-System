@@ -2032,9 +2032,18 @@ receipt line and charge the rest to COGS. Imported FIFO opening stock uses
 the supplied opening unit cost and the existing separate GL opening import.
 
 The valuation report allocates the product's company-wide pool by warehouse
-quantity and compares the total to account 1400. Retained databases preserve
-prior ledger facts and estimate opening value from existing quantities and costs.
-The report exposes differences from legacy or manual journals for reconciliation.
+quantity and compares the total to account 1400. The legacy Demo pack and older
+commands created physical stock and posted some receipt costs through supplier
+invoices. Their stock value and historical inventory GL can diverge, particularly
+after outbound movements that predate COGS posting. The valuation cutover originally
+posted a matching opening only during fresh Demo seeding.
+
+Demo bootstrap now checks Companies with legacy inventory facts after schema
+upgrade and sample loading. It posts the net gap once between Inventory (1400)
+and opening equity (normally 9900). It commits the journals and the completion
+marker in the same transaction and preserves the original stock and GL facts.
+Existing opening journals are retained. The report continues to expose subsequent
+differences, including manual 1400 postings.
 See `src/modules/inventory/valuation.ts` and `src/modules/inventory/stock.ts`.
 Concept reference: [Odoo inventory valuation](https://www.odoo.com/documentation/14.0/applications/inventory_and_mrp/inventory/management/reporting/inventory_valuation_config.html).
 

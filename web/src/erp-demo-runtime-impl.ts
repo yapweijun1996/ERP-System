@@ -3,7 +3,9 @@ import {
 } from '../../src/modules/inventory/replenishment';
 import { submitDraftPurchaseOrderWithin } from '../../src/modules/purchasing/purchaseOrderApproval';
 import { createWarehouseWithin, listDefaultWarehouseWithin } from '../../src/modules/inventory/warehouse';
-import { seedShowcaseInventoryOpening } from '../../src/demo/inventoryOpening';
+import {
+  reconcileDemoInventoryOpeningWithin, seedShowcaseTransfersWithin,
+} from '../../src/demo/inventoryOpening';
 import { listStockValuationSummaryWithin, listStockValuationWithin, setInventoryCostingWithin } from '../../src/modules/inventory/valuation';
 import { readDashboardFinanceExceptions } from '../../src/modules/finance/dashboardExceptions';
 import { createDemoFeedbackCommands, type DemoFeedbackSession } from '../../src/modules/product/demoFeedback';
@@ -1361,8 +1363,11 @@ export const erpDemoRuntime = Object.freeze({
     ) {
       return createInventoryAdjustmentWithin(asDomainDb(db), scope, input);
     },
-    seedShowcaseInventoryOpening(db: DemoOrm) {
-      return seedShowcaseInventoryOpening(asDomainDb(db));
+    seedShowcaseTransfersWithin(db: DemoOrm) {
+      return seedShowcaseTransfersWithin(asDomainDb(db));
+    },
+    reconcileDemoInventoryOpeningWithin(db: DemoOrm) {
+      return reconcileDemoInventoryOpeningWithin(asDomainDb(db));
     },
     saveReorderRuleWithin(db: DemoOrm, scope: Scope, input: Parameters<typeof saveReorderRuleWithin>[2]) {
       return saveReorderRuleWithin(asDomainDb(db), scope, input);

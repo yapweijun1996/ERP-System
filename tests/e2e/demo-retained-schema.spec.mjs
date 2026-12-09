@@ -31,9 +31,17 @@ try {
     await db.query("update user_company_role set revoked_at=current_timestamp where user_id=$1 and company_fn='C-SG'",[owner.user_id]);
     const authority=(await db.query('select assignment_id,user_id,company_fn,role_id,valid_from,valid_until,revoked_at from user_company_role order by assignment_id')).rows;
     const staff=(await db.query('select id,employee_no,full_name,department,job_title,business_unit_id,position_id,organization_version from employee order by id')).rows;
+    const opening = (await db.query(`select account_id, debit, credit from gl_entry
+      where master_fn='M1' and company_fn='C-SG' and journal_ref='DEMO-INVENTORY-OPENING' order by account_id`)).rows;
+    // Reproduce a retained sample saved before its opening was posted.
+    await db.transaction(async tx => {
+      await tx.exec(`delete from gl_entry where master_fn='M1' and company_fn='C-SG'
+        and journal_ref='DEMO-INVENTORY-OPENING';
+        delete from system_state where key='demo_inventory_opening_valuation_v1';`);
+    });
     await ErpSystemData.logout();
     await db.exec('DROP INDEX uq_account_code; DROP INDEX uq_sales_credit_profile_customer;');
-    return {authority,staff};
+    return {authority,staff,opening};
   });
   await page.reload({waitUntil:'domcontentloaded'});
   await ready();
@@ -42,12 +50,16 @@ try {
     sentinel:localStorage.getItem('schema-preservation-sentinel'),
     authority:(await ErpSystemData.db.query('select assignment_id,user_id,company_fn,role_id,valid_from,valid_until,revoked_at from user_company_role order by assignment_id')).rows,
     staff:(await ErpSystemData.db.query('select id,employee_no,full_name,department,job_title,business_unit_id,position_id,organization_version from employee order by id')).rows,
+    opening:(await ErpSystemData.db.query(`select account_id, debit, credit from gl_entry
+      where master_fn='M1' and company_fn='C-SG' and journal_ref='DEMO-INVENTORY-OPENING' order by account_id`)).rows,
     indexes:(await ErpSystemData.db.query("select indexname from pg_indexes where indexname in ('uq_account_code','uq_sales_credit_profile_customer') order by indexname")).rows.map(row=>row.indexname),
   }));
   assert.equal(after.name,'Fictional retained Company');
   assert.equal(after.sentinel,'retained');
   assert.deepEqual(after.authority,before.authority);
   assert.deepEqual(after.staff,before.staff);
+  assert.equal(before.opening.length,2);
+  assert.deepEqual(after.opening,before.opening);
   assert.deepEqual(after.indexes,['uq_account_code','uq_sales_credit_profile_customer']);
   const denied=await page.evaluate(async()=>{try{await ErpSystemData.openShowcase();return false;}catch{return localStorage.getItem('aria-demo-auth')===null;}});
   assert.equal(denied,true);
@@ -92,5 +104,5 @@ try {
   assert.deepEqual(Object.keys(diagnostic).sort(),['code','stage','statement']);
   assert.equal(await fixturePage.locator('#wizardShowcase').isEnabled(),false);
   await fixtureFailure.close();
-  console.log(JSON.stringify({ok:true,engine:process.env.DEMO_STARTUP_ENGINE||'chromium',freshEntry:true,retainedIndexes:after.indexes,retainedCompany:true,retainedStaff:true,revokedAssignmentDenied:true,modulesAvailable:true,mismatchedIndexBlocked:true,failedModulesContinueBlocked:true,safeFixtureDiagnostic:diagnostic,errors}));
+  console.log(JSON.stringify({ok:true,engine:process.env.DEMO_STARTUP_ENGINE||'chromium',freshEntry:true,retainedIndexes:after.indexes,retainedCompany:true,retainedStaff:true,retainedInventoryOpening:true,revokedAssignmentDenied:true,modulesAvailable:true,mismatchedIndexBlocked:true,failedModulesContinueBlocked:true,safeFixtureDiagnostic:diagnostic,errors}));
 } finally { await browser.close();preview?.kill('SIGTERM'); }

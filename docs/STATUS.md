@@ -3,13 +3,8 @@
 EPIC-071 / TASK-288–290 (2026-12-09) adds a scoped perpetual inventory valuation ledger and an
 on-hand valuation report by product and warehouse. New receipts and deliveries
 post their balanced inventory journals in the stock transaction. Supplier invoices
-clear GRNI for valued receipts. The reconciliation explicitly reports historical
-differences on retained Demo databases.
-
-TASK-291 adds Company-wide FIFO costing with receipt balances in quantity and
-cents, exact-cost sales returns, receipt-specific supplier returns and landed
-costs, and a preserved queue across warehouse transfers. The method picker
-supports FIFO when Company on-hand is zero.
+clear GRNI for valued receipts. The reconciliation compares current stock value
+with the balance on account 1400.
 
 TASK-289 adds persisted PO/SO warehouse selection, warehouse and location
 creation, and a transfer register. Existing receipt and confirmation workflows
@@ -19,6 +14,17 @@ TASK-290 adds per-warehouse reorder rules and a replenishment register. The
 batch command rechecks available and incoming quantities and saves stock-neutral
 draft POs by supplier and destination, ready for the existing approval process.
 The Demo pack includes four rules across Singapore and Malaysia.
+
+TASK-291 adds Company-wide FIFO costing with receipt balances in quantity and
+cents, exact-cost sales returns, receipt-specific supplier returns and landed
+costs, and a preserved queue across warehouse transfers. The method picker
+supports FIFO when Company on-hand is zero.
+
+TASK-292 reconciles retained Demo inventory whose physical stock and historical
+GL predate perpetual valuation. Once per Demo database, startup uses a balanced
+opening-equity journal for each affected Company and commits the repair with its
+completion marker. Existing journals and stock are retained, including prior
+opening journals from fresh Demo builds.
 
 Local verification covered 60 focused tests including the retained v121 upgrade,
 125 ordered migrations, PGlite/PostgreSQL 16 transaction parity, and Playwright at

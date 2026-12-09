@@ -2802,3 +2802,4 @@ and rollout prerequisites.
 | TASK-289 | Warehouse selection, transfers and location-level on-hand |
 | TASK-290 | Warehouse reorder rules and grouped draft purchase orders |
 | TASK-291 | FIFO inventory layers, source-linked returns and landed costs |
+| TASK-292 | One-time retained Demo inventory opening balance reconciliation |
