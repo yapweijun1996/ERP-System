@@ -157,7 +157,7 @@ function syncAccountUi(){
 function syncPomeloUi(){
   const session=window.PomeloSession, button=$('#pomeloAccountBtn');
   if(!session||!button)return;
-  const signed=session.isSignedIn(), os=session.isInPomeloOs(), account=session.getAccount(), credit=session.getCredit(account);
+  const signed=session.isSignedIn(), os=session.isInOs(), account=session.getAccount(), credit=session.creditOf(account);
   button.hidden=!!(signed&&os);
   button.classList.toggle('signed-in',signed);
   button.textContent=signed?((account&&account.company_name)||'Pomelo')+' · '+(credit.unlimited?'Unlimited':(credit.points===null?'—':credit.points.toLocaleString())):'Sign in with Pomelo';

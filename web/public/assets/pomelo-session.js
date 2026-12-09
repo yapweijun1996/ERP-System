@@ -1,28 +1,450 @@
-(function(root){
+/* Browser OAuth and the Pomelo OS Bridge v1 for the ERP satellite. */
+(function (root) {
   'use strict';
-  var C=root.PomeloConfig||{}; var KEY='erp.pomelo-session.v1'; var EVENT='pomelo-session-changed'; var MARGIN=120000; var MAX_AGE=60000;
-  var memory=read(); var bridge=null; var bridgeToken=null; var timer=null; var refreshPromise=null; var errorMessage=''; var bridgeRejected=false;
-  function read(){try{return JSON.parse(root.localStorage.getItem(KEY)||'{}');}catch(e){return {};}}
-  function notify(){if(root.window) root.window.dispatchEvent(new Event(EVENT));}
-  function write(value){try{if(value.tokens||value.pending) root.localStorage.setItem(KEY,JSON.stringify(value)); else root.localStorage.removeItem(KEY);}catch(e){} memory=value; notify();}
-  function b64(bytes){var s='';for(var i=0;i<bytes.length;i++)s+=String.fromCharCode(bytes[i]);return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}
-  function random(n){var bytes=new Uint8Array(n||48); crypto.getRandomValues(bytes); return b64(bytes);}
-  function challenge(v){return crypto.subtle.digest('SHA-256',new TextEncoder().encode(v)).then(function(x){return b64(new Uint8Array(x));});}
-  function redirect(){var base=(root.document&&root.document.querySelector('base')||{}).href; var path=base?new URL(base,root.location.href).pathname:'/'; return root.location.origin+path;}
-  function resource(){return C.ISSUER+'/apps/'+C.APP_ID;}
-  function token(){var list=[memory.tokens,bridgeToken];for(var i=0;i<list.length;i++)if(list[i]&&list[i].expiresAt>Date.now())return list[i].accessToken;return '';}
-  function account(){return memory.account||null;}
-  function credit(a){var c=a&&a.credit;if(typeof c==='number')return {points:c,unlimited:false};if(c&&typeof c==='object')return {points:typeof c.balance_points==='number'?c.balance_points:null,unlimited:c.unlimited===true};return {points:null,unlimited:false};}
-  function signedIn(){return !!memory.tokens||!!bridgeToken;}
-  function request(body){return root.fetch(C.ISSUER+'/oauth/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams(Object.assign({client_id:C.APP_ID,resource:resource()},body)),credentials:'omit',cache:'no-store'}).then(function(res){return res.json().catch(function(){return {};}).then(function(json){if(!res.ok||typeof json.access_token!=='string')throw Object.assign(new Error(String(json.error_description||json.error||'Pomelo sign-in failed.')),{status:res.status});var seconds=typeof json.expires_in==='number'?json.expires_in:900;write({tokens:{accessToken:json.access_token,refreshToken:typeof json.refresh_token==='string'?json.refresh_token:memory.tokens&&memory.tokens.refreshToken,expiresAt:Date.now()+seconds*1000},account:memory.account||null});schedule();});});}
-  function refresh(){var rt=memory.tokens&&memory.tokens.refreshToken;if(!rt||C.MOCK)return Promise.resolve();if(!refreshPromise)refreshPromise=request({grant_type:'refresh_token',refresh_token:rt}).catch(function(e){if(e.status===400||e.status===401)write({});}).finally(function(){refreshPromise=null;});return refreshPromise;}
-  function schedule(){clearTimeout(timer);var t=memory.tokens;if(t&&t.refreshToken&&!C.MOCK)timer=setTimeout(function(){refresh();},Math.max(0,t.expiresAt-Date.now()-MARGIN));}
-  function authorize(){if(C.MOCK){write({tokens:{accessToken:'pomelo-mock-token',expiresAt:Date.now()+31536000000},account:{sub:'mock-user',company_id:'mock-company',company_name:'Mock company',role:'manager',app_id:C.APP_ID,scopes:C.SCOPES,credit:{balance_points:25000},fetched_at:Date.now()}});return Promise.resolve();}var verifier=random(48);var state=random(16);write(Object.assign({},memory,{pending:{verifier:verifier,state:state}}));return challenge(verifier).then(function(ch){var url=new URL(C.ISSUER+'/oauth/authorize');url.search=new URLSearchParams({response_type:'code',client_id:C.APP_ID,redirect_uri:redirect(),scope:C.SCOPES.join(' '),state:state,code_challenge:ch,code_challenge_method:'S256',resource:resource()}).toString();if(root.parent!==root&&root.open(url.toString(),'pomelo-sign-in','popup,width=480,height=720'))return;root.location.assign(url.toString());});}
-  function complete(){var url=new URL(root.location.href),code=url.searchParams.get('code'),err=url.searchParams.get('error'),state=url.searchParams.get('state');if(!code&&!err)return Promise.resolve(false);['code','state','error','error_description','iss'].forEach(function(k){url.searchParams.delete(k);});root.history.replaceState(root.history.state,'',url.pathname+url.search+url.hash);var pending=memory.pending;write({tokens:memory.tokens,account:memory.account||null});if(err)return Promise.reject(new Error(err==='access_denied'?'Pomelo sign-in was cancelled, or this app is not enabled for your company.':'Pomelo sign-in failed: '+err+'.'));if(!pending||pending.state!==state)return Promise.reject(new Error('Pomelo sign-in could not be verified. Sign in again.'));return request({grant_type:'authorization_code',code:code,redirect_uri:redirect(),code_verifier:pending.verifier}).then(function(){return true;});}
-  function accountRefresh(force){if(C.MOCK)return Promise.resolve(account());if(!token())return Promise.resolve(account());if(!force&&memory.account&&memory.account.fetched_at&&Date.now()-memory.account.fetched_at<MAX_AGE)return Promise.resolve(account());return root.fetch(C.ISSUER+'/apps/api/v1/me',{headers:{Authorization:'Bearer '+token()},credentials:'omit',cache:'no-store'}).then(function(res){if(res.status===401&&memory.tokens)return refresh().then(function(){return accountRefresh(true);});if(!res.ok)return account();return res.json().then(function(a){a.fetched_at=Date.now();if(memory.tokens)write(Object.assign({},memory,{account:a}));else{memory.account=a;notify();}return a;});}).catch(function(){return account();});}
-  function osBridge(){if(!root.parent||root.parent===root)return Promise.resolve(null);var origin;try{if(new URL(root.location.href).searchParams.get('host')!=='os')return Promise.resolve(null);origin=new URL(root.document.referrer).origin;}catch(e){return Promise.resolve(null);}if(origin!=='https://os.pomelostem.com'&&!/^http:\/\/localhost:419[0-9]$/.test(origin))return Promise.resolve(null);return new Promise(function(resolve){var done=false,t=setTimeout(function(){finish(null);},3000);function finish(p){if(done)return;done=true;clearTimeout(t);root.removeEventListener('message',welcome);resolve(p);}function welcome(e){if(e.source!==root.parent||e.origin!==origin||!e.data||e.data.pomeloOs!==1||e.data.type!=='welcome'||!e.ports[0])return;var port=e.ports[0],pending={},next=0,closed=false;port.onmessage=function(ev){var m=ev.data||{};if(m.v!==1)return;if(m.type==='event')return;var p=pending[m.id];if(!p)return;delete pending[m.id];clearTimeout(p.t);m.ok?p.resolve(m.data):p.reject(new Error(m.error&&m.error.message||'Pomelo OS request failed'));};port.start();function req(type,data){return new Promise(function(res,rej){var id=String(++next);var tt=setTimeout(function(){delete pending[id];rej(new Error('Pomelo OS request timed out'));},10000);pending[id]={resolve:res,reject:rej,t:tt};port.postMessage({v:1,id:id,type:type,data:data});});}var cached=null;finish({getAccessToken:function(){if(cached&&cached.expiresAt-Date.now()>60000)return Promise.resolve(cached.accessToken);return req('token.get',{}).then(function(x){cached={accessToken:x.accessToken,expiresAt:typeof x.expiresAt==='number'?x.expiresAt:Date.parse(x.expiresAt)};return cached.accessToken;});},setTitle:function(title){return req('window.set',{title:title});},close:function(){closed=true;port.close();}});}root.addEventListener('message',welcome);root.parent.postMessage({pomeloOs:1,type:'hello',appId:C.APP_ID,contract:1},origin);});}
-  function pull(){if(!bridge||bridgeRejected)return Promise.resolve();return bridge.getAccessToken().then(function(t){bridgeToken={accessToken:t,expiresAt:Date.now()+90000};return accountRefresh(false);}).catch(function(){bridgeToken=null;});}
-  function initialize(){bridge=null;return osBridge().then(function(b){bridge=b;if(bridge)return pull().then(function(){return root.fetch(C.ISSUER+'/apps/api/v1/me',{headers:{Authorization:'Bearer '+token()},credentials:'omit',cache:'no-store'}).then(function(r){if(r.status===401||r.status===403){bridgeRejected=true;bridgeToken=null;}return r;}).catch(function(){});});}).then(function(){return complete().then(function(){errorMessage='';}).catch(function(e){errorMessage=e.message;});}).then(function(){if(memory.tokens&&memory.tokens.expiresAt-Date.now()<MARGIN)return refresh();schedule();if(memory.tokens)accountRefresh(true);if(root.document)root.document.addEventListener('visibilitychange',function(){if(root.document.visibilityState==='visible'&&memory.tokens&&memory.tokens.expiresAt-Date.now()<MARGIN)refresh();});if(root.addEventListener)root.addEventListener('storage',function(e){if(e.key!==KEY&&e.key!==null)return;memory=read();schedule();notify();});return errorMessage;});}
-  function signOut(){var rt=memory.tokens&&memory.tokens.refreshToken;clearTimeout(timer);write({});if(rt&&!C.MOCK)return root.fetch(C.ISSUER+'/oauth/revoke',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({token:rt,client_id:C.APP_ID}),credentials:'omit'}).catch(function(){});return Promise.resolve();}
-  root.PomeloSession=Object.freeze({SESSION_KEY:KEY,SESSION_EVENT:EVENT,redirectUri:redirect,getToken:token,isSignedIn:signedIn,getAccount:account,getCredit:credit,isInPomeloOs:function(){return !!bridge&&!bridgeRejected;},getSignInError:function(){return errorMessage;},beginSignIn:authorize,refreshAccount:accountRefresh,signOut:signOut,initialize:initialize,setOsTitle:function(title){return bridge?bridge.setTitle(title).catch(function(){}):Promise.resolve();},resetForTests:function(){clearTimeout(timer);memory=read();bridge=null;bridgeToken=null;bridgeRejected=false;errorMessage='';}});
+
+  const { APP_ID, ISSUER, SCOPES, BASE_PATH, MOCK, SIGN_IN_OPEN } = root.PomeloConfig;
+  const SESSION_KEY = 'erp.pomelo-session.v1';
+  const SESSION_EVENT = 'pomelo-session-changed';
+  const RESOURCE = `${ISSUER}/apps/${APP_ID}`;
+  const REDIRECT_URI = `${root.location.origin}${BASE_PATH}`;
+  const POPUP_NAME = 'pomelo-sign-in';
+  const MOCK_TOKEN = 'pomelo-mock-token';
+  const REFRESH_MARGIN_MS = 120_000;
+  const RETRY_MS = 30_000;
+  const ACCOUNT_MAX_AGE_MS = 60_000;
+  const OS_ORIGIN = 'https://os.pomelostem.com';
+  const LOCAL_OS = /^http:\/\/localhost:419[0-9]$/;
+
+  let session = readSession();
+  let initialization;
+  let refreshTimer;
+  let refreshing;
+  let bridge;
+  let bridgeTokens;
+  let bridgeAccount;
+  let bridgeSignedOut = false;
+
+  function readSession() {
+    try {
+      const stored = JSON.parse(root.localStorage.getItem(SESSION_KEY)) || {};
+      if (!MOCK && stored.tokens?.accessToken === MOCK_TOKEN) return {};
+      return stored;
+    } catch {
+      return {};
+    }
+  }
+
+  function notify() {
+    root.dispatchEvent(new Event(SESSION_EVENT));
+  }
+
+  function writeSession(value) {
+    session = value;
+    try {
+      if (value.tokens || value.pending) {
+        root.localStorage.setItem(SESSION_KEY, JSON.stringify(value));
+      } else {
+        root.localStorage.removeItem(SESSION_KEY);
+      }
+    } catch {
+      // Storage may be unavailable in an embedded or private session.
+    }
+    notify();
+  }
+
+  function base64Url(bytes) {
+    const binary = Array.from(bytes, (byte) => String.fromCharCode(byte)).join('');
+    return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+
+  function randomString(length) {
+    return base64Url(crypto.getRandomValues(new Uint8Array(length)));
+  }
+
+  async function challengeFor(verifier) {
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
+    return base64Url(new Uint8Array(digest));
+  }
+
+  function getToken() {
+    for (const tokens of [session.tokens, bridgeTokens]) {
+      if (tokens?.expiresAt > Date.now()) return tokens.accessToken;
+    }
+    return '';
+  }
+
+  function isSignedIn() {
+    return Boolean(getToken());
+  }
+
+  function getAccount() {
+    if (session.tokens?.expiresAt > Date.now()) return session.account ?? null;
+    return bridgeTokens?.expiresAt > Date.now() ? bridgeAccount ?? null : null;
+  }
+
+  function creditOf(account) {
+    const credit = account?.credit;
+    return {
+      points: Number.isFinite(credit) ? credit
+        : Number.isFinite(credit?.balance_points) ? credit.balance_points : null,
+      unlimited: credit?.unlimited === true,
+    };
+  }
+
+  async function beginSignIn() {
+    if (!SIGN_IN_OPEN) return;
+    if (MOCK) {
+      const now = Date.now();
+      writeSession({
+        tokens: { accessToken: MOCK_TOKEN, expiresAt: now + 365 * 86_400_000 },
+        account: {
+          sub: 'mock-user',
+          company_id: 'mock-company',
+          company_name: 'Mock company',
+          role: 'manager',
+          app_id: APP_ID,
+          scopes: SCOPES,
+          credit: { balance_points: 25_000 },
+          fetched_at: now,
+        },
+      });
+      return;
+    }
+
+    // Reserve the popup while the click still has user activation.
+    const framed = root.parent && root.parent !== root;
+    const popup = framed ? root.open('about:blank', POPUP_NAME, 'popup,width=480,height=720') : null;
+    try {
+      const pending = { verifier: randomString(48), state: randomString(16) };
+      const url = new URL(`${ISSUER}/oauth/authorize`);
+      url.search = new URLSearchParams({
+        response_type: 'code',
+        client_id: APP_ID,
+        redirect_uri: REDIRECT_URI,
+        scope: SCOPES.join(' '),
+        state: pending.state,
+        code_challenge: await challengeFor(pending.verifier),
+        code_challenge_method: 'S256',
+        resource: RESOURCE,
+      }).toString();
+      writeSession({ ...session, pending });
+      (popup || root).location.assign(url.href);
+    } catch (error) {
+      popup?.close();
+      throw error;
+    }
+  }
+
+  async function requestTokens(grant, previousRefreshToken) {
+    const response = await root.fetch(`${ISSUER}/oauth/token`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ client_id: APP_ID, resource: RESOURCE, ...grant }),
+      credentials: 'omit',
+      cache: 'no-store',
+      redirect: 'error',
+    });
+    const result = await response.json().catch(() => null);
+    if (!response.ok || typeof result?.access_token !== 'string' || !result.access_token) {
+      throw Object.assign(new Error('Pomelo sign-in failed.'), { status: response.status });
+    }
+    const expiresIn = Number.isFinite(result.expires_in) ? result.expires_in : 900;
+    return {
+      accessToken: result.access_token,
+      refreshToken: typeof result.refresh_token === 'string' ? result.refresh_token : previousRefreshToken,
+      expiresAt: Date.now() + expiresIn * 1000,
+    };
+  }
+
+  async function completeFromUrl() {
+    const url = new URL(root.location.href);
+    const code = url.searchParams.get('code');
+    const error = url.searchParams.get('error');
+    const state = url.searchParams.get('state');
+    if (!url.searchParams.has('code') && !url.searchParams.has('error')) return false;
+
+    for (const key of ['code', 'state', 'error', 'error_description', 'iss']) url.searchParams.delete(key);
+    root.history.replaceState(root.history.state, '', `${url.pathname}${url.search}${url.hash}`);
+    if (!SIGN_IN_OPEN || MOCK) return false;
+
+    const pending = session.pending;
+    if (!pending?.verifier || !pending.state || pending.state !== state) {
+      throw new Error('Pomelo sign-in could not be verified. Sign in again.');
+    }
+    const callbackSession = { tokens: session.tokens, account: session.account };
+    writeSession(callbackSession);
+    if (error === 'access_denied') {
+      throw new Error('Pomelo sign-in was cancelled, or this app is not enabled for your company.');
+    }
+    if (error || !code) throw new Error('Pomelo sign-in failed.');
+
+    const tokens = await requestTokens({
+      grant_type: 'authorization_code',
+      code,
+      redirect_uri: REDIRECT_URI,
+      code_verifier: pending.verifier,
+    });
+    if (session !== callbackSession) return false;
+    writeSession({ tokens });
+    return true;
+  }
+
+  function scheduleRefresh(retry = false) {
+    clearTimeout(refreshTimer);
+    const tokens = session.tokens;
+    if (!tokens) return;
+    const remaining = tokens.expiresAt - Date.now();
+    if (tokens.refreshToken && !MOCK) {
+      const delay = retry ? RETRY_MS : Math.max(0, remaining - REFRESH_MARGIN_MS);
+      refreshTimer = setTimeout(() => {
+        if (tokens.expiresAt <= Date.now()) notify();
+        void refreshTokens();
+      }, remaining > 0 && retry ? Math.min(delay, remaining) : delay);
+    } else if (remaining > 0) {
+      // Browser timers use a signed 32-bit delay.
+      refreshTimer = setTimeout(() => {
+        if (tokens.expiresAt <= Date.now()) notify();
+        else scheduleRefresh();
+      }, Math.min(remaining, 2_147_483_647));
+    }
+  }
+
+  async function refreshTokens() {
+    const tokens = session.tokens;
+    if (!tokens?.refreshToken || MOCK) return;
+    if (refreshing?.tokens === tokens) return refreshing.promise;
+
+    const promise = requestTokens({
+      grant_type: 'refresh_token',
+      refresh_token: tokens.refreshToken,
+    }, tokens.refreshToken).then((updated) => {
+      if (session.tokens !== tokens) return;
+      writeSession({ ...session, tokens: updated });
+      scheduleRefresh(updated.expiresAt - Date.now() <= REFRESH_MARGIN_MS);
+    }).catch((error) => {
+      if (session.tokens !== tokens) return;
+      if (error.status === 400 || error.status === 401) {
+        writeSession({ pending: session.pending });
+      } else {
+        scheduleRefresh(true);
+      }
+    }).finally(() => {
+      if (refreshing?.promise === promise) refreshing = undefined;
+    });
+    refreshing = { tokens, promise };
+    return promise;
+  }
+
+  async function refreshAccount(force = false, retryAfterRefresh = true) {
+    const token = getToken();
+    const account = getAccount();
+    if (!token || (MOCK && token === MOCK_TOKEN)) return account;
+    if (!force && account?.fetched_at && Date.now() - account.fetched_at < ACCOUNT_MAX_AGE_MS) return account;
+
+    const ownTokens = session.tokens?.accessToken === token ? session.tokens : undefined;
+    try {
+      const response = await root.fetch(`${ISSUER}/apps/api/v1/me`, {
+        headers: { Authorization: `Bearer ${token}` },
+        credentials: 'omit',
+        cache: 'no-store',
+        redirect: 'error',
+      });
+      if (getToken() !== token) return getAccount();
+      if (!ownTokens && (response.status === 401 || response.status === 403)) {
+        bridgeTokens = undefined;
+        bridgeAccount = undefined;
+        bridgeSignedOut = true;
+        notify();
+      } else if (ownTokens && response.status === 401 && retryAfterRefresh) {
+        await refreshTokens();
+        if (getToken() && getToken() !== token) return refreshAccount(true, false);
+      } else if (response.ok) {
+        const result = await response.json();
+        if (getToken() !== token || !result || typeof result !== 'object' || Array.isArray(result)) return getAccount();
+
+        const updated = { ...result, fetched_at: Date.now() };
+        if (ownTokens) {
+          writeSession({ ...session, account: updated });
+        } else {
+          bridgeAccount = updated;
+          notify();
+        }
+      }
+    } catch {
+      // An offline account read can reuse the last successful balance.
+    }
+    return getAccount();
+  }
+
+  async function signOut() {
+    const tokens = session.tokens;
+    const token = tokens?.refreshToken || tokens?.accessToken;
+    bridgeSignedOut = true;
+    bridgeTokens = undefined;
+    bridgeAccount = undefined;
+    clearTimeout(refreshTimer);
+    writeSession({});
+
+    if (token && token !== MOCK_TOKEN) {
+      await root.fetch(`${ISSUER}/oauth/revoke`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ client_id: APP_ID, token }),
+        credentials: 'omit',
+        redirect: 'error',
+      }).catch(() => undefined);
+    }
+  }
+
+  async function connectOsBridge() {
+    if (!root.parent || root.parent === root) return null;
+    let origin;
+    try {
+      if (new URL(root.location.href).searchParams.get('host') !== 'os') return null;
+      origin = new URL(root.document.referrer).origin;
+    } catch {
+      return null;
+    }
+    if (origin !== OS_ORIGIN && !LOCAL_OS.test(origin)) return null;
+
+    const port = await new Promise((resolve) => {
+      function finish(port) {
+        clearTimeout(timer);
+        root.removeEventListener('message', welcome);
+        resolve(port);
+      }
+
+      function welcome(event) {
+        if (event.source !== root.parent || event.origin !== origin ||
+            event.data?.pomeloOs !== 1 || event.data.type !== 'welcome' || !event.ports?.[0]) return;
+        finish(event.ports[0]);
+      }
+
+      const timer = setTimeout(() => finish(null), 3_000);
+      root.addEventListener('message', welcome);
+      try {
+        root.parent.postMessage({ pomeloOs: 1, type: 'hello', appId: APP_ID, contract: 1 }, origin);
+      } catch {
+        finish(null);
+      }
+    });
+    if (!port) return null;
+
+    let nextId = 0;
+    const pending = new Map();
+    port.onmessage = ({ data: message }) => {
+      if (message?.v !== 1 || message.type === 'event' || typeof message.ok !== 'boolean') return;
+      const request = pending.get(message.id);
+      if (!request) return;
+      pending.delete(message.id);
+      clearTimeout(request.timer);
+      if (message.ok) request.resolve(message.data);
+      else request.reject(new Error('Pomelo OS request failed.'));
+    };
+    port.start();
+
+    return (type, data) => new Promise((resolve, reject) => {
+      const id = String(++nextId);
+      const timer = setTimeout(() => {
+        pending.delete(id);
+        reject(new Error('Pomelo OS request timed out.'));
+      }, 10_000);
+      pending.set(id, { resolve, reject, timer });
+      try {
+        port.postMessage({ v: 1, id, type, data });
+      } catch (error) {
+        clearTimeout(timer);
+        pending.delete(id);
+        reject(error);
+      }
+    });
+  }
+
+  async function pullBridgeToken() {
+    if (bridgeSignedOut || bridgeTokens?.expiresAt - Date.now() > 60_000) return;
+    const previous = bridgeTokens?.accessToken;
+    try {
+      const token = await bridge('token.get', {});
+      if (bridgeSignedOut) return;
+      const expiresAt = typeof token?.expiresAt === 'number' ? token.expiresAt : Date.parse(token?.expiresAt);
+      bridgeTokens = typeof token?.accessToken === 'string' && expiresAt > Date.now()
+        ? { accessToken: token.accessToken, expiresAt } : undefined;
+    } catch {
+      if (bridgeTokens?.expiresAt <= Date.now()) bridgeTokens = undefined;
+    }
+    if (bridgeTokens?.accessToken !== previous) {
+      bridgeAccount = undefined;
+      if (bridgeTokens?.accessToken === getToken()) await refreshAccount(true);
+      notify();
+    }
+  }
+
+  function refreshWhenVisible() {
+    if (session.tokens && session.tokens.expiresAt - Date.now() < REFRESH_MARGIN_MS) {
+      return refreshTokens();
+    }
+  }
+
+  function syncFromStorage(event) {
+    if (event.key !== SESSION_KEY && event.key !== null) return;
+    const previous = session.tokens;
+    const stored = readSession();
+    if (previous && stored.tokens?.accessToken === previous.accessToken &&
+        stored.tokens.refreshToken === previous.refreshToken && stored.tokens.expiresAt === previous.expiresAt) {
+      stored.tokens = previous;
+    }
+    session = stored;
+    scheduleRefresh();
+    notify();
+    if (session.tokens !== previous) void refreshAccount();
+  }
+
+  async function start() {
+    root.addEventListener('storage', syncFromStorage);
+    root.document.addEventListener('visibilitychange', () => {
+      if (root.document.visibilityState === 'visible') void refreshWhenVisible();
+    });
+
+    let signInError = '';
+    try {
+      const completed = await completeFromUrl();
+      if (completed && root.opener && root.name === POPUP_NAME) {
+        root.close();
+        return '';
+      }
+    } catch (error) {
+      signInError = error.message || 'Pomelo sign-in failed.';
+    }
+
+    await refreshWhenVisible();
+    // A failed startup refresh has already set a retry timer.
+    if (refreshTimer === undefined) scheduleRefresh();
+    if (getToken()) void refreshAccount(true);
+
+    bridge = await connectOsBridge();
+    if (bridge) {
+      await pullBridgeToken();
+      setInterval(() => void pullBridgeToken(), RETRY_MS);
+    }
+    return signInError;
+  }
+
+  root.PomeloSession = Object.freeze({
+    SESSION_KEY,
+    SESSION_EVENT,
+    signInOpen: SIGN_IN_OPEN,
+    initialize() {
+      initialization ??= start();
+      return initialization;
+    },
+    getToken,
+    isSignedIn,
+    getAccount,
+    refreshAccount: (force) => refreshAccount(force),
+    creditOf,
+    beginSignIn,
+    signOut,
+    isInOs: () => Boolean(bridge),
+    setOsTitle: (title) => bridge?.('window.set', { title }).catch(() => undefined),
+  });
 })(globalThis);
