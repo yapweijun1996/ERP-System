@@ -241,6 +241,29 @@ async function runLocale(browser, language, expected, viewport) {
       }));
       assert(toastLayout.pointerEvents === 'none' && toastLayout.toastBottom < toastLayout.actionsTop,
         'the success toast overlaps or intercepts the mobile action bar');
+
+      const assertTargets = async (selector, expectedCount) => {
+        const targets = await page.locator(selector).evaluateAll(buttons => buttons.map(button => {
+          const { width, height, x, right } = button.getBoundingClientRect();
+          return { width, height, x, right, viewport: innerWidth };
+        }));
+        assert(targets.length >= expectedCount && targets.every(({ width, height, x, right, viewport: max }) =>
+          width >= 44 && height >= 44 && x >= -1 && right <= max + 1),
+        `Touch targets are too small or escape the viewport: ${selector} ${JSON.stringify(targets)}`);
+        assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
+          `Touch targets introduced horizontal overflow: ${selector}`);
+      };
+
+      await page.evaluate(() => window.navigate('new-quotation'));
+      await page.locator('[data-line-type="stock"]').first().waitFor({ state: 'visible', timeout: TIMEOUT });
+      await assertTargets('[data-line-type], [data-remove-line]', 3);
+      await page.locator('[data-line-type="non_stock"]').first().click();
+      await assertTargets('[data-line-type], [data-remove-line]', 3);
+
+      await page.evaluate(() => window.navigate('employee'));
+      await page.locator('[data-employee-edit]').waitFor({ state: 'visible', timeout: TIMEOUT });
+      await assertTargets('.master-detail-editor-page-actions .btn, [data-employee-account-status] .btn', 2);
+      console.log('PASS quotation and staff touch targets at 375px');
     }
     assert(browserErrors.length === 0, `${language}: browser errors detected: ${browserErrors.join(' | ')}`);
     console.log(`PASS mobile usability: ${language} ${viewport.width}px status, touch, zoom and modal focus`);

@@ -120,6 +120,8 @@ html,body{
   .toolbar .btn,
   .sales-subnav .ssub,
   .dactions .btn,
+  [data-screen-route="employee"] .master-detail-editor-page-actions .btn,
+  [data-employee-account-status] .btn,
   .set-savebar .btn,
   .responsive-actionbar .btn,
   .case-detail-actions .btn,
@@ -127,7 +129,13 @@ html,body{
   .pop .menu-item,
   .modal-foot .btn{min-height:44px;}
   .modal-head .iconbtn.x,
-  .modal-head .sales-enquiry-close{min-width:44px;min-height:44px;}
+  .modal-head .sales-enquiry-close,
+  .sales-quotation-line-remove,
+  .sales-quotation-mode-btn{min-width:44px;min-height:44px;}
+  .sales-quotation-line-mode{flex-wrap:wrap;max-width:100%;}
+  .sales-quotation-mode-btn{white-space:normal;}
+  [data-screen-route="employee"] .master-detail-editor-page-actions .btn,
+  [data-employee-account-status] .btn{min-width:44px;max-width:100%;white-space:normal;}
   [data-list-filters] .chip{padding:10px 12px;}
   .rowact{opacity:1;}
   .rowact .transaction-row-menu{width:44px;height:44px;min-width:44px;min-height:44px;border-radius:10px;}
