@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { createServer, type AddressInfo, type Server } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -26,6 +26,8 @@ const PG_BIN = '/usr/lib/postgresql/16/bin';
 const COMPANY_A = 'company-alpha';
 const COMPANY_B = 'company-beta';
 const PATH = '/api/hr/organization/business_unit';
+const FEEDBACK = '/api/feedback';
+const AGENT_FEEDBACK = '/api/agent/feedback';
 const credentials = {
   postgres: randomBytes(24).toString('hex'),
   platform: randomBytes(24).toString('hex'),
@@ -65,6 +67,9 @@ describe.skipIf(process.env.ERP_TEST_TENANT_POSTGRES !== '1')('Pomelo HTTP and d
   let resolver: PomeloTenantPlacementResolver;
   let base: string;
   let now = 0;
+  let issuer: string;
+  const tickets = new Map<string, { ticketId: string; ticketNumber: string; status: string }>();
+  const ticketRequests: Array<{ company: string; arguments: Record<string, unknown>; key: string }> = [];
 
   const admin = (database: string) => new Pool({
     host: '127.0.0.1', port: pgPort, database, user: 'postgres', password: credentials.postgres,
@@ -141,12 +146,45 @@ describe.skipIf(process.env.ERP_TEST_TENANT_POSTGRES !== '1')('Pomelo HTTP and d
     });
 
     const pomelo = express();
+    pomelo.use('/apps/api/v1/me', (req, res, next) => {
+      if (base && req.get('origin') === base) {
+        res.setHeader('Access-Control-Allow-Origin', base);
+        res.setHeader('Access-Control-Allow-Headers', 'Authorization');
+        res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
+      }
+      if (req.method === 'OPTIONS') { res.sendStatus(204); return; }
+      next();
+    });
     pomelo.get('/apps/api/v1/me', (req, res) => {
       const token = req.header('authorization')?.split(' ')[1] ?? '';
       const role = roles.get(token);
       if (!role) { res.sendStatus(401); return; }
       const companyId = token === 'beta' ? COMPANY_B : COMPANY_A;
-      res.json({ sub: token, company_id: companyId, company_name: companyId, app_id: 'erp', role, scopes: ['erp'], name: 'Test User' });
+      res.json({
+        sub: token, company_id: companyId, company_name: companyId, app_id: 'erp', role,
+        ...(token==='beta'?{}:{ company_slug: companyId }),
+        scopes: token==='manager'?['pomelo.read']:['pomelo.read','pomelo.tickets.report'], name: 'Test User',
+      });
+    });
+    pomelo.post('/mcp/c/:company', express.json(), (req, res) => {
+      const token = req.header('authorization')?.split(' ')[1];
+      const key = req.header('idempotency-key');
+      const company = token === 'beta' ? COMPANY_B : COMPANY_A;
+      if (!token || !roles.has(token) || req.params.company !== company || token === 'manager') {
+        res.sendStatus(403);
+        return;
+      }
+      if (!key || req.body.id !== key || req.body.method !== 'tools/call' || req.body.params?.name !== 'report_ticket') {
+        res.sendStatus(400);
+        return;
+      }
+      ticketRequests.push({ company, arguments: req.body.params.arguments, key });
+      if (!tickets.has(key)) tickets.set(key, {
+        ticketId: 'feedback-ticket-' + (tickets.size + 1),
+        ticketNumber: 'TK-' + String(tickets.size + 1).padStart(4, '0'),
+        status: 'open',
+      });
+      res.json({ jsonrpc: '2.0', id: key, result: { structuredContent: tickets.get(key) } });
     });
     pomelo.get('/internal/placements/:companyId', (req, res) => {
       if (req.header('authorization') !== `Bearer ${credentials.placement}`) { res.sendStatus(401); return; }
@@ -159,13 +197,21 @@ describe.skipIf(process.env.ERP_TEST_TENANT_POSTGRES !== '1')('Pomelo HTTP and d
       });
     });
     upstream = pomelo.listen(0, '127.0.0.1');
-    const url = `http://127.0.0.1:${await listen(upstream)}`;
-    resolver = new PomeloTenantPlacementResolver(url, credentials.placement, credentials.tenant, undefined, fetch, () => now);
+    issuer = `http://127.0.0.1:${await listen(upstream)}`;
+    resolver = new PomeloTenantPlacementResolver(issuer, credentials.placement, credentials.tenant, undefined, fetch, () => now);
     const db = drizzle(platformDb, { schema });
-    const satellite = createPomeloSatellite(db, { pools, resolver, verifier: new PomeloVerifier(url, fetch, () => now) });
-    const webDist = process.env.ERP_TEST_POMELO_WEB === '1' ? resolve('web/dist') : join(pgDir, 'web');
-    if (process.env.ERP_TEST_POMELO_WEB === '1' && !existsSync(join(webDist, 'index.html'))) {
-      throw new Error('Build the Pomelo API web bundle before running the browser tests');
+    const satellite = createPomeloSatellite(db, {
+      pools, resolver, verifier: new PomeloVerifier(issuer, fetch, () => now),
+      companyMcpUrl: issuer + '/mcp/c/{company_id}',
+    });
+    const webDist = join(pgDir, 'web');
+    if (process.env.ERP_TEST_POMELO_WEB === '1') {
+      const built = resolve(process.env.ERP_TEST_POMELO_WEB_DIST ?? 'web/dist');
+      if (!existsSync(join(built, 'index.html'))) throw new Error('Build the Pomelo API web bundle before running the browser tests');
+      await cp(built, webDist, { recursive: true });
+      const index = join(webDist, 'index.html');
+      const html = await readFile(index, 'utf8');
+      await writeFile(index, html.replace(/(<meta name="pomelo-issuer" content=")[^"]+/, `$1${issuer}`));
     }
     api = createApp(db, { pomelo: satellite, webDist }).listen(0, '127.0.0.1');
     base = `http://127.0.0.1:${await listen(api)}`;
@@ -255,6 +301,129 @@ describe.skipIf(process.env.ERP_TEST_TENANT_POSTGRES !== '1')('Pomelo HTTP and d
     expect((await fetch(base + PATH, { headers: authHeaders(manager) })).status).toBe(403);
   });
 
+  it('routes human feedback once with verified identity, scopes and tenant isolation', async () => {
+    const [alpha, beta, staff, manager] = await Promise.all(['alpha', 'beta', 'staff', 'manager'].map(signIn));
+    expect([alpha.status, beta.status, staff.status, manager.status]).toEqual([200, 200, 200, 200]);
+    const aUser = await alpha.json();
+    const bUser = await beta.json();
+    const aHeaders = authHeaders(alpha);
+    const bHeaders = authHeaders(beta);
+    const staffHeaders = authHeaders(staff);
+    const managerHeaders = authHeaders(manager);
+    const payload = { kind: 'bug', subject: 'Alpha feedback', body: 'An ERP problem.', pageUrl: 'https://erp.test/?token=private#dashboard' };
+    const headers: Record<string, string> = {
+      ...aHeaders, 'X-Pomelo-Token': 'alpha', 'Content-Type': 'application/json', 'Idempotency-Key': 'human-feedback-alpha-1',
+    };
+    const send = (body: unknown = payload, requestHeaders = headers) => fetch(base + FEEDBACK, {
+      method: 'POST', headers: requestHeaders, body: JSON.stringify(body),
+    });
+    expect((await send(payload, { ...headers, 'X-CSRF-Token': '' })).status).toBe(403);
+    for (const token of ['beta', 'staff']) {
+      const mismatch = await send(payload, { ...headers, 'X-Pomelo-Token': token });
+      expect(mismatch.status).toBe(403);
+      expect(await mismatch.json()).toMatchObject({ error: { code: 'pomelo_feedback_identity_mismatch' } });
+    }
+    const missingScope = await send(payload, { ...headers, ...managerHeaders, 'X-Pomelo-Token': 'manager' });
+    expect(missingScope.status).toBe(403);
+    expect(await missingScope.json()).toMatchObject({ error: { code: 'pomelo_feedback_scope_denied' } });
+    expect((await send({ ...payload, companyId: COMPANY_B })).status).toBe(400);
+
+    const count = ticketRequests.length;
+    const concurrent = await Promise.all([send(), send()]);
+    expect(concurrent.map((response) => response.status).sort()).toEqual([200, 201]);
+    const [first, second] = await Promise.all(concurrent.map((response) => response.json()));
+    expect(first.data).toEqual(second.data);
+    expect(first.data).toMatchObject({ subject: payload.subject, status: 'open', ticketNumber: /^TK-/ });
+    expect(first.data.ticketUrl).toBe(issuer + '/app/tickets/' + first.data.ticketId);
+    expect(ticketRequests.slice(count)).toEqual([
+      { company: COMPANY_A, key: expect.any(String), arguments: { ...payload, pageUrl: 'https://erp.test/#dashboard', priority: 'normal' } },
+    ]);
+    const changed = await send({ ...payload, body: 'Changed report' });
+    expect(changed.status).toBe(409);
+    expect(await changed.json()).toMatchObject({ error: { code: 'feedback_idempotency_conflict' } });
+
+    const betaReport = await send({ ...payload, subject: 'Beta feedback' }, { ...headers, ...bHeaders, 'X-Pomelo-Token': 'beta' });
+    expect(betaReport.status).toBe(201);
+    const staffReport = await send({ ...payload, subject: 'Staff feedback' }, { ...headers, ...staffHeaders, 'X-Pomelo-Token': 'staff' });
+    expect(staffReport.status).toBe(201);
+    const list = (query: string, requestHeaders: Record<string, string>) => fetch(base + FEEDBACK + query, { headers: requestHeaders });
+    expect((await (await list('', aHeaders)).json()).data).toEqual([first.data]);
+    expect((await (await list('?scope=company&companyId=' + COMPANY_B, aHeaders)).json()).data)
+      .toEqual([expect.objectContaining({ subject: 'Staff feedback' }), first.data]);
+    expect((await (await list('?scope=company', bHeaders)).json()).data)
+      .toEqual([expect.objectContaining({ subject: 'Beta feedback' })]);
+    expect((await list('?scope=company', staffHeaders)).status).toBe(403);
+    expect((await fetch(base + '/api/product-cases', { headers: aHeaders })).status).toBe(404);
+    expect((await fetch(base + '/api/agent/cases', { method: 'POST', headers: aHeaders })).status).toBe(404);
+    const placement = await resolver.resolveTenantPlacement(COMPANY_A);
+    const foreign = createPlacedDb(pools, placement, { masterFn: bUser.masterFn, companyFn: bUser.activeCompanyFn });
+    expect((await foreign.execute(sql`select * from feedback_reference`)).rows).toEqual([]);
+    const placed = createPlacedDb(pools, placement, { masterFn: aUser.masterFn, companyFn: aUser.activeCompanyFn });
+    const rows = (await placed.execute(sql`select * from feedback_reference`)).rows;
+    expect(rows).toHaveLength(2);
+    expect(JSON.stringify(rows)).not.toContain(payload.body);
+    expect(JSON.stringify(rows)).not.toContain(headers['Idempotency-Key']);
+  }, 60_000);
+
+  it('requires the accountable owner, Agent credential and explicit field grants', async () => {
+    const [alpha, staff, beta] = await Promise.all(['alpha', 'staff', 'beta'].map(signIn));
+    const owner = await alpha.json();
+    const adminPost = (path: string, body: unknown) => fetch(base + '/api/admin/agents' + path, {
+      method: 'POST', headers: { ...authHeaders(alpha), 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    });
+    const created = await adminPost('', { principalKey: 'pomelo-feedback-agent', displayName: 'Feedback Agent', ownerUserId: owner.userId });
+    const createdBody = await created.json();
+    expect(created.status, JSON.stringify(createdBody)).toBe(201);
+    const agent = createdBody.data;
+    const issued = await adminPost('/' + agent.id + '/actions/rotate-credential', { expectedVersion: agent.version });
+    const issuedBody = await issued.json();
+    expect(issued.status).toBe(201);
+    const token = issuedBody.data.token;
+    expect(typeof token).toBe('string');
+    const call = (method: 'GET' | 'POST', pomeloToken = 'alpha', body: unknown = { kind: 'question', subject: 'Agent feedback', body: 'Please investigate.' }) =>
+      fetch(base + AGENT_FEEDBACK, {
+        method,
+        headers: {
+          Authorization: 'Bearer ' + token, 'X-Pomelo-Token': pomeloToken, 'Content-Type': 'application/json',
+          'Idempotency-Key': 'agent-feedback-alpha-1',
+        },
+        body: method === 'POST' ? JSON.stringify(body) : undefined,
+      });
+    const ungranted = await call('POST');
+    expect(ungranted.status).toBe(403);
+    expect(await ungranted.json()).toMatchObject({ error: { code: 'agent_grant_not_found' } });
+    const submitGrant = await adminPost('/' + agent.id + '/grants', {
+      actionName: 'product_case.submit', permissionKey: 'product.cases.submit', resourceKey: 'product/cases',
+      scope: 'company', targetType: 'none', fieldAllowlist: ['kind', 'subject', 'body'],
+    });
+    const grantBody = await submitGrant.json();
+    expect(submitGrant.status, JSON.stringify(grantBody)).toBe(201);
+    expect((await call('POST', 'staff')).status).toBe(403);
+    expect((await call('POST', 'beta')).status).toBe(401);
+    expect((await call('POST', 'alpha', { kind: 'bug', subject: 'Denied', body: 'test', priority: 'high' })).status).toBe(403);
+    const sent = await call('POST');
+    expect(sent.status).toBe(201);
+    const receipt = (await sent.json()).data;
+    expect(receipt).toMatchObject({ source: 'agent', subject: 'Agent feedback' });
+    expect((await call('GET')).status).toBe(403);
+    const readGrant = await adminPost('/' + agent.id + '/grants', {
+      actionName: 'product_case.read_own', permissionKey: 'product.cases.read_own', resourceKey: 'product/cases',
+      scope: 'self', targetType: 'employee', targetId: String(owner.userId), fieldAllowlist: ['id', 'ticketNumber', 'status'],
+    });
+    expect(readGrant.status).toBe(201);
+    expect(await (await call('GET')).json()).toEqual({
+      data: [{ id: receipt.id, ticketNumber: receipt.ticketNumber, status: receipt.status }], meta: { nextBefore: null },
+    });
+    const grant = grantBody.data;
+    const revoke = await adminPost('/' + agent.id + '/grants/' + grant.id + '/actions/revoke', { expectedVersion: grant.version, reason: 'Verification complete' });
+    expect(revoke.status).toBe(200);
+    const revoked = await call('POST');
+    expect(revoked.status).toBe(403);
+    expect(await revoked.json()).toMatchObject({ error: { code: 'agent_grant_inactive' } });
+    expect(staff.status).toBe(200);
+    expect(beta.status).toBe(200);
+  }, 60_000);
+
   it('rechecks state and allows logout without writing to the company database', async () => {
     const signed = await signIn('alpha');
     expect(signed.status).toBe(200);
@@ -300,7 +469,7 @@ describe.skipIf(process.env.ERP_TEST_TENANT_POSTGRES !== '1')('Pomelo HTTP and d
     expect(migrated.stdout).toContain('Current: "local_cli"');
   }, 60_000);
 
-  it.runIf(process.env.ERP_TEST_POMELO_WEB === '1')('serves the SPA and signs in on desktop and mobile', async () => {
+  it.runIf(process.env.ERP_TEST_POMELO_WEB === '1')('serves the SPA and sends feedback on desktop and mobile', async () => {
     expect((await fetch(base + '/health')).status).toBe(200);
     const shell = await fetch(base + '/workspaces/erp', { headers: { Accept: 'text/html' } });
     expect(shell.status).toBe(200);
@@ -318,7 +487,7 @@ describe.skipIf(process.env.ERP_TEST_TENANT_POSTGRES !== '1')('Pomelo HTTP and d
 
     const browser = await chromium.launch();
     try {
-      for (const width of [1280, 375]) {
+      for (const width of [1440, 375]) {
         const page = await browser.newPage({ viewport: { width, height: 820 } });
         const pageErrors: string[] = [];
         page.on('pageerror', (error) => pageErrors.push(error.message));
@@ -326,12 +495,37 @@ describe.skipIf(process.env.ERP_TEST_TENANT_POSTGRES !== '1')('Pomelo HTTP and d
           if (message.type() === 'error') pageErrors.push(`${message.location().url}: ${message.text()}`);
         });
         await page.addInitScript(() => {
-          Object.assign(globalThis, { PomeloSession: { getToken: async () => 'alpha' } });
+          localStorage.setItem('erp.pomelo-session.v1', JSON.stringify({
+            tokens: { accessToken: 'alpha', expiresAt: Date.now() + 3600_000 },
+          }));
         });
         await page.goto(base + '/workspaces/erp');
         await page.getByRole('button', { name: 'Continue with Pomelo' }).click();
         await page.locator('#app[aria-hidden="false"]').waitFor();
         await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
+        await page.locator('#avatarBtn').click();
+        await page.locator('#acctMenu [data-acct="feedback"]').click();
+        const form = page.getByRole('dialog', { name: 'Send feedback', exact: true });
+        const subject = 'Satellite browser feedback at ' + width + 'px';
+        await form.getByLabel('Subject').fill(subject);
+        await form.getByLabel('Description').fill('A mocked ticket from the real ERP API.');
+        expect(await form.evaluate((modal) => Math.max(
+          modal.scrollWidth - modal.clientWidth, document.documentElement.scrollWidth - window.innerWidth,
+        ))).toBeLessThanOrEqual(1);
+        await form.getByRole('button', { name: 'Send feedback' }).click();
+        const sent = page.getByRole('dialog', { name: 'Feedback sent', exact: true });
+        const link = sent.getByRole('link', { name: /^TK-/ });
+        await link.waitFor();
+        const ticketNumber = (await link.innerText()).trim();
+        expect(await link.getAttribute('href')).toContain(issuer + '/app/tickets/');
+        await sent.getByRole('button', { name: 'Close', exact: true }).last().click();
+        await page.locator('#avatarBtn').click();
+        await page.locator('#acctMenu [data-acct="prefs"]').click();
+        if (width === 375) await page.locator('#set-feedback').scrollIntoViewIfNeeded();
+        else await page.getByRole('button', { name: 'My feedback', exact: true }).click();
+        const reference = page.locator('#set-feedback .feedback-refs li').filter({ hasText: subject });
+        await reference.getByRole('link', { name: ticketNumber }).waitFor();
+        expect(await reference.innerText()).toContain('Open');
         await page.locator('#avatarBtn').click();
         await page.locator('#acctMenu [data-acct="signout"]').click();
         await page.getByRole('button', { name: 'Continue with Pomelo' }).waitFor();

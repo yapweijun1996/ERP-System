@@ -40,8 +40,8 @@ Pomelo company binding. That deployment exposes no satellite feedback flow.
   Grant `kind`, `subject` and `body` for submit, plus `priority`, `pageUrl`
   and `screenshots` for any optional inputs the Agent may send. Read fields
   include `id`, `kind`, `subject`, `source`, `ticketId`, `ticketNumber`,
-  `ticketUrl`, `status`, and `createdAt`. Existing field allowlists must be
-  explicitly updated before they can cover the new inputs. Reads return
+  `ticketUrl`, `status`, and `createdAt`. Explicit legacy field allowlists must be
+  updated before they can cover the new inputs. Reads return
   only the Agent's own references, filtered to granted fields. No browser
   session, body-supplied identity, or receipt dispatcher participates.
 - Demo uses the same form, submission contract and reference storage in
@@ -105,7 +105,7 @@ For ERP routes, only an allowlisted screen key can enter the prefilled URL.
 ERP does not inspect pixels for secrets. The API never stores or logs the
 forwarded token. Browser sign-in uses the existing Pomelo session lifecycle.
 The feedback form keeps an unsent redacted text draft in browser storage and
-holds screenshots only while the page is open.
+holds screenshots only while the form is open.
 
 Automatic tickets for errors and automatic deployment are out of scope.
 TK-1225 gates live app-token access. Before launch, verify the real app scope,

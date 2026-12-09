@@ -14,6 +14,7 @@ import { ensureEmployeeRoleWithin } from '../hr/employeeAccount';
 import { initializeCompanyOperationsWithin, insertCompanyWithin, insertMasterWithin, insertProvisionedCompanyRole } from './platformProvisioning';
 
 const WORKSPACE_KEY = 'pomelo_company';
+const SUBJECT_PREFIX = 'pomelo_subject:';
 const ASSIGNMENT_REASON = 'Pomelo SSO';
 
 export async function getPomeloUser(db: DB, scope: Scope, userId: number): Promise<SessionData | null> {
@@ -42,7 +43,20 @@ export function pomeloCompanyScope(companyId: string): Scope {
 }
 
 function pomeloSubjectKey(subject: string): string {
-  return `pomelo_subject:${hashSecret(subject)}`;
+  return `${SUBJECT_PREFIX}${hashSecret(subject)}`;
+}
+
+export async function hasBoundPomeloSubject(db: DB, scope: Scope, userId: number): Promise<boolean> {
+  const [binding] = await db.select({ value: systemState.value }).from(systemState)
+    .where(eq(systemState.key, WORKSPACE_KEY)).limit(1);
+  if (typeof binding?.value !== 'string') return false;
+  const boundScope = pomeloCompanyScope(binding.value);
+  if (boundScope.masterFn !== scope.masterFn || boundScope.companyFn !== scope.companyFn) return false;
+  const [subject] = await db.select({ key: systemState.key }).from(systemState).where(and(
+    sql`starts_with(${systemState.key}, ${SUBJECT_PREFIX})`,
+    sql`${systemState.value} = ${JSON.stringify(userId)}::jsonb`,
+  )).limit(1);
+  return Boolean(subject);
 }
 
 export async function getBoundPomeloUser(db: DB, scope: Scope, identity: PomeloIdentity) {

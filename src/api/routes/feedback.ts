@@ -86,7 +86,8 @@ export function createAgentFeedbackRouter({
 }: FeedbackRouterOptions & { resolveDb: (identity: PomeloIdentity, scope: Scope, write: boolean) => Promise<DB> }) {
   const router = Router();
 
-  async function authorize(req: Request, res: Response, write: boolean) {
+  async function authorize(req: Request, res: Response, requestedFields?: string[]) {
+    const write = requestedFields !== undefined;
     const credential = bearerAgentToken(req);
     if (!credential) throw new FeedbackError(401, 'agent_not_authenticated', 'A valid Agent credential is required.');
     const token = req.get('X-Pomelo-Token') ?? '';
@@ -106,6 +107,7 @@ export function createAgentFeedbackRouter({
       actionName: write ? 'product_case.submit' : 'product_case.read_own',
       permissionKey: write ? PERMISSIONS.productCasesSubmit : PERMISSIONS.productCasesReadOwn,
       requestedScope: write ? { scope: 'company', targetType: 'none' } : undefined,
+      requestedFields,
     }));
     if (grant.ownerUserId !== owner.userId) mismatch();
     return { token, identity, db, scope, grant, actor: { source: 'agent' as const, submitter: String(agent.agentPrincipalId) } };
@@ -114,12 +116,9 @@ export function createAgentFeedbackRouter({
   router.post('/', async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     try {
-      const { token, identity, db, scope, grant, actor } = await authorize(req, res, true);
-      const report = parseTicketReport(req.body, token);
-      if (Object.keys(report).some((field) => field !== 'priority' && !grant.fields.includes(field))
-        || (req.body.priority !== undefined && !grant.fields.includes('priority'))) {
-        throw new FeedbackError(403, 'agent_field_denied', 'The report includes a field outside the Agent grant.');
-      }
+      const report = parseTicketReport(req.body, req.get('X-Pomelo-Token') ?? '');
+      const fields = Object.keys(report).filter((field) => field !== 'priority' || req.body.priority !== undefined);
+      const { token, identity, db, scope, actor } = await authorize(req, res, fields);
       const result = await submitFeedback(db, scope, actor, report,
         req.get('Idempotency-Key'), verifier.issuer, client.reporter(identity, token));
       // Submission returns the correlation receipt for the ticket just reported.
@@ -135,7 +134,7 @@ export function createAgentFeedbackRouter({
       if (req.query.scope !== undefined && req.query.scope !== 'own') {
         throw new FeedbackError(400, 'feedback_invalid', 'Agents can list their own feedback only.');
       }
-      const { scope, db, actor, grant } = await authorize(req, res, false);
+      const { scope, db, actor, grant } = await authorize(req, res);
       const { data, meta } = await listFeedback(db, scope, verifier.issuer, actor, listCursor(req.query.before));
       const allowed = new Set(grant.fields);
       res.json({ data: data.map((row) => Object.fromEntries(Object.entries(row).filter(([field]) => allowed.has(field)))), meta });

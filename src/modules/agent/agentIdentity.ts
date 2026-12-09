@@ -26,6 +26,7 @@ import { hashPassword } from '../../auth/password';
 import { hashOpaqueToken, newOpaqueToken } from '../../auth/tokenCrypto';
 import type { SessionData } from '../../auth/session';
 import { bumpAuthorizationVersionWithin } from '../../auth/authorizationVersion';
+import { hasBoundPomeloSubject } from '../setup/pomeloProvisioning';
 import {
   AgentActionContractError,
   getAgentActionContract,
@@ -437,7 +438,7 @@ async function activeHumanOwner(
   scope: { masterFn: string; companyFn: string },
   ownerUserId: number,
 ): Promise<{ userId: number }> {
-  const [owner] = await exec.select({ userId: appUser.userId }).from(userCompany)
+  const [owner] = await exec.select({ userId: appUser.userId, loginEnabled: appUser.loginEnabled }).from(userCompany)
     .innerJoin(appUser, eq(appUser.userId, userCompany.userId))
     .where(and(
       eq(userCompany.userId, ownerUserId),
@@ -445,14 +446,13 @@ async function activeHumanOwner(
       eq(appUser.masterFn, scope.masterFn),
       eq(appUser.identityKind, 'human'),
       eq(appUser.isActive, true),
-      eq(appUser.loginEnabled, true),
       eq(appUser.accountState, 'active'),
     ))
     .limit(1);
-  if (!owner) {
+  if (!owner || (!owner.loginEnabled && !await hasBoundPomeloSubject(exec, scope, ownerUserId))) {
     fail(403, 'agent_owner_inactive', 'The accountable human owner is inactive or outside the Company.');
   }
-  return owner;
+  return { userId: owner.userId };
 }
 
 async function registeredPrincipal(

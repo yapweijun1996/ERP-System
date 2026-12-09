@@ -2765,14 +2765,15 @@ owns triage, assignment, fixes, QA, release verification and closure. See the
 | Task | Status | Scope |
 | --- | --- | --- |
 | TASK-244 | Done | Owner decision and ERP/Pomelo contract |
-| TASK-245 | In progress | Ticket client, tenant reference, replay and human API |
-| TASK-246 | Todo | Grant-governed Agent path, human modal and Demo verification |
+| TASK-245 | Done | Ticket client, tenant reference, replay and human API |
+| TASK-246 | Done | Grant-governed Agent path, human modal and Demo verification |
 | TASK-247 | Done (superseded) | Triage handled by Pomelo ticketing |
 | TASK-248 | Done (superseded) | Fix, release verification and closure handled by Pomelo ticketing |
 | TASK-249 | Done (superseded) | Ticket-loop operations handled by Pomelo ticketing |
 
-Production activation is gated by Pomelo TK-1225 and verification of the
-company MCP routing and replay contract.
+The integration passed mocked ticket delivery, tenant and grant isolation,
+PGlite persistence, and desktop/mobile Playwright. Production activation is
+gated by Pomelo TK-1225 and verification of company MCP routing and replay.
 
 ## EPIC-070 — Pomelo satellite integration
 

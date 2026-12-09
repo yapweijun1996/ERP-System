@@ -105,16 +105,31 @@ See [bounded evidence](evidence/TASK-257-retained-demo-schema.md). BU/Position
 showroom fixture work is paused and preserved in a separate owned worktree.
 
 
-Product Feedback source candidate — 2026-09-25: the current branch adds
+Product Feedback for the Pomelo satellite — 2026-12-09: humans and Agents
+submit to the company's Pomelo ticket queue. ERP keeps tenant-scoped
+references and snapshots of the status returned by Pomelo. The account-menu
+modal and Settings history work in the satellite and PGlite Demo. The Demo
+requires Pomelo sign-in for delivery and saves a local text draft while
+signed out. The satellite's former Admin Product Cases actions are retired.
+The legacy password-authenticated deployment retains its case history and
+compatibility routes. Source verification uses a mocked Pomelo contract. The transport, Demo and
+legacy Product Cases tests passed in a 26-test run. The disposable PostgreSQL
+16 satellite suite passed eight tests, including Playwright at 1440 and 375 px.
+Demo Playwright passed at both widths and covered all five languages and
+IndexedDB persistence after reload. Both browser paths reported zero console
+errors and no horizontal overflow. Live access, company routing, CORS and
+upstream replay remain launch checks
+under TK-1225. See the [approved v1 contract](PRODUCT_FEEDBACK_PLAN.md).
+
+Historical Product Feedback source candidate — 2026-09-25: the password-authenticated ERP source added
 Company-scoped append-only case evidence, Agent evidence append and scoped
 readback, human classification/assignment, engineering task reference,
 server-verified public release proof, independent post-release verification,
-reason-coded closure and reopen. The Admin module now exposes these actions.
+reason-coded closure and reopen. The legacy Admin module exposes these actions.
 This is not deployed and does not supersede the production revision below.
 The engineering task key is human asserted; no external task tracker is
-verified. Notification delivery, distributed throttling, retention approval,
-named operations ownership and an activated internal pilot remain open. See
-[the contract and gates](PRODUCT_FEEDBACK_PLAN.md).
+verified. Notification delivery, distributed throttling, retention and
+operations ownership were open for this historical candidate.
 PGlite API and disposable PostgreSQL RLS/immutable-evidence tests, targeted
 permission regressions, lint/type checks, Demo proof, API/Demo builds and
 desktop/375px browser flow passed for this candidate. The full 220-file suite

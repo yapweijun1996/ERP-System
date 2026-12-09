@@ -52,7 +52,20 @@ authorization source; `src/auth/accessMatrix.ts` checks route alignment. The
 UI still uses shared register layouts across these modules without sharing
 business ownership.
 
-Product feedback implementation candidate — 2026-09-25: `src/data/schema/productFeedback.ts`
+Product feedback for the Pomelo satellite — 2026-12-09: the owner directed
+people and ERP Agents to submit feedback to Pomelo tickets. The human
+`/api/feedback` and Agent `/api/agent/feedback` paths verify the Pomelo
+account against the placed ERP company. The Agent additionally needs an ERP
+credential and an owner-backed grant. `src/modules/product/pomeloTicket.ts`
+delivers the report and maps downstream failures. `feedback_reference`
+stores the tenant-scoped redacted subject, submitter, replay fingerprint and
+ticket reference. The static Demo shares storage and delivery logic via
+PGlite and verifies its Pomelo token before sending. Pomelo owns triage,
+assignment, fixes, QA, release verification and closure. ERP shows the
+status returned at creation and links to Pomelo for live status. See
+[the approved v1 contract](PRODUCT_FEEDBACK_PLAN.md) for TK-1225 and rollout checks.
+
+Product feedback in the password-authenticated deployment — 2026-09-25: `src/data/schema/productFeedback.ts`
 defines Company-scoped `product_case`, append-only `product_case_evidence` and
 `product_case_event` records, separate
 from the customer warranty `service_ticket`. An authenticated ERP Agent with
