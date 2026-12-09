@@ -1,7 +1,71 @@
-# Pomelo ERP satellite integration
+# ERP as a Pomelo satellite
 
-ERP is Pomelo App Contract v1 satellite app `erp` at `https://erp.pomelostem.com/`. `pomelo-config.js` exposes issuer, gateway, feature and `pomelo.read`; localhost-only mock mode supports tests.
+Aria ERP implements Pomelo App Contract v1 as public client `erp`, served at
+`https://erp.pomelostem.com/`. The Pomelo session provides a company identity
+and AI credit. ERP uses its own Demo login and PGlite database for the workspace
+and receipt permissions. The Pomelo-backed server tenant database is on a
+separate branch.
 
-`pomelo-session.js` implements OAuth 2.1 authorization-code PKCE, refresh/revoke, account and credit reads, storage-event synchronization, popup sign-in in frames, and the Pomelo OS bridge (`?host=os`) with strict origin checks. Tokens are stored only under `erp.pomelo-session.v1`.
+## Configuration and standalone sign-in
 
-Receipt AI uses the Pomelo gateway OpenAI-compatible chat completions endpoint and company AI credit. GitHub Pages retains its legacy Demo gateway path. ERP business data remains browser/API-owned; a server data backend is pending owner decision.
+`web/public/assets/pomelo-config.js` and `pomelo-session.js` are classic scripts
+loaded before the ERP data adapter. Runtime settings come from the HTML head.
+
+| Setting | Value |
+| --- | --- |
+| `pomelo-issuer` | Defaults to `https://app.pomelostem.com` |
+| `pomelo-gateway` | Defaults to `https://gateway.pomelostem.com/v1` |
+| `erp-base` | Populated from the Vite base. The Pomelo build uses `/` |
+| `pomelo-signin` | Omit to keep standalone sign-in closed. `content="1"` opens it |
+| `pomelo-mock` | `content="1"` enables a local stand-in. For localhost development, use `?pomelo_mock=1` |
+| `erp-host` | The GitHub Pages build adds `github-pages` for its existing public Demo gateway |
+
+**TK-1225** gates standalone sign-in. The Pomelo authorization endpoint must
+accept app clients and their registered redirect URIs before the gate is opened.
+Until then, the sign-in surfaces show a localized disabled label. The OS bridge
+can still supply an authorized token, and mock mode enables the sign-in entry
+for local UI checks. The mock company displays 25,000 points.
+
+Standalone sign-in uses authorization code with PKCE S256 and validates
+`state` before exchanging a code. The callback is the current origin plus the
+configured base path. The resource is `{issuer}/apps/erp` and the scope is
+`pomelo.read`. The client strips OAuth parameters from the history entry and
+stores its own session at `erp.pomelo-session.v1` in localStorage. Refresh starts
+two minutes before expiry when the issuer supplies a refresh token. Sign-out
+clears the local session and attempts to revoke the refresh token, or the access
+token when no refresh token was issued. An iframe opens standalone authorization
+in a popup. Same-origin tabs and frames receive changes via the storage event,
+and ERP listens for `pomelo-session-changed` to update the header.
+
+## Pomelo OS
+
+An iframe with `?host=os` starts Bridge v1 when its parent referrer origin is
+`https://os.pomelostem.com` or `http://localhost:4190`–`4199`. ERP sends the
+`hello` message with app ID and contract version to that exact origin. It
+accepts `welcome` and the transferred MessagePort only from that parent and
+origin. Over the port, ERP uses `token.get` for the access token and
+`window.set` for the title. The bridge token stays in memory and is checked
+against the issuer's account endpoint. Signing out of ERP's Pomelo control stops
+its use of the OS token for that window. The OS retains its own session.
+
+## Receipt assistant and AI credit
+
+The account control reads `/apps/api/v1/me` and displays the company and AI
+credit balance. The issuer reports unlimited credit where applicable. **Top up**
+opens `{issuer}/app/ai/credit`.
+
+For the Pomelo build, the Receipt assistant discovers available models from
+`GET /models`, prefers `pomelo-chat`, and sends the receipt query to
+`POST /chat/completions`. The model choice is cached for the current access
+token. Requests carry the bearer token, JSON content type and
+`x-pomelo-feature: erp`. The gateway selects its own output budget and bills the
+signed-in company. The UI reports a required sign-in (including HTTP 401),
+exhausted credit (402), or unavailable company entitlement (403).
+
+Inference receives the typed query and can propose one optional search term.
+The ERP form supplies the date range, and ERP applies its normal permissions,
+database query and confirmation flow to the proposed filter. The GitHub Pages
+build retains its existing public Demo session and inference protocol.
+
+See [Hosting ERP on Pomelo Cloud Run](HOSTING-POMELO.md) for the root build,
+local smoke checks and the Cloud Run deploy command.

@@ -3398,4 +3398,4 @@ desktop/375px and critical Chromium/Firefox/WebKit flows. Current-Chrome cold lo
 phone. See
 [EMPLOYEE_ACCESS_DEMO_AND_ONBOARDING.md](EMPLOYEE_ACCESS_DEMO_AND_ONBOARDING.md).
 
-2026-12-09: Added Pomelo satellite app contract v1 integration for ERP (`erp.pomelostem.com`), including PKCE/OS session, billed receipt AI path and Cloud Run hosting; server data backend remains pending owner decision.
+2026-12-09 — ERP Pomelo satellite source and local checks are complete. The OS bridge, receipt AI credit and Cloud Run root PWA are documented in [POMELO-INTEGRATION.md](POMELO-INTEGRATION.md). Standalone sign-in stays gated by TK-1225. The server tenant database is on a separate branch.
