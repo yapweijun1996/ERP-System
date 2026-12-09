@@ -228,9 +228,7 @@ html,body{
 }
 
 @media (max-width:360px){
-  /* Preserve seven 44px touch targets at normal phone widths. At the
-     narrowest supported layout, Quick Create remains available in the
-     command palette and can yield its slot to the primary navigation. */
+  /* Team Calendar remains available in My Work on the narrowest screens. */
   .topbar #calendarBtn{display:none;}
   .topbar{column-gap:4px;}
   .topbar .search{

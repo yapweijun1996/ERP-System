@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'erp-system-pwa-v300';
+const CACHE_VERSION = 'erp-system-pwa-v301';
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 
@@ -20,6 +20,9 @@ const staticUrls = [
   './assets/purchasing-ext.css',
   './assets/pwa.css',
   './assets/icons.js',
+  './assets/pomelo-config.js',
+  './assets/pomelo-session.js',
+  './assets/receipt-demo-gateway.js',
   './assets/data-core.js',
   './assets/data-master.js',
   './assets/data-sales.js',

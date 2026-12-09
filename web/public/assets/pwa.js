@@ -5,7 +5,7 @@
   let hadController = false;
   const activatedWorkers = new WeakSet();
   const UPDATE_CHECK_INTERVAL_MS = 60 * 1000;
-  const SERVICE_WORKER_VERSION = 'erp-system-pwa-v290';
+  const SERVICE_WORKER_VERSION = 'erp-system-pwa-v301';
   const LEGACY_SOURCE_FINGERPRINT_KEY = 'erp-system-source-fingerprint';
   const copy = (key, fallback) => typeof window.t === 'function' ? window.t(key) : fallback;
 
@@ -107,9 +107,11 @@
   window.addEventListener('load', () => {
     cleanLegacySourceMarker();
 
-    const swUrl = new URL('sw.js', window.location.href);
+    const manifest = document.querySelector('link[rel="manifest"]');
+    const appBase = new URL('./', manifest?.href || window.location.href);
+    const swUrl = new URL('sw.js', appBase);
     swUrl.searchParams.set('v', SERVICE_WORKER_VERSION);
-    navigator.serviceWorker.register(swUrl, { scope:'./', updateViaCache:'none' })
+    navigator.serviceWorker.register(swUrl, { scope:appBase.href, updateViaCache:'none' })
       .then((registration) => {
         const checkForUpdate = () => {
           if (document.visibilityState !== 'visible') return;

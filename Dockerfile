@@ -1,17 +1,23 @@
 FROM node:22-slim AS build
 WORKDIR /src
+
 COPY package.json package-lock.json ./
-RUN npm ci --ignore-scripts
+RUN npm ci --no-audit --no-fund
 COPY web/package.json web/package-lock.json ./web/
-RUN npm ci --prefix web --ignore-scripts
-COPY . .
-RUN npm run build:demo
+RUN npm ci --prefix web --no-audit --no-fund
+
+COPY src/ ./src/
+COPY scripts/public-base-path.* ./scripts/
+COPY web/ ./web/
+COPY hosting/release.txt ./hosting/release.txt
+RUN npm --prefix web run build:demo -- --base / --assetsDir assets/bundled \
+    && cp hosting/release.txt web/dist/release.txt
+
 FROM node:22-slim
 WORKDIR /app
-COPY hosting/server.mjs /app/server.mjs
-COPY --from=build /src/web/dist /app/public
-RUN chmod -R a+rX,go-w /app
 ENV NODE_ENV=production PORT=8080 PUBLIC_DIR=/app/public
+COPY hosting/server.mjs ./hosting/server.mjs
+COPY --from=build /src/web/dist/ ./public/
 USER node
 EXPOSE 8080
-CMD ["node","/app/server.mjs"]
+CMD ["node", "hosting/server.mjs"]

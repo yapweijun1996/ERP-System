@@ -1,11 +1,108 @@
-import { createServer } from 'node:http';
+// Static ERP demo hosting for Cloud Run. The browser runs the PGlite database.
 import { createReadStream } from 'node:fs';
-import { stat } from 'node:fs/promises';
-import { extname, join, normalize, sep } from 'node:path';
-const root=normalize(process.env.PUBLIC_DIR||join(import.meta.dirname,'public'));const port=Number(process.env.PORT||8080);
-const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json; charset=utf-8','.webmanifest':'application/manifest+json','.svg':'image/svg+xml','.png':'image/png','.ico':'image/x-icon','.wasm':'application/wasm','.woff2':'font/woff2','.txt':'text/plain; charset=utf-8'};
-export const baseHeaders={'X-Content-Type-Options':'nosniff','Referrer-Policy':'strict-origin-when-cross-origin','Permissions-Policy':'microphone=(self "https://os.pomelostem.com"), camera=(), geolocation=()','Strict-Transport-Security':'max-age=31536000','Content-Security-Policy':"frame-ancestors 'self' https://os.pomelostem.com"};
-export function cacheControl(path){return path.startsWith('/assets/')?'public, max-age=31536000, immutable':'no-cache';}
-function resolve(url){let p;try{p=decodeURIComponent(url.split('?')[0].split('#')[0]);}catch{return null;}if(p.endsWith('/'))p+='index.html';const f=normalize(join(root,p));return f===root||f.startsWith(root+sep)?{file:f,path:p}:null;}
-export const server=createServer(async(req,res)=>{if(req.method!=='GET'&&req.method!=='HEAD'){res.writeHead(405,{...baseHeaders,Allow:'GET, HEAD'}).end();return;}if(req.url==='/healthz'||req.url==='/_health'){res.writeHead(200,baseHeaders).end('ok');return;}let target=resolve(req.url||'/'),info=target&&await stat(target.file).catch(()=>null);if(!info?.isFile()){target=resolve('/index.html');info=target&&await stat(target.file).catch(()=>null);}if(!info?.isFile()){res.writeHead(404,baseHeaders).end('Not found');return;}res.writeHead(200,{...baseHeaders,'Content-Type':types[extname(target.file)]||'application/octet-stream','Content-Length':info.size,'Cache-Control':cacheControl(target.path)});if(req.method==='HEAD')return res.end();createReadStream(target.file).pipe(res);});
-if(process.argv[1]===import.meta.filename)server.listen(port,()=>console.log('erp listening on '+port));
+import { realpath, stat } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import { extname, join, resolve, sep } from 'node:path';
+import { pipeline } from 'node:stream/promises';
+
+const publicDir = await realpath(resolve(process.env.PUBLIC_DIR || join(import.meta.dirname, '../web/dist')));
+const port = Number(process.env.PORT || 8080);
+
+const contentTypes = {
+  '.html': 'text/html; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.webmanifest': 'application/manifest+json',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.gif': 'image/gif',
+  '.webp': 'image/webp',
+  '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2',
+  '.wasm': 'application/wasm',
+  '.data': 'application/octet-stream',
+  '.sql': 'text/plain; charset=utf-8',
+  '.txt': 'text/plain; charset=utf-8',
+};
+
+const baseHeaders = {
+  'Content-Security-Policy': "frame-ancestors 'self' https://os.pomelostem.com",
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'Strict-Transport-Security': 'max-age=31536000',
+  'X-Content-Type-Options': 'nosniff',
+};
+
+function requestPath(url) {
+  try {
+    const path = decodeURIComponent(url.split('?')[0]);
+    if (!path.startsWith('/') || path.startsWith('//') || path.includes('\\') || path.includes('\0')) return null;
+    if (path.split('/').some(segment => segment.startsWith('.'))) return null;
+    return path;
+  } catch {
+    return null;
+  }
+}
+
+async function findFile(path) {
+  try {
+    const file = await realpath(join(publicDir, path));
+    if (!file.startsWith(publicDir + sep)) return null;
+    const info = await stat(file);
+    return info.isFile() ? { file, size: info.size } : null;
+  } catch (error) {
+    if (error.code === 'ENOENT' || error.code === 'ENOTDIR') return null;
+    throw error;
+  }
+}
+
+function isSpaRoute(path) {
+  return !extname(path) && !/^\/(assets|db|icons|api)(\/|$)/.test(path);
+}
+
+function textResponse(req, res, status, message, headers) {
+  res.writeHead(status, {
+    ...baseHeaders,
+    'Content-Type': 'text/plain; charset=utf-8',
+    'Cache-Control': 'no-cache',
+    ...headers,
+  });
+  res.end(req.method === 'HEAD' ? undefined : message);
+}
+
+const server = createServer(async (req, res) => {
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    return textResponse(req, res, 405, 'Method not allowed', { Allow: 'GET, HEAD' });
+  }
+  let path = requestPath(req.url || '/');
+  if (!path) return textResponse(req, res, 400, 'Invalid path');
+  if (path === '/healthz' || path === '/_health') return textResponse(req, res, 200, 'ok');
+
+  try {
+    if (path === '/') path = '/index.html';
+    let target = await findFile(path);
+    if (!target && isSpaRoute(path)) {
+      path = '/index.html';
+      target = await findFile(path);
+    }
+    if (!target) return textResponse(req, res, 404, 'Not found');
+
+    res.writeHead(200, {
+      ...baseHeaders,
+      'Content-Type': contentTypes[extname(path)] || 'application/octet-stream',
+      'Content-Length': target.size,
+      // Only Vite's content-hashed outputs use this directory. Public assets keep their original names.
+      'Cache-Control': path.startsWith('/assets/bundled/') ? 'public, max-age=31536000, immutable' : 'no-cache',
+    });
+    if (req.method === 'HEAD') return res.end();
+    await pipeline(createReadStream(target.file), res);
+  } catch {
+    if (res.headersSent) res.destroy();
+    else textResponse(req, res, 500, 'Unable to serve file');
+  }
+});
+
+server.listen(port, '0.0.0.0', () => console.log(`ERP listening on ${port}`));
