@@ -3,6 +3,8 @@
   'use strict';
 
   const { APP_ID, ISSUER, SCOPES, BASE_PATH, MOCK, SIGN_IN_OPEN } = root.PomeloConfig;
+  // App Contract v1: each satellite has its own OAuth endpoints under /apps/<app id>/oauth.
+  const OAUTH_BASE = `${ISSUER}/apps/${APP_ID}/oauth`;
   const SESSION_KEY = 'erp.pomelo-session.v1';
   const SESSION_EVENT = 'pomelo-session-changed';
   const RESOURCE = `${ISSUER}/apps/${APP_ID}`;
@@ -119,7 +121,7 @@
     const popup = framed ? root.open('about:blank', POPUP_NAME, 'popup,width=480,height=720') : null;
     try {
       const pending = { verifier: randomString(48), state: randomString(16) };
-      const url = new URL(`${ISSUER}/oauth/authorize`);
+      const url = new URL(`${OAUTH_BASE}/authorize`);
       url.search = new URLSearchParams({
         response_type: 'code',
         client_id: APP_ID,
@@ -139,7 +141,7 @@
   }
 
   async function requestTokens(grant, previousRefreshToken) {
-    const response = await root.fetch(`${ISSUER}/oauth/token`, {
+    const response = await root.fetch(`${OAUTH_BASE}/token`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({ client_id: APP_ID, resource: RESOURCE, ...grant }),
@@ -292,23 +294,13 @@
   }
 
   async function signOut() {
-    const tokens = session.tokens;
-    const token = tokens?.refreshToken || tokens?.accessToken;
     bridgeSignedOut = true;
     bridgeTokens = undefined;
     bridgeAccount = undefined;
     clearTimeout(refreshTimer);
     writeSession({});
 
-    if (token && token !== MOCK_TOKEN) {
-      await root.fetch(`${ISSUER}/oauth/revoke`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: new URLSearchParams({ client_id: APP_ID, token }),
-        credentials: 'omit',
-        redirect: 'error',
-      }).catch(() => undefined);
-    }
+    // Pomelo has no app token revocation endpoint yet; sign-out clears the local session only.
   }
 
   async function connectOsBridge() {

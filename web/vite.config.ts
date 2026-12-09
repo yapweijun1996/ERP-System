@@ -58,6 +58,7 @@ function diagnosticBuildId(){
 
 const dataMode = process.env.VITE_DATA_MODE === 'api' ? 'api' : 'demo';
 const isGithubPages = process.env.GITHUB_PAGES === 'true';
+const pomeloSignInOpen = process.env.ERP_POMELO_SIGNIN === '1';
 
 export default defineConfig({
   plugins: [minifyLegacyAssets(), {
@@ -68,6 +69,9 @@ export default defineConfig({
         html=html.replaceAll('%ERP_BUILD_ID%',diagnosticBuildId());
         if (isGithubPages) {
           html = html.replace('</head>', '<meta name="erp-host" content="github-pages" />\n</head>');
+        }
+        if (pomeloSignInOpen && !isGithubPages) {
+          html = html.replace('</head>', '<meta name="pomelo-signin" content="1" />\n</head>');
         }
         if (dataMode !== 'api') return html;
         return html.replace(/\s*<script src="(?:%BASE_URL%|\.\/)assets\/demo-startup-diagnostics\.js[^>]*><\/script>/,'').replace(

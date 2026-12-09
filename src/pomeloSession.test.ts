@@ -132,7 +132,7 @@ describe('Pomelo satellite session', () => {
     await startup.session.beginSignIn();
     const url = new URL(startup.assign.mock.calls[0][0]);
     const { pending } = JSON.parse(startup.storage.get(key) || '{}');
-    expect(url.origin + url.pathname).toBe('https://issuer.example/oauth/authorize');
+    expect(url.origin + url.pathname).toBe('https://issuer.example/apps/erp/oauth/authorize');
     expect(startup.context.PomeloConfig.GATEWAY).toBe('https://gateway.example/v1');
     expect(pending.verifier).toMatch(/^[A-Za-z0-9_-]{43,128}$/);
     expect(pending.state).toMatch(/^[A-Za-z0-9_-]{22}$/);
@@ -140,7 +140,7 @@ describe('Pomelo satellite session', () => {
       response_type: 'code',
       client_id: 'erp',
       redirect_uri: appUrl + 'ERP-System/',
-      scope: 'pomelo.read',
+      scope: 'pomelo.read pomelo.tickets.report',
       resource: 'https://issuer.example/apps/erp',
       state: pending.state,
       code_challenge: createHash('sha256').update(pending.verifier).digest('base64url'),
@@ -160,7 +160,7 @@ describe('Pomelo satellite session', () => {
     expect(callback.session.getToken()).toBe('access');
     expect(JSON.parse(callback.storage.get(key) || '{}')).not.toHaveProperty('pending');
     const [endpoint, request] = callback.fetch.mock.calls[0];
-    expect(endpoint).toBe('https://issuer.example/oauth/token');
+    expect(endpoint).toBe('https://issuer.example/apps/erp/oauth/token');
     expect(Object.fromEntries(request?.body as URLSearchParams)).toEqual({
       grant_type: 'authorization_code', client_id: 'erp', code: 'auth-code',
       redirect_uri: appUrl + 'ERP-System/', resource: 'https://issuer.example/apps/erp',
@@ -194,7 +194,7 @@ describe('Pomelo satellite session', () => {
     expect(frame.context.open).toHaveBeenCalledWith('about:blank', 'pomelo-sign-in', 'popup,width=480,height=720');
     await login;
     const authorized = new URL(frame.popup.location.assign.mock.calls[0][0]);
-    expect(authorized.origin + authorized.pathname).toBe(issuer + '/oauth/authorize');
+    expect(authorized.origin + authorized.pathname).toBe(issuer + '/apps/erp/oauth/authorize');
     expect(frame.assign).not.toHaveBeenCalled();
 
     const callback = setup({
@@ -221,7 +221,7 @@ describe('Pomelo satellite session', () => {
   it('refreshes two minutes before expiration, refreshes account credit and revokes on sign-out', async () => {
     const tokens = { accessToken: 'old-access', refreshToken: 'old-refresh', expiresAt: +epoch + 300_000 };
     const app = setup({ storage: new Map([[key, JSON.stringify({ tokens })]]) });
-    app.fetch.mockImplementation(async (input) => String(input).endsWith('/oauth/token')
+    app.fetch.mockImplementation(async (input) => String(input).endsWith('/apps/erp/oauth/token')
       ? json({ access_token: 'new-access', refresh_token: 'new-refresh', expires_in: 900 })
       : json(credits));
     await app.session.initialize();
@@ -234,23 +234,21 @@ describe('Pomelo satellite session', () => {
     await vi.advanceTimersByTimeAsync(1);
     expect(app.session.getToken()).toBe('new-access');
     const [tokenEndpoint, request] = app.fetch.mock.calls[2];
-    expect(tokenEndpoint).toBe(issuer + '/oauth/token');
+    expect(tokenEndpoint).toBe(issuer + '/apps/erp/oauth/token');
     expect(Object.fromEntries(request?.body as URLSearchParams)).toMatchObject({
       grant_type: 'refresh_token', refresh_token: 'old-refresh', client_id: 'erp', resource: issuer + '/apps/erp',
     });
     await app.session.signOut();
     expect(app.storage.has(key)).toBe(false);
     expect(app.session.getToken()).toBe('');
-    const [revokeEndpoint, revoke] = app.fetch.mock.calls[3];
-    expect(revokeEndpoint).toBe(issuer + '/oauth/revoke');
-    expect(Object.fromEntries(revoke?.body as URLSearchParams)).toEqual({ token: 'new-refresh', client_id: 'erp' });
+    expect(app.fetch).toHaveBeenCalledTimes(3);
   });
 
   it('discards a refresh result that arrives after sign-out', async () => {
     const tokens = { accessToken: 'access', refreshToken: 'refresh', expiresAt: +epoch + 121_000 };
     const app = setup({ storage: new Map([[key, JSON.stringify({ tokens })]]) });
     let finish!: (response: Response) => void;
-    app.fetch.mockImplementation(async (input) => String(input).endsWith('/oauth/token')
+    app.fetch.mockImplementation(async (input) => String(input).endsWith('/apps/erp/oauth/token')
       ? new Promise<Response>(resolve => { finish = resolve; }) : json(credits));
     await app.session.initialize();
     await vi.advanceTimersByTimeAsync(1_000);
@@ -277,7 +275,7 @@ describe('Pomelo satellite session', () => {
     };
     for (const tab of [first, second]) {
       tab.context.navigator = { locks };
-      tab.fetch.mockImplementation(async (input) => String(input).endsWith('/oauth/token') ? exchange() : json(credits));
+      tab.fetch.mockImplementation(async (input) => String(input).endsWith('/apps/erp/oauth/token') ? exchange() : json(credits));
       await tab.session.initialize();
     }
 
