@@ -80,8 +80,10 @@ export async function saveReorderRuleWithin(exec: DB, scope: Scope, input: RuleI
 async function rulePositions(exec: DB, scope: Scope, input: {
   cursor: number; limit: number; ruleIds?: number[];
 }) {
+  const defaultWarehouseId = await resolveWarehouseWithin(exec, scope);
+  const destination = sql<number | null>`coalesce(${purchaseOrder.warehouseId}, ${defaultWarehouseId})`;
   const inbound = exec.$with('replenishment_inbound').as(exec.select({
-    warehouseId: purchaseOrder.warehouseId,
+    warehouseId: destination.as('replenishment_warehouse_id'),
     productId: purchaseOrderLine.productId,
     qty: sql<string>`sum(${purchaseOrderLine.qty})`.as('incoming_qty'),
   }).from(purchaseOrderLine).innerJoin(purchaseOrder, and(
@@ -90,7 +92,7 @@ async function rulePositions(exec: DB, scope: Scope, input: {
   )).where(and(
     eq(purchaseOrderLine.masterFn, scope.masterFn), eq(purchaseOrderLine.companyFn, scope.companyFn),
     inArray(purchaseOrder.status, ['draft', 'pending_approval', 'open']),
-  )).groupBy(purchaseOrder.warehouseId, purchaseOrderLine.productId));
+  )).groupBy(({ warehouseId }) => [warehouseId, purchaseOrderLine.productId]));
   return exec.with(inbound).select({
     id: inventoryReorderRule.id,
     productId: product.id,

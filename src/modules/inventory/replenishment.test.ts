@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { company, currency, glEntry, master, product, purchaseOrder, purchaseOrderApproval,
   purchaseOrderLine, stockMovement, supplier, taxRule, warehouse } from '../../data/schema';
 import { freshDb, TEST_SCOPE as scope } from '../../test/helpers';
+import { createPurchaseOrder } from '../purchasing/createPurchaseOrder';
 import { submitDraftPurchaseOrderWithin } from '../purchasing/purchaseOrderApproval';
 import { createReplenishmentOrdersWithin, listReplenishmentWithin, saveReorderRuleWithin, suggestedReorderQty } from './replenishment';
 
@@ -55,5 +56,17 @@ describe('reorder suggestions', () => {
     expect(await db.select({ status: purchaseOrder.status }).from(purchaseOrder).where(eq(purchaseOrder.id, orderId)))
       .toEqual([{ status: 'pending_approval' }]);
     expect(await db.select().from(purchaseOrderApproval)).toHaveLength(1);
+
+    // Orders created before warehouse selection was introduced receive at the company default.
+    await db.update(purchaseOrder).set({ warehouseId: null }).where(eq(purchaseOrder.id, orderId));
+    await createPurchaseOrder(db, scope, {
+      docNo: 'PO-EXPLICIT-MAIN', orderDate: input.orderDate, currency: 'SGD', supplierId: vendor.id, warehouseId: main.id,
+      lines: [{ productId: first.id, qty: 2, unitCost: 2, taxCode: 'SR' }],
+    });
+    const after = await listReplenishmentWithin(db, scope, { cursor: 0, limit: 10 });
+    expect(after.data.map(row => [row.incoming, row.suggestedQty])).toEqual([
+      ['22.0000', '0.0000'], ['20.0000', '0.0000'], ['20.0000', '0.0000'],
+    ]);
+    expect((await db.transaction(tx => createReplenishmentOrdersWithin(tx, scope, input))).orders).toEqual([]);
   });
 });

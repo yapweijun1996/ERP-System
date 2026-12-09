@@ -678,6 +678,10 @@ SCREENS['stock-movement'] = async function(root){
 };
 
 /* ---------------- INVENTORY VALUATION REPORT ---------------- */
+function inventoryQuantityFormatter(){
+  return new Intl.NumberFormat(document.documentElement.lang||'en',{maximumFractionDigits:4});
+}
+
 SCREENS['inv-valuation'] = async function(root){
   const [{data:rows}, overview]=await Promise.all([
     listAllPages('inventory/valuation'),
@@ -686,8 +690,9 @@ SCREENS['inv-valuation'] = async function(root){
   const summary=overview.data[0];
   const warehouses=[...new Map(rows.map(row=>[row.warehouseId,row.warehouseCode]))];
   const currency=DB.company.currency;
-  const formatValue=(value,digits=2)=>new Intl.NumberFormat(document.documentElement.lang||'en',{
-    style:'currency',currency,minimumFractionDigits:digits,maximumFractionDigits:digits,
+  const quantity=inventoryQuantityFormatter();
+  const formatValue=(value,maxDigits=2)=>new Intl.NumberFormat(document.documentElement.lang||'en',{
+    style:'currency',currency,minimumFractionDigits:2,maximumFractionDigits:maxDigits,
   }).format(Number(value));
   const methodLabel=method=>t(method==='standard'?'inv.cost.standard':'inv.cost.average');
   const editPolicy=summary&&userHasAnyPermission(['settings.manage'])?{
@@ -725,8 +730,8 @@ SCREENS['inv-valuation'] = async function(root){
     columns:[
       {label:t('inv.col.item'),sticky:true,render:row=>`<div class="cellsub"><b>${esc(row.name)}</b><small>${esc(row.sku)}</small></div>`},
       {label:t('common.warehouse'),align:'l',render:row=>esc(row.warehouseCode)},
-      {label:t('inv.col.onhand'),align:'r',sortable:true,render:row=>`<span class="tnum">${num(Number(row.qty))}</span>`},
-      {label:t('inv.col.unitcost'),align:'r',sortable:true,render:row=>`<span class="tnum">${esc(formatValue(row.unitCost,4))}</span>`},
+      {label:t('inv.col.onhand'),align:'r',sortable:true,render:row=>`<span class="tnum">${quantity.format(row.qty)}</span>`},
+      {label:t('inv.col.unitcost'),align:'r',sortable:true,render:row=>`<span class="tnum">${esc(formatValue(row.unitCost,8))}</span>`},
       {label:t('inv.col.value'),align:'r',sortable:true,render:row=>`<b class="tnum">${esc(formatValue(row.value))}</b>`},
     ],
     empty:{icon:'box',title:t('inv.cost.empty')},
@@ -788,9 +793,10 @@ SCREENS['stock-transfers'] = async function(root){
     ],{},'inventory/bins',input=>({...input,warehouseId:Number(input.warehouseId)}));
   }
   const linesByTransfer=new Map();
+  const quantity=inventoryQuantityFormatter();
   for(const line of lines){
     const items=linesByTransfer.get(line.transferId)||[];
-    items.push(`${productById.get(line.productId)?.sku||''} × ${num(Number(line.qty))}`);
+    items.push(`${productById.get(line.productId)?.sku||''} × ${quantity.format(line.qty)}`);
     linesByTransfer.set(line.transferId,items);
   }
   transactionListPage(root,{
@@ -832,6 +838,7 @@ SCREENS['stock-transfers'] = async function(root){
 
 SCREENS['replenishment'] = async function(root){
   const {data:rules}=await listAllPages('inventory/replenishment');
+  const quantity=inventoryQuantityFormatter();
   const canEdit=userHasAnyPermission(['inventory.write'])&&userHasAnyPermission(['purchasing.read']);
   const canBuy=userHasAnyPermission(['purchasing.write','purchasing.create']);
   const due=rules.filter(row=>Number(row.suggestedQty)>0);
@@ -893,12 +900,12 @@ SCREENS['replenishment'] = async function(root){
       {label:t('inv.col.item'),sticky:true,render:row=>`<div class="cellsub"><b>${esc(row.productName)}</b><small>${esc(row.sku)}</small></div>`},
       {label:t('common.warehouse'),render:row=>esc(row.warehouseCode)},
       {label:t('inv.replenish.supplier'),render:row=>esc(row.supplierName)},
-      {label:t('inv.col.onhand'),align:'r',render:row=>num(Number(row.onHand))},
-      {label:t('inv.replenish.incoming'),align:'r',render:row=>num(Number(row.incoming))},
-      {label:t('inv.replenish.min'),align:'r',render:row=>num(Number(row.minQty))},
-      {label:t('inv.replenish.max'),align:'r',render:row=>num(Number(row.maxQty))},
-      {label:t('inv.replenish.multiple'),align:'r',render:row=>num(Number(row.multipleQty))},
-      {label:t('inv.replenish.suggestion'),align:'r',render:row=>`<b>${num(Number(row.suggestedQty))}</b>`},
+      {label:t('inv.col.onhand'),align:'r',render:row=>quantity.format(row.onHand)},
+      {label:t('inv.replenish.incoming'),align:'r',render:row=>quantity.format(row.incoming)},
+      {label:t('inv.replenish.min'),align:'r',render:row=>quantity.format(row.minQty)},
+      {label:t('inv.replenish.max'),align:'r',render:row=>quantity.format(row.maxQty)},
+      {label:t('inv.replenish.multiple'),align:'r',render:row=>quantity.format(row.multipleQty)},
+      {label:t('inv.replenish.suggestion'),align:'r',render:row=>`<b>${quantity.format(row.suggestedQty)}</b>`},
       ...(canEdit?[{label:t('inv.transfer.action'),render:row=>btn(t('inv.replenish.edit'),
         {icon:'edit',cls:'soft',attrs:`data-replenishment-edit="${row.id}"`})}]:[]),
     ],

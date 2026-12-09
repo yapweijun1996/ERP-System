@@ -38,6 +38,10 @@ async function runJourney(browser, width) {
   const screen = route => page.locator(`#viewRoot[data-screen-route="${route}"]`);
   const rowWith = (route, text) => screen(route).locator('[data-list-table] [data-row]').filter({ hasText: text });
   const field = key => page.locator(`[data-master-editor-input="${key}"]`);
+  const checkLayout = async () => {
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    assert.ok(overflow <= 1, `${stage} viewport overflow: ${overflow}px`);
+  };
   try {
     await page.addInitScript(() => {
       localStorage.setItem('aria-setup-wizard-complete', '1');
@@ -89,6 +93,26 @@ async function runJourney(browser, width) {
     assert.equal(await page.locator('[data-po-receive-warehouse]').inputValue(), String(fixture.main));
     await page.locator('[data-po-receive-confirm]').click();
     await page.locator('[data-po-receive-confirm]').waitFor({ state: 'detached' });
+    await checkLayout();
+
+    stage = 'receive and invoice journals';
+    const purchaseJournals = await page.evaluate(async purchaseId => {
+      const api = window.ErpSystemData;
+      const receipt = (await api.list('purchasing/goods-receipts', { orderId: purchaseId })).data[0];
+      const invoiceNo = 'BILL-INVENTORY-E2E';
+      await api.action('purchasing/purchase-orders', purchaseId, 'post-invoice', {
+        docNo: invoiceNo, invoiceDate: '2026-07-27',
+      });
+      const accounts = new Map((await api.list('finance/accounts')).data.map(row => [row.id, row.code]));
+      const legs = async journalRef => (await api.list('finance/gl-entries', { journalRef })).data.map(row => (
+        [accounts.get(row.accountId), row.debit, row.credit]
+      )).sort((left, right) => left[0].localeCompare(right[0]));
+      return { receipt: await legs(receipt.docNo), invoice: await legs(invoiceNo) };
+    }, fixture.purchaseId);
+    assert.deepEqual(purchaseJournals, {
+      receipt: [['1400', '80.00', '0.00'], ['2115', '0.00', '80.00']],
+      invoice: [['1200', '7.20', '0.00'], ['2100', '0.00', '87.20'], ['2115', '80.00', '0.00']],
+    });
 
     stage = 'transfer';
     await go('stock-transfers');
@@ -100,9 +124,10 @@ async function runJourney(browser, width) {
     await page.locator('[data-master-editor-save]').click();
     await page.locator('[data-complete-transfer]').click();
     await rowWith('stock-transfers', 'INV-E2E').getByText('Completed', { exact: true }).waitFor();
+    await checkLayout();
 
     stage = 'deliver';
-    await page.evaluate(async ({ itemId, customerId, reserve }) => {
+    const salesOrderId = await page.evaluate(async ({ itemId, customerId, reserve }) => {
       const api = window.ErpSystemData;
       const result = await api.create('sales/orders', {
         docNo: 'SO-INVENTORY-E2E', customerId, warehouseId: reserve, orderDate: '2026-07-27',
@@ -110,22 +135,36 @@ async function runJourney(browser, width) {
         lines: [{ productId: itemId, qty: 1, unitPrice: 15, taxCode: 'SR' }],
       });
       await api.action('sales/orders', result.data.id, 'approve', { note: 'Inventory test approval' });
+      return result.data.id;
     }, fixture);
     await go('sales-order', { no: 'SO-INVENTORY-E2E' });
     assert.equal(await page.locator('[data-so-warehouse]').inputValue(), String(fixture.reserve));
     await page.locator('[data-act="confirm-order"]').click();
     await page.locator('[data-so-delivery]').click();
     await screen('delivery-order').getByText('Singapore Reserve Warehouse', { exact: true }).first().waitFor();
+    await checkLayout();
+    const deliveryJournal = await page.evaluate(async orderId => {
+      const api = window.ErpSystemData;
+      const delivery = (await api.list('sales/deliveries', { orderId })).data[0];
+      const accounts = new Map((await api.list('finance/accounts')).data.map(row => [row.id, row.code]));
+      const entries = (await api.list('finance/gl-entries', { journalRef: delivery.docNo })).data;
+      return entries.map(row => [accounts.get(row.accountId), row.debit, row.credit]);
+    }, salesOrderId);
+    assert.deepEqual(deliveryJournal, [['1400', '0.00', '8.00'], ['5000', '8.00', '0.00']]);
 
     stage = 'valuation';
     await go('inv-valuation');
     const main = rowWith('inv-valuation', 'INV-E2E').filter({ hasText: 'WH-SALES' });
     const reserve = rowWith('inv-valuation', 'INV-E2E').filter({ hasText: 'DEMO-SG-RESERVE' });
+    await main.getByText('6', { exact: true }).waitFor();
+    await reserve.getByText('3', { exact: true }).waitFor();
+    await reserve.getByText(/8\.00$/).waitFor();
     assert.match(await main.innerText(), /48\.00/);
     assert.match(await reserve.innerText(), /24\.00/);
     const summary = await page.evaluate(async () => (await window.ErpSystemData.list('inventory/valuation-summary')).data[0]);
     assert.equal(summary.difference, '0.00');
     assert.equal(Number(summary.inventoryValue), Number(summary.glValue));
+    await checkLayout();
 
     stage = 'replenishment';
     await go('replenishment');
@@ -139,6 +178,7 @@ async function runJourney(browser, width) {
     await page.locator('[data-master-editor-save]').click();
     const suggestion = rowWith('replenishment', 'INV-E2E');
     await suggestion.getByText('10', { exact: true }).waitFor();
+    await checkLayout();
     await screen('replenishment').getByRole('button', { name: 'Create draft purchase orders', exact: true }).click();
     await rowWith('purchase-orders', 'PO-REPL-').first().waitFor();
     const drafts = await page.evaluate(async ({ itemId, reserve }) => {
@@ -158,8 +198,7 @@ async function runJourney(browser, width) {
     stage = 'persistent reload';
     await page.reload({ waitUntil: 'domcontentloaded' });
     await rowWith('purchase-orders', drafts[0].docNo).waitFor();
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-    assert.ok(overflow <= 1, `Viewport overflow: ${overflow}px`);
+    await checkLayout();
     assert.deepEqual(errors, []);
     console.log(`PASS ${width}px: receive 10 → transfer 4 → deliver 1 → valuation 48 + 24, GL difference 0 → draft PO 10; console errors 0`);
   } catch (error) {
