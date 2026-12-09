@@ -2755,33 +2755,24 @@ transactions and final facts. TASK-239 consumes the eight inherited open tasks
 without duplicating them. This epic neither certifies all modules nor authorizes
 deployment, spending or bypassing human approval.
 
-## EPIC-069 — Product Feedback and Agent Issue Intake ⬜
+## EPIC-069 — Product Feedback and Agent Issue Intake
 
-Create a governed feedback loop for authorized ERP Agents: evidence-backed
-submission, human triage, a linked engineering fix, an actual release revision,
-independent post-release verification and a reporter-visible outcome. The
-[implementation and target contract](PRODUCT_FEEDBACK_PLAN.md) define the boundary.
-The Agent intake, case storage and human triage slice exists locally, but the
-task exit criteria and production release are still open. Company
-feedback is separate from customer warranty Service ticket records and from
-the receipt-only Agent action dispatcher. A later end-user submission channel
-may reuse the case model; it is outside this epic's v1.
+The 2026-12-09 owner decision routes ERP feedback from people and Agents into
+Pomelo tickets. ERP handles authenticated intake and scoped read-back. Pomelo
+owns triage, assignment, fixes, QA, release verification and closure. See the
+[approved v1 spec](PRODUCT_FEEDBACK_PLAN.md).
 
-| Task | Status | Owner role | Depends on | Scope |
-| --- | --- | --- | --- | --- |
-| TASK-244 | Todo | Product Manager / Tech Lead | TASK-171, TASK-232 | Approve API, role/visibility, privacy, state and triage contracts |
-| TASK-245 | Todo | Backend/Data Engineer | TASK-244 | Tenant schema, migration, idempotency, append-only history and audit |
-| TASK-246 | Todo | Agent/API Engineer | TASK-245 | Governed Agent submit/read/evidence API and negative-path proof |
-| TASK-247 | Todo | Platform/Frontend Engineer | TASK-245 | Human triage queue, decisions, duplicate linking and accessibility |
-| TASK-248 | Todo | QA / Release Engineer | TASK-246, TASK-247 | Link fix, actual release, independent verification and outcome |
-| TASK-249 | Todo | Product Operations / SRE | TASK-248 | Internal canary, metrics, disable/recovery and owner handover |
+| Task | Status | Scope |
+| --- | --- | --- |
+| TASK-244 | Done | Owner decision and ERP/Pomelo contract |
+| TASK-245 | In progress | Ticket client, tenant reference, replay and human API |
+| TASK-246 | Todo | Grant-governed Agent path, human modal and Demo verification |
+| TASK-247 | Done (superseded) | Triage handled by Pomelo ticketing |
+| TASK-248 | Done (superseded) | Fix, release verification and closure handled by Pomelo ticketing |
+| TASK-249 | Done (superseded) | Ticket-loop operations handled by Pomelo ticketing |
 
-Exit criteria: the original observation is traceable through a scoped case,
-reviewed engineering task, deployed revision and independent verification;
-the reporting Agent can read the reasoned outcome; cross-Company and revoked
-access remain denied; retry and audit invariants hold; and pilot owners
-approve or defer wider rollout from measured evidence. Registration of these
-tasks is planning only: no runtime feature or release is claimed.
+Production activation is gated by Pomelo TK-1225 and verification of the
+company MCP routing and replay contract.
 
 ## EPIC-070 — Pomelo satellite integration
 
