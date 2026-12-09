@@ -2148,7 +2148,12 @@ function autoNav(){
 }
 
 /* ---------- popovers ---------- */
-function closeAllPops(){ $$('.pop.show').forEach(p=>p.classList.remove('show')); $$('[aria-expanded]').forEach(b=>b.setAttribute('aria-expanded','false')); }
+let activePopAnchor=null;
+function closeAllPops(){
+  $$('.pop.show').forEach(p=>p.classList.remove('show'));
+  activePopAnchor?.setAttribute('aria-expanded','false');
+  activePopAnchor=null;
+}
 function togglePop(id, anchorBtn){
   const p=$('#'+id); if(!p) return;
   const open=p.classList.contains('show'); closeAllPops();
@@ -2158,7 +2163,9 @@ function togglePop(id, anchorBtn){
     p.style.top=(r.bottom+8)+'px';
     const maximumRight=Math.max(8,innerWidth-p.offsetWidth-8);
     p.style.right=Math.max(8,Math.min(innerWidth-r.right,maximumRight))+'px'; p.style.left='auto';
-    p.classList.add('show'); anchorBtn.setAttribute('aria-expanded','true');
+    p.classList.add('show');
+    activePopAnchor=anchorBtn;
+    anchorBtn.setAttribute('aria-expanded','true');
   }
 }
 
