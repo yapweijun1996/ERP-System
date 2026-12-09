@@ -9,6 +9,7 @@ import { demoStructuralHash, readDemoStructuralContract } from './schemaLineage'
 const schema=readFileSync('web/public/db/erp-system-schema.sql','utf8');
 const latestIdentity=DEMO_SCHEMA_LINEAGE.identities.at(-1)!;
 const hrIdentity=DEMO_SCHEMA_LINEAGE.identities.find(identity=>identity.version===118)!;
+const profileIdentity = DEMO_SCHEMA_LINEAGE.identities.find(identity => identity.tag === '0119_company_profile')!;
 const priorSchema=schema.slice(0,schema.indexOf('-- 0118_classy_ronan'));
 const profileSql=readFileSync('drizzle/0119_company_profile.sql','utf8');
 const hrSchema=schema.slice(0,schema.indexOf('-- 0119_company_profile'));
@@ -70,15 +71,26 @@ describe('identity-aware bounded retained Demo compatibility',()=>{
       if(scenario.includes('legacy role'))await db.exec(DEMO_SCHEMA_LINEAGE.legacyRoleRepair.index.definition);
       const before=await preserved(db),fkBefore=await profileForeignKey(db);
       const identityBefore=await identityTable(db)?(await db.query('select * from "_erp_demo_schema_identity" order by version')).rows:[];
+      const identitySql = 'select version,tag,sql_hash from "_erp_demo_schema_identity" order by version';
+      const markerSql = 'select max(version)::int as version from "_erp_demo_migration"';
+      const repairedIdentities = [hrIdentity, profileIdentity].map(({ version, tag, sqlHash }) => ({ version, tag, sql_hash: sqlHash }));
+
       expect(await ensureDemoMigrationIdentity(db)).toEqual({repaired:true,version:119});
       expect(await preserved(db)).toEqual(before);
       expect(await profileForeignKey(db)).toEqual(fkBefore);
-      expect(await structure(db)).toBe(latestIdentity.structuralHash);
-      expect((await db.query('select version,tag from "_erp_demo_schema_identity" order by version')).rows).toEqual([{version:118,tag:hrIdentity.tag},{version:119,tag:'0119_company_profile'}]);
+      expect(await structure(db)).toBe(profileIdentity.structuralHash);
+      expect((await db.query(identitySql)).rows).toEqual(repairedIdentities);
       if(identityBefore.length)expect((await db.query('select * from "_erp_demo_schema_identity" where version=118')).rows).toEqual(identityBefore);
-      expect((await db.query('select max(version)::int as version from "_erp_demo_migration"')).rows).toEqual([{version:119}]);
+      expect((await db.query(markerSql)).rows).toEqual([{version:119}]);
+
       await upgradeDemoSchema(db,orderedRunner());
-      expect(await ensureDemoMigrationIdentity(db)).toEqual({repaired:false,version:119});
+      expect(await ensureDemoMigrationIdentity(db)).toEqual({ repaired: false, version: latestIdentity.version });
+      expect(await structure(db)).toBe(latestIdentity.structuralHash);
+      expect((await db.query(markerSql)).rows).toEqual([{ version: latestIdentity.version }]);
+      expect((await db.query(identitySql)).rows).toEqual([
+        ...repairedIdentities,
+        { version: latestIdentity.version, tag: latestIdentity.tag, sql_hash: latestIdentity.sqlHash },
+      ]);
       expect(await preserved(db)).toEqual(before);
       expect(await profileForeignKey(db)).toEqual(fkBefore);
     }finally{await db.close();}
@@ -93,7 +105,7 @@ describe('identity-aware bounded retained Demo compatibility',()=>{
         'partial HR':'create table hr_business_unit(id integer primary key)',
         'contradictory HR identity':'select 1',
         'historical tag recorded':'create table "_erp_demo_schema_identity"(version integer primary key,tag text not null,sql_hash text not null,applied_at timestamptz not null default now())',
-        'future marker':'insert into "_erp_demo_migration"(version) values(120)',
+        'future marker':`insert into "_erp_demo_migration"(version) values(${latestIdentity.version + 1})`,
         'wrong119 marker':'insert into "_erp_demo_migration"(version) values(119)',
       };
       await db.exec(changes[scenario]);
@@ -128,7 +140,7 @@ describe('identity-aware bounded retained Demo compatibility',()=>{
       expect(await profileForeignKey(db)).toEqual(fkBefore);
     }finally{await db.close();}
   });
-  it.each([['current119',latestIdentity.version,true],['canonical118',118,'hr'],['genuine117',117,false],['bare118 actual117',118,false]] as const)('normalizes only the exact untracked obsolete role index for %s and preserves records/authority',async(_name,version,current)=>{
+  it.each([['current',latestIdentity.version,true],['canonical118',118,'hr'],['genuine117',117,false],['bare118 actual117',118,false]] as const)('normalizes only the exact untracked obsolete role index for %s and preserves records/authority',async(_name,version,current)=>{
     const db=await fixture(version,current);
     try{
       await db.exec(DEMO_SCHEMA_LINEAGE.legacyRoleRepair.index.definition);
