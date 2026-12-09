@@ -1,3 +1,5 @@
+import { seedShowcaseInventoryOpening } from '../../src/demo/inventoryOpening';
+import { listStockValuationSummaryWithin, listStockValuationWithin, setInventoryCostingWithin } from '../../src/modules/inventory/valuation';
 import { readDashboardFinanceExceptions } from '../../src/modules/finance/dashboardExceptions';
 import { createDemoFeedbackCommands, type DemoFeedbackSession } from '../../src/modules/product/demoFeedback';
 import { assertDemoSchemaAsset, ensureDemoMigrationIdentity, initializeDemoDatabase, preflightDemoBootstrap, upgradeDemoSchema } from '../../src/demo/migrationIdentity';
@@ -1352,6 +1354,18 @@ export const erpDemoRuntime = Object.freeze({
       input: CreateInventoryAdjustmentInput,
     ) {
       return createInventoryAdjustmentWithin(asDomainDb(db), scope, input);
+    },
+    seedShowcaseInventoryOpening(db: DemoOrm) {
+      return seedShowcaseInventoryOpening(asDomainDb(db));
+    },
+    listStockValuationWithin(db: DemoOrm, scope: Scope, input: { cursor: number; limit: number }) {
+      return listStockValuationWithin(asDomainDb(db), scope, input);
+    },
+    listStockValuationSummaryWithin(db: DemoOrm, scope: Scope, input: { cursor: number }) {
+      return listStockValuationSummaryWithin(asDomainDb(db), scope, input);
+    },
+    setInventoryCostingWithin(db: DemoOrm, scope: Scope, method: unknown) {
+      return setInventoryCostingWithin(asDomainDb(db), scope, method);
     },
     postInventoryAdjustmentWithin(db: DemoOrm, scope: Scope, adjustmentId: number) {
       return postInventoryAdjustmentWithin(asDomainDb(db), scope, adjustmentId);

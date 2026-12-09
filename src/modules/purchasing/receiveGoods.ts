@@ -11,14 +11,14 @@ import Decimal from 'decimal.js';
 import type { DB } from '../../data/db';
 import type { Scope } from '../../data/repo';
 import {
+  company,
   goodsReceipt,
-  product,
   purchaseOrder,
   purchaseOrderLine,
-  stockLevel,
   warehouse,
 } from '../../data/schema';
 import { InvalidPurchaseOrderStateError, PostingError } from './errors';
+import { resolveTaxPostingProfile } from '../localization/tax';
 import { receiveStockWithin } from '../inventory/stock';
 
 export interface ReceiveGoodsInput {
@@ -59,13 +59,20 @@ export async function receiveGoodsWithin(exec: DB, scope: Scope, input: ReceiveG
       productId: purchaseOrderLine.productId,
       qty: purchaseOrderLine.qty,
       netAmount: purchaseOrderLine.netAmount,
+      taxAmount: purchaseOrderLine.taxAmount,
+      taxClassification: purchaseOrderLine.taxClassification,
+      inputTaxRecoverablePct: purchaseOrderLine.inputTaxRecoverablePct,
     })
     .from(purchaseOrderLine)
     .where(and(
       eq(purchaseOrderLine.masterFn, scope.masterFn),
       eq(purchaseOrderLine.companyFn, scope.companyFn),
       eq(purchaseOrderLine.orderId, order.id),
-    ));
+    )).orderBy(purchaseOrderLine.productId, purchaseOrderLine.lineNo);
+  const [companyRow] = await exec.select({ taxRegime: company.taxRegime }).from(company).where(and(
+    eq(company.masterFn, scope.masterFn), eq(company.companyFn, scope.companyFn),
+  ));
+  if (!lines.length) throw new PostingError('Purchase order has no receipt lines');
 
   const [receipt] = await exec.insert(goodsReceipt).values({
     masterFn: scope.masterFn, companyFn: scope.companyFn,
@@ -75,48 +82,23 @@ export async function receiveGoodsWithin(exec: DB, scope: Scope, input: ReceiveG
 
   const movementIds: number[] = [];
   for (const ln of lines) {
-    const [costedProduct] = await exec.select({
-      id: product.id,
-      standardCost: product.standardCost,
-      averageCost: product.averageCost,
-    }).from(product).where(and(
-      eq(product.masterFn, scope.masterFn),
-      eq(product.companyFn, scope.companyFn),
-      eq(product.id, ln.productId),
-    )).for('update');
-    if (!costedProduct) throw new PostingError(`Product ${ln.productId} is not available in this company`);
-    const currentBalances = await exec.select({ qty: stockLevel.qty }).from(stockLevel).where(and(
-      eq(stockLevel.masterFn, scope.masterFn),
-      eq(stockLevel.companyFn, scope.companyFn),
-      eq(stockLevel.productId, ln.productId),
-    )).for('update');
-    const currentQty = currentBalances.reduce(
-      (sum, row) => sum.plus(row.qty), new Decimal(0),
-    );
-    const receivedQty = new Decimal(ln.qty);
-    const qty = receivedQty.toNumber();
+    const tax = resolveTaxPostingProfile({
+      taxRegime: companyRow?.taxRegime ?? (ln.taxClassification?.startsWith('gst_') ? 'GST' : 'SST'),
+      taxClassification: ln.taxClassification,
+      inputTaxRecoverablePct: ln.inputTaxRecoverablePct,
+    }, ln.taxAmount);
+    // Preserve receipt of legacy orders whose invoice still requires a governed tax review.
+    const acquisitionValue = new Decimal(ln.netAmount).plus(tax?.nonRecoverableTax ?? 0);
     const received = await receiveStockWithin(exec, scope, {
       productId: ln.productId,
       warehouseId: input.warehouseId,
-      qty,
+      qty: Number(ln.qty),
+      valuation: { acquisitionValue, offset: '2115', journalRef: input.docNo },
       refType: 'goods_receipt',
       refId: receipt.id,
       movementGroup: `goods_receipt:${receipt.id}`,
     });
     movementIds.push(received.movementId);
-    const before = new Decimal(costedProduct.averageCost ?? costedProduct.standardCost);
-    const newQty = currentQty.plus(receivedQty);
-    const newAverage = currentQty.mul(before).plus(ln.netAmount)
-      .div(newQty).toDecimalPlaces(8, Decimal.ROUND_HALF_UP);
-    await exec.update(product).set({
-      averageCost: newAverage.toFixed(8),
-      version: sql`${product.version} + 1`,
-      updatedAt: sql`now()`,
-    }).where(and(
-      eq(product.masterFn, scope.masterFn),
-      eq(product.companyFn, scope.companyFn),
-      eq(product.id, ln.productId),
-    ));
   }
 
   await exec.update(purchaseOrder).set({ status: 'received', updatedAt: sql`now()` })

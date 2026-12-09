@@ -4,6 +4,7 @@
 import { and, eq, sql } from 'drizzle-orm';
 import type { DB } from '../../data/db';
 import type { Scope } from '../../data/repo';
+import { lockValuationWithin, recordValuationWithin, type MovementValuation } from './valuation';
 import { stockLevel, stockLocationBalance, stockMovement } from '../../data/schema';
 import {
   ensureDefaultBinWithin,
@@ -31,6 +32,7 @@ export interface IssueArgs extends TrackingSelection {
   refType?: string;
   refId?: number;
   movementGroup?: string;
+  valuation?: MovementValuation;
 }
 
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- deliberate semantic rename, not a stub: same shape as IssueArgs but reads correctly at receive-goods call sites
@@ -77,6 +79,7 @@ export async function issueStockWithin(exec: DB, scope: Scope, args: IssueArgs) 
   if (!Number.isFinite(args.qty) || args.qty <= 0) {
     throw new RangeError('Stock issue quantity must be greater than zero');
   }
+  const valuation = await lockValuationWithin(exec, scope, args.productId);
   const [level] = await exec
     .select({ id: stockLevel.id, qty: stockLevel.qty })
     .from(stockLevel)
@@ -147,9 +150,13 @@ export async function issueStockWithin(exec: DB, scope: Scope, args: IssueArgs) 
     })
     .returning({ id: stockMovement.id });
   await setSerialMovementStatus(exec, tracking.serialId, 'out');
+  const value = await recordValuationWithin(exec, scope, valuation, {
+    ...args, movementId: mv.id, qty: -args.qty,
+  });
 
   return {
     movementId: mv.id,
+    value,
     remaining: available - args.qty,
     locationRemaining: locationAvailable - args.qty,
   };
@@ -164,6 +171,7 @@ export async function receiveStockWithin(exec: DB, scope: Scope, args: ReceiveAr
   if (!Number.isFinite(args.qty) || args.qty <= 0) {
     throw new RangeError('Stock receipt quantity must be greater than zero');
   }
+  const valuation = await lockValuationWithin(exec, scope, args.productId);
   await exec.insert(stockLevel)
     .values({
       masterFn: scope.masterFn,
@@ -239,9 +247,11 @@ export async function receiveStockWithin(exec: DB, scope: Scope, args: ReceiveAr
     refId: args.refId ?? null,
   }).returning({ id: stockMovement.id });
   await setSerialMovementStatus(exec, tracking.serialId, 'in');
+  const value = await recordValuationWithin(exec, scope, valuation, { ...args, movementId: mv.id });
 
   return {
     movementId: mv.id,
+    value,
     remaining: Number(current.qty) + args.qty,
     locationRemaining: Number(location.qty),
   };

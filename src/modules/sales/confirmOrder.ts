@@ -123,12 +123,13 @@ async function postOrderWithin(
     // Lock stock rows in a deterministic order so concurrent orders containing
     // the same products in different line order do not create a lock cycle.
     const orderedLines = [...lines].sort((left, right) =>
-      left.warehouseId - right.warehouseId || left.productId - right.productId);
+      left.productId - right.productId || left.warehouseId - right.warehouseId);
     for (const line of orderedLines) {
       const issue = await issueStockWithin(exec, scope, {
         productId: line.productId,
         warehouseId: line.warehouseId,
         qty: line.qty,
+        valuation: { offset: '5000', journalRef: deliveryDocNo! },
         refType: 'sales_delivery',
         refId: delivery.id,
       });

@@ -1,3 +1,5 @@
+import Decimal from 'decimal.js';
+import { lockValuationWithin, recordValuationWithin } from './valuation';
 // Item master — create/update product master data. Deliberately does not accept an
 // opening on-hand quantity: on-hand is ledger-derived (stock_level/stock_movement),
 // so a new item starts at 0 and receives real stock through the existing Canonical
@@ -110,6 +112,7 @@ export async function updateProductWithin(
   input: UpdateProductInput,
 ) {
   validateFields(input, false);
+  const valuation = await lockValuationWithin(exec, scope, productId);
   const [before] = await exec.select().from(product).where(and(
     eq(product.masterFn, scope.masterFn),
     eq(product.companyFn, scope.companyFn),
@@ -146,6 +149,15 @@ export async function updateProductWithin(
       'This product changed in another session. Refresh and review the latest values before saving.',
       409,
     );
+  }
+  if (valuation.method === 'standard' && valuation.qty.gt(0)
+    && !valuation.standardCost.eq(input.standardCost)) {
+    const value = valuation.qty.mul(new Decimal(input.standardCost)).minus(valuation.value);
+    await recordValuationWithin(exec, scope, valuation, {
+      productId, qty: 0, valuation: {
+        carriedValue: value, offset: '5800', journalRef: `STOCK-COST-${productId}-${updated.version}`,
+      },
+    });
   }
   const [after] = await exec.select().from(product).where(and(
     eq(product.masterFn, scope.masterFn),

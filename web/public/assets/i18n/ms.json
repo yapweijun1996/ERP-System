@@ -1936,5 +1936,16 @@
   "feedback.status.triaged": "Ditapis",
   "feedback.status.in_progress": "Sedang diproses",
   "feedback.status.resolved": "Diselesaikan",
-  "feedback.status.closed": "Ditutup"
+  "feedback.status.closed": "Ditutup",
+  "inv.cost.method": "Kaedah pengekosan",
+  "inv.cost.standard": "Kos piawai",
+  "inv.cost.average": "Purata wajaran",
+  "inv.cost.emptyRequired": "Kaedah pengekosan boleh diubah apabila stok di tangan sifar.",
+  "inv.cost.save": "Simpan kaedah pengekosan",
+  "inv.cost.saveError": "Kaedah pengekosan tidak dapat disimpan.",
+  "inv.cost.description": "Nilai stok semasa mengikut item dan gudang.",
+  "inv.cost.gl": "Baki inventori lejar am",
+  "inv.cost.difference": "Perbezaan penyesuaian",
+  "inv.cost.differenceNote": "Semak baki awal dan jurnal inventori tanpa pergerakan stok.",
+  "inv.cost.empty": "Tiada stok untuk dinilai"
 }

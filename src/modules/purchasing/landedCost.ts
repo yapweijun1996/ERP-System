@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, eq, sql } from 'drizzle-orm';
 import Decimal from 'decimal.js';
 import type { DB } from '../../data/db';
 import type { Scope } from '../../data/repo';
@@ -8,11 +8,11 @@ import {
   goodsReceipt,
   landedCost,
   landedCostLine,
-  product,
   purchaseOrder,
   purchaseOrderLine,
-  stockLevel,
 } from '../../data/schema';
+
+import { lockValuationWithin, recordValuationWithin, valuationAccountWithin } from '../inventory/valuation';
 
 export class LandedCostError extends Error {
   constructor(message: string) {
@@ -207,54 +207,28 @@ export async function allocateLandedCostWithin(exec: DB, scope: Scope, landedCos
   }
 
   const productIds = [...new Set(lines.map((line) => line.productId))];
-  const products = await exec.select({
-    id: product.id,
-    standardCost: product.standardCost,
-    averageCost: product.averageCost,
-  }).from(product).where(and(
-    eq(product.masterFn, scope.masterFn),
-    eq(product.companyFn, scope.companyFn),
-    inArray(product.id, productIds),
-  )).for('update');
-  if (products.length !== productIds.length) {
-    throw new LandedCostError('An allocated product is unavailable in this company.');
-  }
-  const balances = await exec.select({
-    productId: stockLevel.productId,
-    qty: stockLevel.qty,
-  }).from(stockLevel).where(and(
-    eq(stockLevel.masterFn, scope.masterFn),
-    eq(stockLevel.companyFn, scope.companyFn),
-    inArray(stockLevel.productId, productIds),
-  )).for('update');
-  const qtyByProduct = new Map<number, Decimal>();
-  balances.forEach((row) => qtyByProduct.set(
-    row.productId,
-    (qtyByProduct.get(row.productId) ?? new Decimal(0)).plus(row.qty),
-  ));
   const allocationByProduct = new Map<number, Decimal>();
   lines.forEach((line) => allocationByProduct.set(
     line.productId,
     (allocationByProduct.get(line.productId) ?? new Decimal(0)).plus(line.allocatedAmount),
   ));
 
-  for (const item of products) {
-    const onHand = qtyByProduct.get(item.id) ?? new Decimal(0);
+  let capitalized = new Decimal(0);
+  for (const productId of productIds.sort((a, b) => a - b)) {
+    const position = await lockValuationWithin(exec, scope, productId);
+    const onHand = position.qty;
     if (onHand.lte(0)) {
-      throw new LandedCostError(`Product ${item.id} has no on-hand quantity to revalue.`);
+      throw new LandedCostError(`Product ${productId} has no on-hand quantity to revalue.`);
     }
-    const before = new Decimal(item.averageCost ?? item.standardCost);
-    const allocated = allocationByProduct.get(item.id) ?? new Decimal(0);
-    const after = before.plus(allocated.div(onHand)).toDecimalPlaces(8, Decimal.ROUND_HALF_UP);
-    await exec.update(product).set({
-      averageCost: after.toFixed(8),
-      version: sql`${product.version} + 1`,
-      updatedAt: sql`now()`,
-    }).where(and(
-      eq(product.masterFn, scope.masterFn),
-      eq(product.companyFn, scope.companyFn),
-      eq(product.id, item.id),
-    ));
+    const before = position.unitCost;
+    const allocated = allocationByProduct.get(productId) ?? new Decimal(0);
+    const after = position.method === 'average' ? position.value.plus(allocated).div(onHand) : before;
+    if (position.method === 'average') {
+      await recordValuationWithin(exec, scope, position, {
+        productId, qty: 0, valuation: { carriedValue: allocated, journalRef: header.docNo },
+      });
+      capitalized = capitalized.plus(allocated);
+    }
     await exec.update(landedCostLine).set({
       onHandQtyAtAllocation: onHand.toFixed(4),
       averageCostBefore: before.toFixed(8),
@@ -264,11 +238,11 @@ export async function allocateLandedCostWithin(exec: DB, scope: Scope, landedCos
       eq(landedCostLine.masterFn, scope.masterFn),
       eq(landedCostLine.companyFn, scope.companyFn),
       eq(landedCostLine.landedCostId, header.id),
-      eq(landedCostLine.productId, item.id),
+      eq(landedCostLine.productId, productId),
     ));
   }
 
-  const inventoryId = await accountId(exec, scope, '1400');
+  const inventoryId = capitalized.gt(0) ? await accountId(exec, scope, '1400') : null;
   const accrualId = await accountId(exec, scope, '2300');
   await exec.insert(glEntry).values([
     {

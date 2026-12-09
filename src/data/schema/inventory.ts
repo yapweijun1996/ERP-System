@@ -28,6 +28,8 @@ export const product = pgTable('product', {
   // Actual moving-average inventory cost. Null means no valued receipt/revaluation
   // has occurred yet, so read models deliberately fall back to standard_cost.
   averageCost: numeric('average_cost', { precision: 22, scale: 8 }),
+  // Null keeps pre-valuation stock readable at its existing cost until the first movement.
+  inventoryValue: numeric('inventory_value', { precision: 22, scale: 2 }),
   reorderPoint: numeric('reorder_point', { precision: 18, scale: 4 }).notNull().default('0'),
   reorderQty: numeric('reorder_qty', { precision: 18, scale: 4 }).notNull().default('0'),
   trackingType: text('tracking_type').notNull().default('none'), // none | lot | serial
@@ -162,6 +164,24 @@ export const stockMovement = pgTable('stock_movement', {
   index('idx_movement_tenant_moved').on(t.masterFn, t.companyFn, t.movedAt, t.id),
   index('idx_movement_product').on(t.masterFn, t.companyFn, t.productId, t.movedAt),
   check('ck_stock_movement_direction', sql`${t.direction} in ('in', 'out')`),
+]);
+
+export const stockValuationLayer = pgTable('stock_valuation_layer', {
+  id: bigint('id', { mode: 'number' }).generatedAlwaysAsIdentity().primaryKey(),
+  ...tenant,
+  movementId: bigint('movement_id', { mode: 'number' }).references(() => stockMovement.id),
+  productId: bigint('product_id', { mode: 'number' }).notNull().references(() => product.id),
+  warehouseId: bigint('warehouse_id', { mode: 'number' }).references(() => warehouse.id),
+  qty: numeric('qty', { precision: 18, scale: 4 }).notNull(),
+  unitCost: numeric('unit_cost', { precision: 22, scale: 8 }).notNull(),
+  value: numeric('value', { precision: 22, scale: 2 }).notNull(),
+  costingMethod: text('costing_method').notNull(),
+  journalRef: text('journal_ref'),
+  ...timestamps,
+}, (t) => [
+  uniqueIndex('uq_stock_valuation_movement').on(t.masterFn, t.companyFn, t.movementId),
+  index('idx_stock_valuation_product').on(t.masterFn, t.companyFn, t.productId, t.id),
+  check('ck_stock_valuation_method', sql`${t.costingMethod} in ('standard', 'average')`),
 ]);
 
 export const inventoryAdjustment = pgTable('inventory_adjustment', {

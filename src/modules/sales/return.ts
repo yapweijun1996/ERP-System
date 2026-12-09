@@ -253,7 +253,7 @@ export async function receiveAndCreditSalesReturnWithin(
   }).returning({ id: salesCreditNote.id });
   const tracking = new Map((input.tracking ?? []).map((row) => [row.returnLineId, row]));
   const movementIds: number[] = [];
-  for (const line of lines) {
+  for (const line of [...lines].sort((a, b) => a.productId - b.productId)) {
     const selection = tracking.get(line.id);
     const movement = await receiveStockWithin(exec, scope, {
       productId: line.productId,
@@ -262,6 +262,7 @@ export async function receiveAndCreditSalesReturnWithin(
       binId: selection?.binId,
       lotId: selection?.lotId,
       serialId: selection?.serialId,
+      valuation: { journalRef: `STOCK-${creditDocNo}`, offset: '5000' },
       refType: 'sales_return',
       refId: header.id,
     });

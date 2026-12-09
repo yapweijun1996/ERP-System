@@ -15,6 +15,7 @@ import {
   supplierCreditNoteLine,
   supplierInvoice,
 } from '../../data/schema';
+import { valuationAccountWithin } from '../inventory/valuation';
 import { issueStockWithin } from '../inventory/stock';
 import { resolveTaxPostingProfile } from '../localization/tax';
 import { supplierInvoiceOutstandingWithin } from './supplierPayable';
@@ -312,7 +313,8 @@ export async function shipAndCreditPurchaseReturnWithin(
 
   const tracking = new Map((input.tracking ?? []).map((row) => [row.returnLineId, row]));
   const movementIds: number[] = [];
-  for (const line of lines) {
+  let stockValue = new Decimal(0);
+  for (const line of [...lines].sort((a, b) => a.productId - b.productId)) {
     const selection = tracking.get(line.id);
     const movement = await issueStockWithin(exec, scope, {
       productId: line.productId,
@@ -321,11 +323,13 @@ export async function shipAndCreditPurchaseReturnWithin(
       binId: selection?.binId,
       lotId: selection?.lotId,
       serialId: selection?.serialId,
+      valuation: { journalRef: creditDocNo },
       refType: 'purchase_return',
       refId: header.id,
       movementGroup: `purchase-return:${header.id}`,
     });
     movementIds.push(movement.movementId);
+    stockValue = stockValue.minus(movement.value);
   }
   await exec.insert(supplierCreditNoteLine).values(lines.map((line) => ({
     masterFn: scope.masterFn,
@@ -348,7 +352,7 @@ export async function shipAndCreditPurchaseReturnWithin(
     },
     {
       masterFn: scope.masterFn, companyFn: scope.companyFn, journalRef: creditDocNo,
-      accountId: inventoryId, debit: '0', credit: net.plus(nonRecoverableTax).toFixed(2),
+      accountId: inventoryId, debit: '0', credit: stockValue.toFixed(2),
       memo: nonRecoverableTax.gt(0) ? 'Inventory return including non-recoverable tax' : 'Inventory return',
     },
   ];
@@ -357,6 +361,14 @@ export async function shipAndCreditPurchaseReturnWithin(
     legs.push({
       masterFn: scope.masterFn, companyFn: scope.companyFn, journalRef: creditDocNo,
       accountId: inputTaxId, debit: '0', credit: recoverableTax.toFixed(2), memo: 'Recoverable input tax reversal',
+    });
+  }
+  const variance = net.plus(nonRecoverableTax).minus(stockValue);
+  if (!variance.isZero()) {
+    const varianceId = await valuationAccountWithin(exec, scope, '5800');
+    legs.push({
+      ...scope, journalRef: creditDocNo, accountId: varianceId, memo: 'Purchase return variance',
+      debit: Decimal.max(0, variance.neg()).toFixed(2), credit: Decimal.max(0, variance).toFixed(2),
     });
   }
   await exec.insert(glEntry).values(legs);

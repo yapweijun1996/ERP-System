@@ -1,5 +1,12 @@
 # Project Status — reviewed 2026-09-29
 
+EPIC-071 / TASK-285 adds a scoped perpetual inventory valuation ledger and an
+on-hand valuation report by product and warehouse. New receipts and deliveries
+post their balanced inventory journals in the stock transaction. Supplier invoices
+clear GRNI for valued receipts. The reconciliation explicitly reports historical
+differences on retained Demo databases.
+
+
 ## Pomelo satellite (EPIC-070)
 
 TASK-267 implements Pomelo sign-in, per-company database routing, canonical migrations

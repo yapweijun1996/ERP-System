@@ -1,9 +1,9 @@
+import Decimal from 'decimal.js';
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import type { DB } from '../../data/db';
 import type { Scope } from '../../data/repo';
 import {
   product,
-  stockLevel,
   stockTransfer,
   stockTransferLine,
   warehouse,
@@ -138,25 +138,7 @@ export async function completeStockTransferWithin(exec: DB, scope: Scope, transf
   if (!lines.length) throw new StockTransferValidationError('Transfer has no lines');
 
   const movementIds: number[] = [];
-  const warehouseIds = [header.fromWarehouseId, header.toWarehouseId].sort((a, b) => a - b);
   for (const line of lines) {
-    for (const warehouseId of warehouseIds) {
-      await exec.insert(stockLevel).values({
-        masterFn: scope.masterFn,
-        companyFn: scope.companyFn,
-        productId: line.productId,
-        warehouseId,
-        qty: '0',
-      }).onConflictDoNothing();
-    }
-    // Opposite-direction transfers lock the same two rows in the same order.
-    await exec.select({ id: stockLevel.id }).from(stockLevel).where(and(
-      eq(stockLevel.masterFn, scope.masterFn),
-      eq(stockLevel.companyFn, scope.companyFn),
-      eq(stockLevel.productId, line.productId),
-      inArray(stockLevel.warehouseId, warehouseIds),
-    )).orderBy(asc(stockLevel.warehouseId)).for('update');
-
     const qty = Number(line.qty);
     const movementGroup = `stock-transfer:${header.id}:${line.productId}`;
     const out = await issueStockWithin(exec, scope, {
@@ -171,6 +153,7 @@ export async function completeStockTransferWithin(exec: DB, scope: Scope, transf
       productId: line.productId,
       warehouseId: header.toWarehouseId,
       qty,
+      valuation: { carriedValue: new Decimal(out.value).neg() },
       refType: 'stock_transfer',
       refId: header.id,
       movementGroup,

@@ -9,7 +9,7 @@ import Decimal from 'decimal.js';
 import type { DB } from '../../data/db';
 import type { Scope } from '../../data/repo';
 import {
-  account, company, glEntry, purchaseOrder, purchaseOrderLine, supplierInvoice,
+  account, company, glEntry, goodsReceipt, purchaseOrder, purchaseOrderLine, stockMovement, stockValuationLayer, supplierInvoice,
 } from '../../data/schema';
 import { InvalidPurchaseOrderStateError, PostingError } from './errors';
 import { resolveTaxPostingProfile } from '../localization/tax';
@@ -116,13 +116,24 @@ export async function postSupplierInvoiceWithin(exec: DB, scope: Scope, input: P
   // GST recoverable tax is separated; non-recoverable SST (and any governed
   // non-recoverable GST portion) is capitalized into inventory instead of
   // being misclassified as recoverable Input Tax.
-  const invId = await accountIdByCode(exec, scope, '1400');
+  const [valuedReceipt] = await exec.select({ id: stockValuationLayer.id }).from(goodsReceipt)
+    .innerJoin(stockMovement, and(
+      eq(stockMovement.masterFn, scope.masterFn), eq(stockMovement.companyFn, scope.companyFn),
+      eq(stockMovement.refType, 'goods_receipt'), eq(stockMovement.refId, goodsReceipt.id),
+    )).innerJoin(stockValuationLayer, and(
+      eq(stockValuationLayer.masterFn, scope.masterFn), eq(stockValuationLayer.companyFn, scope.companyFn),
+      eq(stockValuationLayer.movementId, stockMovement.id),
+    )).where(and(
+      eq(goodsReceipt.masterFn, scope.masterFn), eq(goodsReceipt.companyFn, scope.companyFn),
+      eq(goodsReceipt.orderId, order.id),
+    )).limit(1);
+  const invId = await accountIdByCode(exec, scope, valuedReceipt ? '2115' : '1400');
   const apId = await accountIdByCode(exec, scope, '2100');    // Accounts Payable
   const legs = [
     {
       masterFn: scope.masterFn, companyFn: scope.companyFn, journalRef: input.docNo,
       accountId: invId, debit: money(netDecimal.plus(nonRecoverableTax).toNumber()), credit: '0',
-      memo: nonRecoverableTax.gt(0) ? 'Inventory including non-recoverable tax' : 'Inventory',
+      memo: valuedReceipt ? 'Clear goods received not invoiced' : 'Legacy inventory receipt',
     },
   ];
   if (recoverableTax.gt(0)) {

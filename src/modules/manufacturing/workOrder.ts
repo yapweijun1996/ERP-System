@@ -18,6 +18,7 @@ import {
   workOrderMaterial,
   workOrderOperation,
 } from '../../data/schema';
+import { valuationAccountWithin } from '../inventory/valuation';
 import { issueStockWithin, receiveStockWithin } from '../inventory/stock';
 
 export class ManufacturingWorkOrderError extends Error {
@@ -393,12 +394,13 @@ export async function issueWorkOrderMaterialsWithin(
       productId: line.productId,
       warehouseId: header.warehouseId,
       qty,
+      valuation: { journalRef: `WO-ISSUE-${header.docNo}` },
       refType: 'work_order_material',
       refId: header.id,
       movementGroup: `WO-ISSUE-${header.id}`,
     });
     movementIds.push(movement.movementId);
-    materialValue = materialValue.plus(line.qty.mul(line.unitCost));
+    materialValue = materialValue.minus(movement.value);
     await tx.update(workOrderMaterial).set({
       issuedQty: line.requiredQty,
       updatedAt: sql`now()`,
@@ -574,32 +576,32 @@ export async function completeWorkOrderWithin(tx: DB, scope: Scope, workOrderId:
     throw new ManufacturingWorkOrderError('Every operation must be completed before receipt');
   }
 
-  const qty = new Decimal(header.plannedQty).toDecimalPlaces(4).toNumber();
+  const { inventoryId, wipId } = await manufacturingAccounts(tx, scope);
+  const [issued] = await tx.select({ value: sql<string>`sum(${glEntry.debit} - ${glEntry.credit})` })
+    .from(glEntry).where(and(
+      eq(glEntry.masterFn, scope.masterFn), eq(glEntry.companyFn, scope.companyFn),
+      eq(glEntry.accountId, wipId), eq(glEntry.journalRef, `WO-ISSUE-${header.docNo}`),
+    ));
+  const materialValue = new Decimal(issued.value ?? 0).toFixed(2);
+  const journalRef = `WO-COMPLETE-${header.docNo}`;
   const receipt = await receiveStockWithin(tx, scope, {
     productId: header.productId,
     warehouseId: header.warehouseId,
-    qty,
+    qty: Number(header.plannedQty),
+    valuation: { acquisitionValue: materialValue, journalRef },
     refType: 'work_order_completion',
     refId: header.id,
     movementGroup: `WO-COMPLETE-${header.id}`,
   });
-  const materialValue = materials.reduce(
-    (sum, line) => sum.plus(new Decimal(line.issuedQty).mul(line.unitCost)),
-    new Decimal(0),
-  ).toDecimalPlaces(2, Decimal.ROUND_HALF_UP).toFixed(2);
-  const { inventoryId, wipId } = await manufacturingAccounts(tx, scope);
-  const journalRef = `WO-COMPLETE-${header.docNo}`;
+  const variance = new Decimal(materialValue).minus(receipt.value);
   await tx.insert(glEntry).values([
-    {
-      masterFn: scope.masterFn, companyFn: scope.companyFn,
-      journalRef, accountId: inventoryId, debit: materialValue, credit: '0',
-      memo: 'Finished goods receipt',
-    },
-    {
-      masterFn: scope.masterFn, companyFn: scope.companyFn,
-      journalRef, accountId: wipId, debit: '0', credit: materialValue,
-      memo: 'Clear material WIP',
-    },
+    { ...scope, journalRef, accountId: inventoryId, debit: receipt.value, credit: '0', memo: 'Finished goods receipt' },
+    { ...scope, journalRef, accountId: wipId, debit: '0', credit: materialValue, memo: 'Clear material WIP' },
+    ...(!variance.isZero() ? [{
+      ...scope, journalRef, accountId: await valuationAccountWithin(tx, scope, '5800'),
+      debit: Decimal.max(0, variance).toFixed(2), credit: Decimal.max(0, variance.neg()).toFixed(2),
+      memo: 'Manufacturing cost variance',
+    }] : []),
   ]);
   await tx.update(workOrder).set({
     status: 'completed',

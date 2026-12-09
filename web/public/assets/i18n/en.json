@@ -1910,5 +1910,16 @@
   "feedback.status.triaged": "Triaged",
   "feedback.status.in_progress": "In progress",
   "feedback.status.resolved": "Resolved",
-  "feedback.status.closed": "Closed"
+  "feedback.status.closed": "Closed",
+  "inv.cost.method": "Costing method",
+  "inv.cost.standard": "Standard cost",
+  "inv.cost.average": "Weighted average",
+  "inv.cost.emptyRequired": "The costing method can change when on-hand stock is zero.",
+  "inv.cost.save": "Save costing method",
+  "inv.cost.saveError": "The costing method could not be saved.",
+  "inv.cost.description": "Current stock value by item and warehouse.",
+  "inv.cost.gl": "GL inventory balance",
+  "inv.cost.difference": "Reconciliation difference",
+  "inv.cost.differenceNote": "Review opening balances and inventory journals without stock movements.",
+  "inv.cost.empty": "No stock to value"
 }

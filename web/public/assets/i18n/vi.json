@@ -1926,5 +1926,16 @@
   "feedback.status.triaged": "Đã phân loại",
   "feedback.status.in_progress": "Đang xử lý",
   "feedback.status.resolved": "Đã giải quyết",
-  "feedback.status.closed": "Đã đóng"
+  "feedback.status.closed": "Đã đóng",
+  "inv.cost.method": "Phương pháp tính giá",
+  "inv.cost.standard": "Giá tiêu chuẩn",
+  "inv.cost.average": "Bình quân gia quyền",
+  "inv.cost.emptyRequired": "Có thể đổi phương pháp tính giá khi tồn kho bằng không.",
+  "inv.cost.save": "Lưu phương pháp tính giá",
+  "inv.cost.saveError": "Không thể lưu phương pháp tính giá.",
+  "inv.cost.description": "Giá trị tồn kho hiện tại theo mặt hàng và kho.",
+  "inv.cost.gl": "Số dư tồn kho trên sổ cái",
+  "inv.cost.difference": "Chênh lệch đối chiếu",
+  "inv.cost.differenceNote": "Kiểm tra số dư đầu kỳ và bút toán tồn kho không có biến động hàng.",
+  "inv.cost.empty": "Không có tồn kho để định giá"
 }

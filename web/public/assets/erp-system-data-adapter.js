@@ -37,7 +37,7 @@
   var PG_DATA_DIR = 'idb://erp-system-demo';
   var PG_IDB_NAME = '/pglite/erp-system-demo';
   var BOOT_TIMEOUT_MS = 45000;
-  var DEMO_SCHEMA_VERSION = 121;
+  var DEMO_SCHEMA_VERSION = 122;
   var DEMO_PACK_VERSION = '16';
   var DEMO_IMPERSONATOR_KEY = 'aria-demo-impersonator-email';
 
@@ -1298,6 +1298,11 @@
       reportBootProgress(95,'Loading pricing fixtures','Preparing pricing and credit examples…','loading');
       await optionalTopUp('ensureSalesPricingFixture',function(){ return ensureSalesPricingFixture(db); },freshlySeeded);
       await optionalTopUp('ensureSalesCreditFixture',function(){ return ensureSalesCreditFixture(db); },freshlySeeded);
+      if(freshlySeeded){
+        await db.transaction(function(tx){
+          return runtime.commands.seedShowcaseInventoryOpening(runtime.createOrm(tx));
+        });
+      }
       reportBootProgress(98,'Reading demo workspace','Preparing the sign-in screen…','loading');
       var payload = await db.transaction(readPayload);
       if (!payload.master) throw new Error('PGlite payload empty (no master row)');
@@ -1917,6 +1922,7 @@
     'inventory/products':'product',
     'inventory/warehouses':'warehouse',
     'inventory/stock-levels':'stock_level',
+    'inventory/valuation-layers':'stock_valuation_layer',
     'inventory/stock-movements':'stock_movement',
     'inventory/bins':'warehouse_bin',
     'inventory/lots':'inventory_lot',
@@ -2162,9 +2168,13 @@
         nextCursor:notificationPage.nextCursor==null?null:String(notificationPage.nextCursor),
       }};
     }
-    if(key==='sales/analytics'||key==='sales/salespeople'||key==='bi/analytics'||key==='integration/events'||key==='integration/import-jobs'||key==='purchasing/vendor-performance'||key==='purchasing/analytics'||key==='purchasing/price-variance'){
+    if(key==='inventory/valuation'||key==='inventory/valuation-summary'||key==='sales/analytics'||key==='sales/salespeople'||key==='bi/analytics'||key==='integration/events'||key==='integration/import-jobs'||key==='purchasing/vendor-performance'||key==='purchasing/analytics'||key==='purchasing/price-variance'){
       query=query||{};
-      var derivedCommand=key==='sales/analytics'
+      var derivedCommand=key==='inventory/valuation'
+        ?state.runtime.commands.listStockValuationWithin
+        :key==='inventory/valuation-summary'
+        ?state.runtime.commands.listStockValuationSummaryWithin
+        :key==='sales/analytics'
         ?state.runtime.commands.listSalesAnalyticsWithin
         :key==='sales/salespeople'
         ?state.runtime.commands.listSalespeopleWithin
@@ -3071,6 +3081,13 @@
       });
       await refresh();
       return {data:posted,meta:{}};
+    }
+    if(key==='inventory/valuation-summary'&&name==='set-costing-method'){
+      if(!userHasAnyPermission(['settings.manage'])) throw new Error('Permission denied');
+      var valuationPolicy=await requireDemoDb().transaction(function(tx){
+        return state.runtime.commands.setInventoryCostingWithin(state.runtime.createOrm(tx),SCOPE,payload.method);
+      });
+      return {data:valuationPolicy,meta:{}};
     }
     if(key==='inventory/transfers'&&name==='complete'){
       var completed = await requireDemoDb().transaction(function(tx){

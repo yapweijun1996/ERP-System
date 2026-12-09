@@ -175,6 +175,7 @@ export async function completeDemoSetupWithin(
     { masterFn, companyFn, code: '1400', name: 'Inventory', type: 'asset' },
     { masterFn, companyFn, code: '1450', name: 'Work in Progress', type: 'asset' },
     { masterFn, companyFn, code: '2100', name: 'Accounts Payable', type: 'liability' },
+    { masterFn, companyFn, code: '2115', name: 'Goods Received Not Invoiced', type: 'liability' },
     { masterFn, companyFn, code: '2200', name: 'Output Tax', type: 'liability' },
     { masterFn, companyFn, code: '2300', name: 'Landed Cost Accrual', type: 'liability' },
     { masterFn, companyFn, code: '3000', name: 'Owner Equity', type: 'equity' },

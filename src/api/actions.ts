@@ -1,3 +1,4 @@
+import { setInventoryCostingWithin } from '../modules/inventory/valuation';
 import { ActionDispatchError, type ActionDefinition } from './actionDispatcher';
 import { and, eq } from 'drizzle-orm';
 import { employee, leaveRequest } from '../data/schema';
@@ -483,6 +484,14 @@ const ACTIONS: Record<string, ActionDefinition> = {
     audit: 'required',
     async execute(tx, scope, input) {
       return rejectSalesReturnWithin(tx, scope, input.resourceId);
+    },
+  },
+  'inventory/valuation-summary/set-costing-method': {
+    permission: 'settings.manage',
+    idempotency: 'required',
+    audit: 'required',
+    execute(tx, scope, input) {
+      return setInventoryCostingWithin(tx, scope, input.payload.method);
     },
   },
   'inventory/adjustments/post': {

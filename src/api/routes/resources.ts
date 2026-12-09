@@ -1,3 +1,4 @@
+import { InventoryValuationError } from '../../modules/inventory/valuation';
 import { resolveHrEmployeeAccessWithin } from '../../auth/hrDataAccess';
 import { Router } from 'express';
 import { and, eq, inArray } from 'drizzle-orm';
@@ -329,6 +330,7 @@ export function createResourceRouter(db: DB): Router {
         || error instanceof ProjectProgressClaimError
         || error instanceof InvalidServiceContractStateError
         || error instanceof InvalidServiceTicketStateError
+        || error instanceof InventoryValuationError
         || error instanceof InventoryAdjustmentValidationError
         || error instanceof StockTransferValidationError
         || error instanceof InventoryTrackingError
@@ -787,6 +789,7 @@ export function createResourceRouter(db: DB): Router {
       }
       if (
         error instanceof InventoryProductValidationError
+        || error instanceof InventoryValuationError
         || error instanceof InventoryAdjustmentValidationError
         || error instanceof StockTransferValidationError
         || error instanceof InventoryTrackingError

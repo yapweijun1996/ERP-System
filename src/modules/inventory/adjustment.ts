@@ -16,6 +16,7 @@ import {
   moneyString,
   roundedMoneyUnits,
 } from './decimal';
+import { lockValuationWithin } from './valuation';
 import { issueStockWithin, receiveStockWithin } from './stock';
 import { assertOpenAccountingPeriod } from '../finance/postingPeriod';
 
@@ -182,6 +183,7 @@ export async function postInventoryAdjustmentWithin(
   );
 
   const lines = await exec.select({
+    id: inventoryAdjustmentLine.id,
     productId: inventoryAdjustmentLine.productId,
     systemQty: inventoryAdjustmentLine.systemQty,
     varianceQty: inventoryAdjustmentLine.varianceQty,
@@ -196,6 +198,7 @@ export async function postInventoryAdjustmentWithin(
   const movementIds: number[] = [];
   let totalImpactCents = 0n;
   for (const line of lines) {
+    await lockValuationWithin(exec, scope, line.productId);
     await exec.insert(stockLevel).values({
       masterFn: scope.masterFn,
       companyFn: scope.companyFn,
@@ -215,26 +218,35 @@ export async function postInventoryAdjustmentWithin(
       );
     }
     const variance = fixedUnits(line.varianceQty);
+    let valueImpact = '0.00';
     if (variance > 0n) {
       const received = await receiveStockWithin(exec, scope, {
         productId: line.productId,
         warehouseId: header.warehouseId,
         qty: Number(fixedString(variance)),
+        valuation: { journalRef: header.docNo },
         refType: 'inventory_adjustment',
         refId: header.id,
       });
       movementIds.push(received.movementId);
+      valueImpact = received.value;
     } else if (variance < 0n) {
       const issued = await issueStockWithin(exec, scope, {
         productId: line.productId,
         warehouseId: header.warehouseId,
         qty: Number(fixedString(-variance)),
+        valuation: { journalRef: header.docNo },
         refType: 'inventory_adjustment',
         refId: header.id,
       });
       movementIds.push(issued.movementId);
+      valueImpact = issued.value;
     }
-    totalImpactCents += fixedUnits(line.valueImpact, 2);
+    totalImpactCents += fixedUnits(valueImpact, 2);
+    await exec.update(inventoryAdjustmentLine).set({ valueImpact }).where(and(
+      eq(inventoryAdjustmentLine.masterFn, scope.masterFn), eq(inventoryAdjustmentLine.companyFn, scope.companyFn),
+      eq(inventoryAdjustmentLine.id, line.id),
+    ));
   }
 
   if (totalImpactCents !== 0n) {

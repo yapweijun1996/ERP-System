@@ -2793,3 +2793,11 @@ databases, migration and RLS tooling, and a Cloud Run image for the ERP satellit
 The Pomelo control plane owns company database creation and the production launch.
 See [Pomelo satellite deployment](POMELO-TENANT-DB.md) for the operating contract
 and rollout prerequisites.
+
+## EPIC-071 — Inventory valuation, warehouses and replenishment
+
+| Task | Scope |
+| --- | --- |
+| TASK-285 | Per-company costing, stock valuation layers and GL reconciliation |
+| TASK-286 | Warehouse selection, transfers and location-level on-hand |
+| TASK-287 | Warehouse reorder rules and grouped draft purchase orders |

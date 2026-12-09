@@ -670,47 +670,56 @@ SCREENS['stock-movement'] = async function(root){
 
 /* ---------------- INVENTORY VALUATION REPORT ---------------- */
 SCREENS['inv-valuation'] = async function(root){
-  await prepareCanonicalInventoryData();
-  const rows=DB.valuation.flatMap(group=>(group.items||[]).map(item=>({
-    ...item,
-    category:group.cat,
-    value:item.qty*item.cost,
-  })));
-  const totalValue=rows.reduce((sum,row)=>sum+row.value,0);
-  const totalQty=rows.reduce((sum,row)=>sum+row.qty,0);
-  const categories=[...new Set(rows.map(row=>row.category))].sort();
-  const locale=({en:'en-SG',ms:'ms-MY',zh:'zh-CN',ja:'ja-JP',vi:'vi-VN'})[getLang()]||'en-SG';
-  const asAt=new Intl.DateTimeFormat(locale,{dateStyle:'medium'}).format(new Date());
-
+  const [{data:rows}, overview]=await Promise.all([
+    listAllPages('inventory/valuation'),
+    listPage('inventory/valuation-summary'),
+  ]);
+  const summary=overview.data[0];
+  const warehouses=[...new Map(rows.map(row=>[row.warehouseId,row.warehouseCode]))];
+  const currency=DB.company.currency;
+  const formatValue=(value,digits=2)=>new Intl.NumberFormat(document.documentElement.lang||'en',{
+    style:'currency',currency,minimumFractionDigits:digits,maximumFractionDigits:digits,
+  }).format(Number(value));
+  const methodLabel=method=>t(method==='standard'?'inv.cost.standard':'inv.cost.average');
+  const editPolicy=summary&&userHasAnyPermission(['settings.manage'])?{
+    label:t('inv.cost.method'),icon:'edit',onClick:()=>{
+      MasterDataEditor.open({
+        title:t('inv.cost.method'),description:t('inv.cost.emptyRequired'),
+        fields:[{key:'method',label:t('inv.cost.method'),type:'select',required:true,
+          options:['average','standard'].map(value=>({value,label:methodLabel(value)}))}],
+        values:{method:summary.method},saveLabel:t('inv.cost.save'),cancelLabel:t('common.cancel'),
+        errorMessage:t('inv.cost.saveError'),
+        onSave:values=>window.ErpSystemData.action('inventory/valuation-summary',1,'set-costing-method',values,
+          crypto.randomUUID()),
+        onSaved:()=>SCREENS['inv-valuation'](root),
+      });
+    },
+  }:null;
   reportListPage(root,{
     module:'inventory',
     route:'inv-valuation',
     title:t('inv.nav.valuation'),
-    description:ts('Current inventory value by item and category at standard cost.'),
+    description:t('inv.cost.description'),
     rows,
-    rowId:row=>row.sku,
+    rowId:row=>row.id,
     rowAction:null,
-    filters:[['all',t('common.all')],...categories.map(category=>[category,category])],
-    filterFn:(row,category)=>row.category===category,
-    kpis:[
-      {label:t('inv.kpi.value'),value:money(totalValue)},
-      {label:t('common.items'),value:num(rows.length)},
-      {label:t('inv.col.onhand'),value:num(totalQty)},
-      {label:t('inv.category'),value:num(categories.length)},
-    ],
-    note:`${t('inv.asAtNote',{date:asAt})}${DB.inventoryReadMeta&&DB.inventoryReadMeta.truncated?` · ${t('inv.firstRows')}`:''}`,
+    primaryAction:editPolicy,
+    filters:[['all',t('common.all')],...warehouses],
+    filterFn:(row,warehouse)=>String(row.warehouseId)===String(warehouse),
+    kpis:summary?[
+      {label:t('inv.kpi.value'),value:formatValue(summary.inventoryValue)},
+      {label:t('inv.cost.gl'),value:formatValue(summary.glValue)},
+      {label:t('inv.cost.difference'),value:formatValue(summary.difference),negative:Number(summary.difference)!==0},
+      {label:t('inv.cost.method'),value:methodLabel(summary.method)},
+    ]:[],
+    note:summary&&Number(summary.difference)!==0?t('inv.cost.differenceNote'):'',
     columns:[
       {label:t('inv.col.item'),sticky:true,render:row=>`<div class="cellsub"><b>${esc(row.name)}</b><small>${esc(row.sku)}</small></div>`},
-      {label:t('inv.category'),align:'l',render:row=>esc(row.category)},
-      {label:t('inv.col.onhand'),align:'r',sortable:true,render:row=>`<span class="tnum">${num(row.qty)}</span>`},
-      {label:t('inv.col.unitcost'),align:'r',sortable:true,render:row=>`<span class="tnum">${money(row.cost)}</span>`},
-      {label:t('inv.col.value'),align:'r',sortable:true,render:row=>`<b class="tnum">${money(row.value)}</b>`},
-      {label:ts('Share'),align:'r',render:row=>`<span class="tnum">${totalValue?(row.value/totalValue*100).toFixed(1):'0.0'}%</span>`},
+      {label:t('common.warehouse'),align:'l',render:row=>esc(row.warehouseCode)},
+      {label:t('inv.col.onhand'),align:'r',sortable:true,render:row=>`<span class="tnum">${num(Number(row.qty))}</span>`},
+      {label:t('inv.col.unitcost'),align:'r',sortable:true,render:row=>`<span class="tnum">${esc(formatValue(row.unitCost,4))}</span>`},
+      {label:t('inv.col.value'),align:'r',sortable:true,render:row=>`<b class="tnum">${esc(formatValue(row.value))}</b>`},
     ],
-    empty:{
-      icon:'box',
-      title:ts('No inventory to value'),
-      description:ts('No canonical product or stock balance exists for this company.'),
-    },
+    empty:{icon:'box',title:t('inv.cost.empty')},
   });
 };

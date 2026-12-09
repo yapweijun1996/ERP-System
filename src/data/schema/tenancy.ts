@@ -29,6 +29,7 @@ export const company = pgTable('company', {
   /** IANA timezone used for Company-calendar date presets and local-day rules. */
   timeZone: text('time_zone').notNull().default('UTC'),
   fiscalYearStart: date('fiscal_year_start'),
+  inventoryCostingMethod: text('inventory_costing_method').notNull().default('average'),
   /** Monotonic tenant authorization state version. Any role, scope, module or
    * policy mutation advances this value so capability/session consumers can
    * detect stale derived state without making the version the authority itself. */
@@ -37,6 +38,7 @@ export const company = pgTable('company', {
 }, (t) => [
   index('idx_company_master').on(t.masterFn),
   uniqueIndex('uq_company_master_company').on(t.masterFn, t.companyFn),
+  check('ck_company_inventory_costing', sql`${t.inventoryCostingMethod} in ('standard', 'average')`),
   check('ck_company_time_zone',
     sql`char_length(${t.timeZone}) between 1 and 80 and ${t.timeZone} !~ '[[:space:]]'`),
 ]);

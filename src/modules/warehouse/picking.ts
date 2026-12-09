@@ -290,6 +290,7 @@ export async function completeWarehousePickWithin(
   }
   const [header] = await tx.select({
     id: warehousePick.id,
+    docNo: warehousePick.docNo,
     status: warehousePick.status,
     warehouseId: warehousePick.warehouseId,
   }).from(warehousePick).where(and(
@@ -324,6 +325,7 @@ export async function completeWarehousePickWithin(
       warehouseId: header.warehouseId,
       binId: line.binId,
       qty: Number(line.requiredQty),
+      valuation: { journalRef: header.docNo, offset: '5000' },
       refType: 'warehouse_pick',
       refId: header.id,
       movementGroup: `warehouse-pick:${header.id}`,

@@ -1,3 +1,4 @@
+import { listStockValuationSummaryWithin, listStockValuationWithin } from '../modules/inventory/valuation';
 import { and, asc, eq, gt, gte, inArray, lte, sql } from 'drizzle-orm';
 import type { DataScope } from '../auth/accessCatalog';
 import {
@@ -61,6 +62,7 @@ import {
   salesQuotation,
   salesQuotationLine,
   stockLevel,
+  stockValuationLayer,
   stockMovement,
   stockLocationBalance,
   stockReservation,
@@ -212,6 +214,14 @@ const RESOURCE_DEFINITIONS: Record<string, ResourceDefinition> = {
   }),
   'inventory/warehouses': resource(warehouse, 'inventory.read'),
   'inventory/stock-levels': resource(stockLevel, 'inventory.read'),
+  'inventory/valuation': derivedResource(stockLevel, 'inventory.read', listStockValuationWithin),
+  'inventory/valuation-summary': {
+    ...derivedResource(stockLevel, 'inventory.read', listStockValuationSummaryWithin),
+    allowedActions: ['set-costing-method'],
+  },
+  'inventory/valuation-layers': resource(stockValuationLayer, 'inventory.read', {
+    numericFilters: { movementId: stockValuationLayer.movementId, productId: stockValuationLayer.productId },
+  }),
   'inventory/stock-movements': resource(stockMovement, 'inventory.read', {
     numericFilters: { refId: stockMovement.refId },
     textFilters: { refType: stockMovement.refType },

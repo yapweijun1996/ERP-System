@@ -4392,6 +4392,42 @@ export const DEMO_SCHEMA_LINEAGE = {
           "count": 29
         }
       }
+    },
+    {
+      "version": 122,
+      "tag": "0122_overjoyed_miracleman",
+      "sqlHash": "170a45f031461873c84e15dff2d0fdaf4ea47510fd2149342b126facea65bde6",
+      "structuralHash": "e064a5e8d191f91d66854d0174abdf159462176458000660b0465046cb40770e",
+      "categories": {
+        "tables": {
+          "hash": "11f6e913c2bc56302b2f8c9a2c26ba08dbf1043df2a2f857c163d0be5d250cca",
+          "count": 272
+        },
+        "columns": {
+          "hash": "c47619949e84d7c241a549917fb4097a92d989c645047251dcba632619b7687e",
+          "count": 3728
+        },
+        "constraints": {
+          "hash": "477605392258d529670f979ccaab16ff14ffe1f1fa52b57e30db6e0f96bbbcec",
+          "count": 4836
+        },
+        "indexes": {
+          "hash": "53d46169366faaf5f66a11b957a8a7ef756231af313c064341d74bbeb0bb0271",
+          "count": 851
+        },
+        "sequences": {
+          "hash": "d607ec15ffea39d06ffcb024a61286817189169ac06a8289a4a2a1339c102655",
+          "count": 251
+        },
+        "triggers": {
+          "hash": "fc967c1fc3d0d62df9ad4a362eec603491702d5a4fa3d38f95a988c851882f55",
+          "count": 68
+        },
+        "functions": {
+          "hash": "d3b4f75ac34fc6b4b6c821d8778203536fef3de7b7560e2aabfb2ee3fc965b1d",
+          "count": 29
+        }
+      }
     }
   ],
   "ownedTables": [
@@ -4630,6 +4666,7 @@ export const DEMO_SCHEMA_LINEAGE = {
     "stock_reservation",
     "stock_transfer",
     "stock_transfer_line",
+    "stock_valuation_layer",
     "supplier",
     "supplier_credit_note",
     "supplier_credit_note_line",
@@ -4699,8 +4736,8 @@ export const DEMO_SCHEMA_LINEAGE = {
     "prevent_tax_evidence_fact_change()"
   ],
   "assetHashes": {
-    "erp-system-schema.sql": "8dfc4b618ee7ed980b02acb74248d98bc6e9990d5918216a417811fe262fe38c",
-    "erp-system-migrations.sql": "733f01473cd431a8822fd4cacaee60d0d7dc2d66bc56217d24f84605d33afca6"
+    "erp-system-schema.sql": "1e51048cbac9cc99fbf4ed5d2aa682d593ea0735a91616ae0b67927ed891ffe5",
+    "erp-system-migrations.sql": "c15f4cc7818993f57aac641b6e6a0252563872576a9901393255e20a46eff6e0"
   },
   "legacyRoleRepair": {
     "absentSinceVersion": 73,

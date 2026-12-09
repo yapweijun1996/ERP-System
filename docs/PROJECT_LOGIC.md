@@ -1998,3 +1998,20 @@ canonical HR Demo storage upgrades through the ordered migration runner; the
 historical local `0118_lucky_randall` browser lineage remains unsupported and
 fails closed without resetting records. This merge is local integration evidence,
 not a production migration or release.
+
+## Perpetual inventory valuation
+
+The current Company selects standard or moving weighted-average costing. The
+policy can change when Company on-hand is zero. A stock command locks the product
+pool, appends a signed valuation layer with its movement, and updates the pool in
+the same transaction. Receipts debit Inventory (1400), credit GRNI (2115) for
+acquisition cost including governed non-recoverable tax, and post standard cost
+differences to Inventory Variance (5800). Invoices tied to valued receipts clear
+GRNI. Deliveries debit COGS (5000) and credit Inventory. Transfers carry the exact
+same cents into the destination without a GL journal.
+
+The valuation report allocates the product's company-wide pool by warehouse
+quantity and compares the total to account 1400. Retained databases preserve
+prior ledger facts and estimate opening value from existing quantities and costs.
+The report exposes differences from legacy or manual journals for reconciliation.
+See `src/modules/inventory/valuation.ts` and `src/modules/inventory/stock.ts`.

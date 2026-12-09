@@ -1936,5 +1936,16 @@
   "feedback.status.triaged": "已分流",
   "feedback.status.in_progress": "处理中",
   "feedback.status.resolved": "已解决",
-  "feedback.status.closed": "已关闭"
+  "feedback.status.closed": "已关闭",
+  "inv.cost.method": "计价方法",
+  "inv.cost.standard": "标准成本",
+  "inv.cost.average": "加权平均",
+  "inv.cost.emptyRequired": "现存库存为零时可更改计价方法。",
+  "inv.cost.save": "保存计价方法",
+  "inv.cost.saveError": "无法保存计价方法。",
+  "inv.cost.description": "按商品和仓库查看当前库存价值。",
+  "inv.cost.gl": "总账库存余额",
+  "inv.cost.difference": "对账差额",
+  "inv.cost.differenceNote": "请核查期初余额及未关联库存变动的库存分录。",
+  "inv.cost.empty": "暂无可估值库存"
 }

@@ -1926,5 +1926,16 @@
   "feedback.status.triaged": "振り分け済み",
   "feedback.status.in_progress": "対応中",
   "feedback.status.resolved": "解決済み",
-  "feedback.status.closed": "終了"
+  "feedback.status.closed": "終了",
+  "inv.cost.method": "原価計算方法",
+  "inv.cost.standard": "標準原価",
+  "inv.cost.average": "加重平均",
+  "inv.cost.emptyRequired": "手持在庫がゼロの場合に原価計算方法を変更できます。",
+  "inv.cost.save": "原価計算方法を保存",
+  "inv.cost.saveError": "原価計算方法を保存できませんでした。",
+  "inv.cost.description": "品目・倉庫別の現在の在庫金額。",
+  "inv.cost.gl": "総勘定元帳の在庫残高",
+  "inv.cost.difference": "照合差額",
+  "inv.cost.differenceNote": "期首残高と在庫移動を伴わない在庫仕訳を確認してください。",
+  "inv.cost.empty": "評価対象の在庫がありません"
 }
