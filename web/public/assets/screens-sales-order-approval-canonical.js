@@ -212,7 +212,7 @@
     if(focusedRequest){
       const customerId=focusedRequest.order.customerId;
       if(customerId&&!focusedRequest.customer.name){
-        focusedRequest.customer=(await adapter().get('sales/customers',customerId)).data||{};
+        focusedRequest.customer=await readVisibleSalesCustomer(customerId)||{};
       }
       openReview(focusedRequest,()=>navigate('sales-order',{no:focusedRequest.order.docNo}));
     }

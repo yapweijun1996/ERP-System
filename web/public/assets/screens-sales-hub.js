@@ -130,6 +130,14 @@ function salesInvoiceViewFacts(invoice,asOf,periodStart,periodEnd){
 
 /* Canonical order-to-cash presentation model. Every row comes from the
    bounded ErpSystemData resource contract in both Demo and API modes. */
+async function readVisibleSalesCustomer(id){
+  try{return (await window.ErpSystemData.get('sales/customers',id)).data;}
+  catch(error){
+    if(error.status===403||error.status===404) return null;
+    throw error;
+  }
+}
+
 async function prepareCanonicalSalesData(){
   const adapter=window.ErpSystemData;
   if(adapter&&adapter.mode==='fallback'){

@@ -124,7 +124,7 @@
     const order=byId(data.orders).get(Number(delivery.orderId))||{};
     const invoice=byId(data.invoices).get(Number(delivery.invoiceId))||{};
     const customer=byId(data.customers).get(Number(order.customerId))||
-      (order.customerId?(await adapter().get('sales/customers',order.customerId)).data:null)||{};
+      (order.customerId?await readVisibleSalesCustomer(order.customerId):null)||{};
     const products=byId(data.products),warehouses=byId(data.warehouses);
     const lines=data.lines.filter(row=>Number(row.deliveryId)===Number(delivery.id))
       .sort((a,b)=>Number(a.lineNo)-Number(b.lineNo));

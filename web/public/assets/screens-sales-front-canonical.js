@@ -771,12 +771,12 @@
       return;
     }
     window.ACTIVE_SALES_QUOTATION_ID=Number(quotation.id);
-    const [customerResponse,productResponse,lineResponse]=await Promise.all([
-      a.get('sales/customers',quotation.customerId),
+    const [customerRecord,productResponse,lineResponse]=await Promise.all([
+      readVisibleSalesCustomer(quotation.customerId),
       a.list('inventory/products',{limit:100}),
       a.list('sales/quotation-lines',{limit:100,quotationId:quotation.id}),
     ]);
-    const customer=customerResponse.data||{};
+    const customer=customerRecord||{};
     const products=byId(productResponse.data||[]);
     const lines=(lineResponse.data||[]).sort((a,b)=>Number(a.lineNo)-Number(b.lineNo));
     const rows=lines.map((line,index)=>{
@@ -821,7 +821,14 @@
       <div class="set-savebar">${btn(s('back'),{icon:'chevL',cls:'soft',attrs:'data-back-quotes'})}<div class="grow"></div>${actions}</div>
     </section></div>`;
     root.querySelector('[data-back-quotes]')?.addEventListener('click',()=>navigate('quotations'));
-    root.querySelector('[data-view-order]')?.addEventListener('click',()=>navigate('sales-order'));
+    root.querySelector('[data-view-order]')?.addEventListener('click',async event=>{
+      const button=event.currentTarget;
+      button.disabled=true;
+      try{
+        const order=(await a.get('sales/orders',quotation.orderId)).data;
+        await navigate('sales-order',{no:order.docNo});
+      }catch(error){button.disabled=false;toast(error&&error.message||s('actionFailed'),'danger');}
+    });
     root.querySelectorAll('[data-quote-action]').forEach(button=>button.addEventListener('click',async()=>{
       const name=button.dataset.quoteAction; button.disabled=true;
       try{

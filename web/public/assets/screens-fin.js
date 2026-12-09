@@ -142,7 +142,7 @@ SCREENS['sales-order'] = async function(root, params){
   if(!d) throw new Error('No canonical sales order is available.');
   const a=window.ErpSystemData;
   const [customer,delivery]=await Promise.all([
-    d.cust?.id&&d.cust.code==='—'&&a.mode!=='fallback' ? a.get('sales/customers',d.cust.id).then(result=>result.data) : null,
+    d.cust?.id&&d.cust.code==='—'&&a.mode!=='fallback' ? readVisibleSalesCustomer(d.cust.id) : null,
     d.rawStatus==='confirmed'&&routeAllowed('delivery-order')&&a.mode!=='fallback'
       ?a.list('sales/deliveries',{orderId:d.id,limit:1}).then(result=>result.data?.[0]) : null,
   ]);

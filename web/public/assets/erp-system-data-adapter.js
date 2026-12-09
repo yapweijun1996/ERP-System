@@ -2295,7 +2295,7 @@
       sql+=' and actor_user_id=$4';
     }
     var row=(await requireDemoDb().query(sql+' limit 1',params)).rows[0];
-    if(!row) throw new Error('ERP resource not found: '+key+'/'+numericId);
+    if(!row) throw Object.assign(new Error('ERP resource not found: '+key+'/'+numericId),{status:404});
     return {data:contractRow(row),meta:{}};
   }
   async function getSalesEnquiryAggregate(id){
