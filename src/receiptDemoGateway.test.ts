@@ -4,7 +4,9 @@ import { describe, expect, it, vi } from 'vitest';
 
 const source = readFileSync('web/public/assets/receipt-demo-gateway.js', 'utf8');
 function setup(fetch: typeof globalThis.fetch) {
-  const context = vm.createContext({ fetch, AbortController, TextDecoder, setTimeout, clearTimeout });
+  const context = vm.createContext({ fetch, AbortController, TextDecoder, setTimeout, clearTimeout,
+    document: { documentElement: { lang: 'en' }, querySelector: (selector: string) => selector === 'meta[name="erp-host"]' ? { content: 'github-pages' } : null },
+  });
   vm.runInContext(source, context);
   return context.ReceiptDemoGateway as {
     propose(payload: { message: string }, options?: { signal: AbortSignal }): Promise<{ search: string; providerCalls: number }>;
