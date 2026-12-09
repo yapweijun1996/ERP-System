@@ -4,6 +4,7 @@ import type { DB } from '../data/db';
 import type { Scope } from '../data/repo';
 import {
   createInventoryAdjustmentWithin,
+  createInventoryCountWithin,
   type CreateInventoryAdjustmentInput,
 } from '../modules/inventory/adjustment';
 import {
@@ -272,6 +273,9 @@ const CREATES: Record<string, CreateDefinition> = {
     permission: 'inventory.adjust',
     audit: 'required',
     execute(tx, scope, payload) {
+      if (payload.kind === 'count') {
+        return createInventoryCountWithin(tx, scope, payload as unknown as Parameters<typeof createInventoryCountWithin>[2]);
+      }
       return createInventoryAdjustmentWithin(
         tx,
         scope,

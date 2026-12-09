@@ -37,7 +37,7 @@
   var PG_DATA_DIR = 'idb://erp-system-demo';
   var PG_IDB_NAME = '/pglite/erp-system-demo';
   var BOOT_TIMEOUT_MS = 45000;
-  var DEMO_SCHEMA_VERSION = 125;
+  var DEMO_SCHEMA_VERSION = 126;
   var DEMO_PACK_VERSION = '17';
   var DEMO_IMPERSONATOR_KEY = 'aria-demo-impersonator-email';
 
@@ -1965,6 +1965,7 @@
     'inventory/serials':'inventory_serial',
     'inventory/location-balances':'stock_location_balance',
     'inventory/adjustments':'inventory_adjustment',
+    'inventory/adjustment-lines':'inventory_adjustment_line',
     'inventory/transfers':'stock_transfer',
     'inventory/transfer-lines':'stock_transfer_line',
     'warehouse/picks':'warehouse_pick',
@@ -2288,6 +2289,7 @@
       'purchasing/purchase-order-lines':{orderId:'order_id'},
       'purchasing/goods-receipts':{orderId:'order_id'},
       'inventory/transfer-lines':{transferId:'transfer_id'},
+      'inventory/adjustment-lines':{adjustmentId:'adjustment_id'},
       'inventory/valuation-layers':{movementId:'movement_id',productId:'product_id'},
       'payroll/run-lines':{runId:'run_id'},
       'finance/bank-statements':{bankAccountId:'bank_account_id'},
@@ -2305,6 +2307,7 @@
       sql+=' and '+numericFilters[filter]+'=$'+params.length;
     });
     var textFilters={
+      'inventory/adjustments':{kind:'kind'},
       'inventory/stock-movements':{refType:'ref_type'},
       'finance/gl-entries':{journalRef:'journal_ref'},
       'finance/journals':{docNo:'doc_no'},
@@ -2392,7 +2395,7 @@
   async function create(resource,payload){
     var result=await createInner(resource,payload);
     var entityId=result&&result.data&&(result.data.id!=null?result.data.id:null);
-    await recordDemoAudit(normalizeResource(resource), entityId, 'create');
+    if(normalizeResource(resource)!=='inventory/adjustments') await recordDemoAudit(normalizeResource(resource), entityId, 'create');
     return result;
   }
   async function createInner(resource,payload){
@@ -2490,11 +2493,17 @@
       return {data:serial,meta:{}};
     }
     if(key==='inventory/adjustments'){
-      var adjustment = await requireDemoDb().transaction(function(tx){
-        return state.runtime.commands.createInventoryAdjustmentWithin(
-          state.runtime.createOrm(tx), SCOPE, payload);
+      if(!userHasAnyPermission(['inventory.adjust'])) throw new Error('Permission denied');
+      var adjustment = await requireDemoDb().transaction(async function(tx){
+        var db=state.runtime.createOrm(tx);
+        var command=payload.kind==='count'
+          ?state.runtime.commands.createInventoryCountWithin
+          :state.runtime.commands.createInventoryAdjustmentWithin;
+        var result=await command(db,SCOPE,payload);
+        await state.runtime.commands.appendDemoAudit(db,SCOPE,state.activeUserId,key,result.id,'create',undefined,result);
+        return result;
       });
-      await refresh();
+      if(payload.kind!=='count') await refresh();
       return {data:adjustment,meta:{}};
     }
     if(key==='inventory/transfers'){
@@ -2881,7 +2890,7 @@
   }
   async function action(resource,id,name,payload){
     var result=await actionInner(resource,id,name,payload);
-    await recordDemoAudit(normalizeResource(resource), id, name);
+    if(normalizeResource(resource)!=='inventory/adjustments') await recordDemoAudit(normalizeResource(resource), id, name);
     return result;
   }
 
@@ -3134,13 +3143,19 @@
       await refresh();
       return {data:updatedProduct,meta:{}};
     }
-    if(key==='inventory/adjustments'&&name==='post'){
-      var posted = await requireDemoDb().transaction(function(tx){
-        return state.runtime.commands.postInventoryAdjustmentWithin(
-          state.runtime.createOrm(tx), SCOPE, Number(id));
+    if(key==='inventory/adjustments'&&(name==='post'||name==='save-count')){
+      if(!userHasAnyPermission(['inventory.adjust'])) throw new Error('Permission denied');
+      var adjustmentId=Number(id);
+      var result=await requireDemoDb().transaction(async function(tx){
+        var db=state.runtime.createOrm(tx);
+        var updated=name==='save-count'
+          ?await state.runtime.commands.saveInventoryCountWithin(db,SCOPE,adjustmentId,payload)
+          :await state.runtime.commands.postInventoryAdjustmentWithin(db,SCOPE,adjustmentId,payload?.expectedVersion);
+        await state.runtime.commands.appendDemoAudit(db,SCOPE,state.activeUserId,key,adjustmentId,name,undefined,updated);
+        return updated;
       });
-      await refresh();
-      return {data:posted,meta:{}};
+      if(name==='post') await refresh();
+      return {data:result,meta:{}};
     }
     if(key==='inventory/replenishment'&&name==='create-draft-orders'){
       if(!userHasAnyPermission(['purchasing.write'])) throw new Error('Permission denied');

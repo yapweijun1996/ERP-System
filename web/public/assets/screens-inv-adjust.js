@@ -22,7 +22,11 @@ SCREENS['new-stock-adjustment'] = async function(root){
   }));
   const STOCK=stockPage.data||[];
   if(!WH.length) throw new Error('No warehouse is configured for the active company.');
-  const REASONS=['Cycle count','Physical count','Damage / breakage','Write-off','Found stock','Revaluation'];
+  const REASONS=[
+    ['Cycle count','inv.cyclecount'],['Physical count','inv.adjustment.reason.physical'],
+    ['Damage / breakage','inv.adjustment.reason.damage'],['Write-off','inv.adjustment.reason.writeOff'],
+    ['Found stock','inv.adjustment.reason.found'],['Revaluation','inv.adjustment.reason.revaluation'],
+  ];
 
   const S={ date:TODAY, warehouseId:WH[0]&&WH[0].id, reason:'Cycle count', reference:'',
     lines:[] /* {sku,name,uom,sys,counted,cost} */ };
@@ -35,7 +39,6 @@ SCREENS['new-stock-adjustment'] = async function(root){
 
   // signed currency — money()/money0() strip the sign via Math.abs
   const sd=n=>(n<0?'−':n>0?'+':'')+money(Math.abs(n));
-  const sd0=n=>(n<0?'−':n>0?'+':'')+money0(Math.abs(n));
 
   function totals(){
     let upQty=0,downQty=0,value=0,lines=0;
@@ -45,7 +48,7 @@ SCREENS['new-stock-adjustment'] = async function(root){
 
   /* ---------------- lines ---------------- */
   function lineRows(){
-    if(!S.lines.length) return `<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:26px">No items yet — add an item above to begin counting.</td></tr>`;
+    if(!S.lines.length) return `<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:26px">${esc(t('inv.adjustment.empty'))}</td></tr>`;
     return S.lines.map((l,i)=>{
       const v=l.counted-l.sys, val=v*l.cost;
       const vcol=v>0?'var(--ok)':v<0?'var(--danger)':'var(--muted)';
@@ -56,21 +59,16 @@ SCREENS['new-stock-adjustment'] = async function(root){
         <td><input class="lineinput wCount" type="number" min="0" value="${l.counted}" style="width:88px;text-align:right"></td>
         <td class="tnum" style="color:${vcol};font-weight:600">${v>0?'+':''}${num(v)}</td>
         <td class="tnum" style="color:${vcol}">${v===0?money(0):sd(val)}</td>
-        <td style="text-align:center"><button class="iconbtn wDel" data-tip="Remove" style="width:28px;height:28px">${ic('trash')}</button></td></tr>`;
+        <td style="text-align:center"><button class="iconbtn wDel" aria-label="${esc(t('purchase.removeLine'))}" style="width:28px;height:28px">${ic('trash')}</button></td></tr>`;
     }).join('');
   }
   function totalsCard(){
-    const t=totals();
-    if(!t.valid) return `<div class="sectitle" style="margin-top:0;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);font-weight:700;margin-bottom:6px">Adjustment impact</div>
-      ${indicator({tone:'danger',icon:'warn',label:'Invalid counted quantity',value:'Fix input',sub:'Counted quantity must be zero or greater.'})}`;
-    const tone=t.value>0?'ok':t.value<0?'danger':'neutral';
-    const label=t.value>0?'Inventory increase':t.value<0?'Inventory decrease':'No net change';
-    return `<div class="sectitle" style="margin-top:0;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);font-weight:700;margin-bottom:6px">Adjustment impact</div>
-      <div class="sumrow"><span class="sk2">Lines changed</span><span class="sv tnum">${t.lines}</span></div>
-      <div class="sumrow"><span class="sk2">Units up</span><span class="sv tnum" style="color:var(--ok)">+${num(t.upQty)}</span></div>
-      <div class="sumrow"><span class="sk2">Units down</span><span class="sv tnum" style="color:var(--danger)">−${num(t.downQty)}</span></div>
-      <div class="sumrow total"><span class="sk2">Net value impact</span><span class="sv tnum" style="color:${t.value>0?'var(--ok)':t.value<0?'var(--danger)':'inherit'}">${t.value===0?money(0):sd(t.value)}</span></div>
-      <div style="margin-top:10px">${indicator({tone,icon: t.value<0?'warn':'checkc',label,value:money0(Math.abs(t.value)),sub: t.value===0?'Counted matches system — nothing to post.':`${t.value<0?'Debits':'Credits'} inventory variance (5800), ${t.value<0?'credits':'debits'} inventory (1400).`})}</div>`;
+    const total=totals();
+    if(!total.valid) return statePanel({icon:'warn',title:t('inv.adjustment.countInvalid')});
+    return `<div class="sumrow"><span class="sk2">${esc(t('inv.adjustment.lines'))}</span><span class="sv tnum">${total.lines}</span></div>
+      <div class="sumrow"><span class="sk2">${esc(t('inv.adjustment.up'))}</span><span class="sv tnum">+${num(total.upQty)}</span></div>
+      <div class="sumrow"><span class="sk2">${esc(t('inv.adjustment.down'))}</span><span class="sv tnum">−${num(total.downQty)}</span></div>
+      <div class="sumrow total"><span class="sk2">${esc(t('inv.adjustment.estimated'))}</span><span class="sv tnum">${sd(total.value)}</span></div>`;
   }
   function refreshLines(){ $('#wLines').innerHTML=lineRows(); $('#wImpact').innerHTML=totalsCard(); bindLines(); updateBar(); }
   function bindLines(){
@@ -78,7 +76,7 @@ SCREENS['new-stock-adjustment'] = async function(root){
       const i=+tr.dataset.i, l=S.lines[i];
       const c=tr.querySelector('.wCount');
       c.addEventListener('input',()=>{ const parsed=Number(c.value); l.invalid=!Number.isFinite(parsed)||parsed<0; l.counted=Number.isFinite(parsed)?parsed:0;
-        c.setCustomValidity(l.invalid?'Counted quantity must be zero or greater.':''); c.setAttribute('aria-invalid',l.invalid?'true':'false');
+        c.setCustomValidity(l.invalid?t('inv.adjustment.countInvalid'):''); c.setAttribute('aria-invalid',l.invalid?'true':'false');
         const v=l.counted-l.sys, val=v*l.cost, vcol=v>0?'var(--ok)':v<0?'var(--danger)':'var(--muted)';
         const cells=tr.querySelectorAll('td');
         cells[4].style.color=vcol; cells[4].textContent=(v>0?'+':'')+num(v);
@@ -92,55 +90,53 @@ SCREENS['new-stock-adjustment'] = async function(root){
   function bar(){
     const total=totals();
     const ok=total.valid&&total.lines>0;
-    const hint=!total.valid?'Fix invalid counted quantities before posting':ok?`${total.lines} line(s) changed · ${total.value===0?money0(0):sd0(total.value)} impact`:'Count at least one item to post an adjustment';
-    return `<div style="font-size:12.5px;color:var(--muted)" class="hideonsmall">${hint}</div>
-      <div class="grow"></div>
-      ${btn('Cancel',{cls:'soft',attrs:'id="wCancel"'})}
+    return `<div class="grow"></div>
+      ${btn(t('common.cancel'),{cls:'soft',attrs:'id="wCancel"'})}
       ${btn(t('quickCreate.postAdjustment'),{icon:'check',cls:'primary',sm:false,attrs:`id="wPost" ${ok?'':'disabled style="opacity:.5;pointer-events:none"'}`})}`;
   }
   function updateBar(){ const b=$('#wBar'); if(b){ b.innerHTML=bar(); wireBar(); } }
 
   /* ---------------- render ---------------- */
   function render(){
-    root.innerHTML=`<div class="content full"><section class="master" data-workflow-controls data-screen-label="New Stock Adjustment">
+    root.innerHTML=`<div class="content full"><section class="master" data-workflow-controls data-screen-label="${esc(t('route.new-stock-adjustment'))}">
       <div class="docwrap"><div class="docpage">
-        ${crumbs([DB.company.name,'Inventory','Stock Adjustment',{cur:'New'}])}
+        ${crumbs([DB.company.name,t('nav.inventory'),{label:t('inv.nav.movements'),route:'stock-movement'},{cur:t('quickCreate.new')}])}
         <div class="dochead">
           <div class="dh-row1">
-            <div><h1 class="dt">${ic('adjust')}New Stock Adjustment</h1>
-              <div style="color:var(--muted);font-size:13px;margin-top:4px">Draft · inventory count &amp; correction · ${esc(DB.company.name)}</div></div>
-            <div class="dactions">${cap('Draft','neutral')}</div>
+            <div><h1 class="dt">${ic('adjust')}${esc(t('route.new-stock-adjustment'))}</h1>
+              <div style="color:var(--muted);font-size:13px;margin-top:4px">${esc(DB.company.name)}</div></div>
+            <div class="dactions">${statusBadge('Draft')}</div>
           </div>
         </div>
 
         <div class="panel">
-          <div class="panel-h">${ic('receipt')}<h3>Adjustment details</h3></div>
+          <div class="panel-h">${ic('receipt')}<h3>${esc(t('inv.adjustment.details'))}</h3></div>
           <div class="panel-body">
             <div class="fldrow c3">
               <div class="fld"><span>${esc(t('quickCreate.warehouse'))}</span><select id="wWh">${WH.map(w=>`<option value="${w.id}" ${w.id===S.warehouseId?'selected':''}>${esc(w.code)} · ${esc(w.name)}</option>`).join('')}</select></div>
-              <div class="fld"><span>Adjustment date</span><input type="date" id="wDate" value="${S.date}"></div>
-              <div class="fld"><span>${esc(t('quickCreate.reason'))}</span><select id="wReason">${REASONS.map(r=>`<option ${r===S.reason?'selected':''}>${r}</option>`).join('')}</select></div>
+              <div class="fld"><span>${esc(t('inv.adjustment.date'))}</span><input type="date" id="wDate" value="${S.date}"></div>
+              <div class="fld"><span>${esc(t('quickCreate.reason'))}</span><select id="wReason">${REASONS.map(([reason,key])=>`<option value="${esc(reason)}" ${reason===S.reason?'selected':''}>${esc(t(key))}</option>`).join('')}</select></div>
             </div>
-            <div class="fld" style="margin-top:12px"><span>Reference / note</span><input id="wRef" value="${esc(S.reference)}" placeholder="e.g. Q2 cycle count — aisle A"></div>
+            <div class="fld" style="margin-top:12px"><span>${esc(t('inv.count.note'))}</span><input id="wRef" value="${esc(S.reference)}"></div>
           </div>
         </div>
 
         <div class="panel">
-          <div class="panel-h">${ic('box')}<h3>Add item</h3></div>
+          <div class="panel-h">${ic('box')}<h3>${esc(t('purchase.addItem'))}</h3></div>
           <div class="panel-body">
             <div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap">
-              <div class="fld" style="flex:1;min-width:260px"><span>Item</span>
+              <div class="fld" style="flex:1;min-width:260px"><span>${esc(t('inv.col.item'))}</span>
                 <input type="search" id="wPickSearch" class="select-filter" autocomplete="off" placeholder="${esc(t('quickCreate.searchItems'))}" aria-label="${esc(t('quickCreate.searchItems'))}">
-                <select id="wPick">${ITEMS.map(it=>`<option value="${it.sku}">${esc(it.sku)} · ${esc(it.name)} — here ${num(systemQty(it.id,S.warehouseId))} ${esc(it.uom)}</option>`).join('')}</select></div>
-              ${btn('Add to count',{icon:'plus',cls:'primary',attrs:'id="wAdd"'})}
+                <select id="wPick">${ITEMS.map(it=>`<option value="${it.sku}">${esc(it.sku)} · ${esc(it.name)} — ${esc(t('inv.count.system'))} ${num(systemQty(it.id,S.warehouseId))} ${esc(it.uom)}</option>`).join('')}</select></div>
+              ${btn(t('purchase.addLine'),{icon:'plus',cls:'primary',attrs:'id="wAdd"'})}
             </div>
           </div>
         </div>
 
         <div class="doclayout"><div class="docmain">
           <div class="panel">
-            <div class="panel-h">${ic('list')}<h3>Count sheet</h3><span style="margin-left:auto;font-size:12px;color:var(--muted)" id="wCount2">${S.lines.length} item${S.lines.length===1?'':'s'}</span></div>
-            <table class="lines"><thead><tr><th class="lineno">#</th><th class="l">Item</th><th>System</th><th>Counted</th><th>Variance</th><th>Value</th><th></th></tr></thead>
+            <div class="panel-h">${ic('list')}<h3>${esc(t('inv.count.quantities'))}</h3><span style="margin-left:auto;font-size:12px;color:var(--muted)" id="wCount2">${S.lines.length}</span></div>
+            <table class="lines"><thead><tr><th class="lineno">#</th><th class="l">${esc(t('inv.col.item'))}</th><th>${esc(t('inv.count.system'))}</th><th>${esc(t('inv.count.counted'))}</th><th>${esc(t('inv.count.difference'))}</th><th>${esc(t('inv.col.value'))}</th><th></th></tr></thead>
               <tbody id="wLines">${lineRows()}</tbody></table>
           </div>
         </div>
@@ -165,31 +161,29 @@ SCREENS['new-stock-adjustment'] = async function(root){
     bindSelectFilter($('#wPickSearch'),$('#wPick'),t('quickCreate.noMatches'));
     $('#wAdd').addEventListener('click',()=>{
       const sku=$('#wPick').value, it=ITEMS.find(x=>x.sku===sku); if(!it) return;
-      if(S.lines.find(l=>l.sku===sku)){ toast('Item already on the count sheet','info'); return; }
+      if(S.lines.find(l=>l.sku===sku)){ toast(t('inv.adjustment.duplicate'),'info'); return; }
       const here=systemQty(it.id,S.warehouseId);
       S.lines.push({productId:it.id,sku:it.sku,name:it.name,uom:it.uom,sys:here,counted:here,cost:it.cost,invalid:false});
-      $('#wCount2').textContent=`${S.lines.length} item${S.lines.length===1?'':'s'}`;
+      $('#wCount2').textContent=`${S.lines.length}`;
       refreshLines();
     });
   }
   function wireBar(){
     const cancel=$('#wCancel'); cancel&&cancel.addEventListener('click',()=>navigate('stock-movement'));
     const post=$('#wPost'); post&&post.addEventListener('click',()=>{
-      const t=totals();
-      if(!t.valid){ toast('Counted quantity must be zero or greater.','danger'); return; }
+      const total=totals();
+      if(!total.valid){ toast(t('inv.adjustment.countInvalid'),'danger'); return; }
       const periodStart=typeof workingPeriodStartDate==='function'?workingPeriodStartDate():S.date;
       const periodEnd=typeof workingPeriodEndDate==='function'?workingPeriodEndDate():S.date;
       if(S.date<periodStart||S.date>periodEnd){
-        toast(`Adjustment date must be within the selected open period (${periodStart} to ${periodEnd}).`,'danger');
+        toast(t('inv.adjustment.period',{start:periodStart,end:periodEnd}),'danger');
         return;
       }
       appModal({
         icon: 'adjust',
-        title: 'Post stock adjustment?',
-        body: `<p style="color:var(--muted);font-size:13.5px;margin:0 0 12px">Adjust <b>${t.lines}</b> item${t.lines===1?'':'s'} in <b>${esc(warehouseName())}</b>. Stock balances update immediately and a variance posting hits the GL.</p>
-          <div class="sumrow"><span class="sk2">Units up / down</span><span class="sv tnum"><span style="color:var(--ok)">+${num(t.upQty)}</span> / <span style="color:var(--danger)">−${num(t.downQty)}</span></span></div>
-          <div class="sumrow total"><span class="sk2">Net value impact</span><span class="sv tnum" style="color:${t.value>0?'var(--ok)':t.value<0?'var(--danger)':'inherit'}">${t.value===0?money(0):sd(t.value)}</span></div>`,
-        actions: `${btn('Cancel',{cls:'soft',attrs:'onclick="closeModal()"'})}${btn('Confirm & post',{icon:'check',cls:'primary',attrs:'data-post-adjustment'})}`,
+        title:t('inv.adjustment.confirm'),
+        body:`<p>${esc(t('inv.adjustment.confirmHint',{count:total.lines,warehouse:warehouseName()}))}</p>${totalsCard()}`,
+        actions: `${btn(t('common.cancel'),{cls:'soft',attrs:'onclick="closeModal()"'})}${btn(t('inv.count.apply'),{icon:'check',cls:'primary',attrs:'data-post-adjustment'})}`,
       });
       document.querySelector('[data-post-adjustment]').addEventListener('click',async event=>{
         const button=event.currentTarget;
@@ -214,9 +208,9 @@ SCREENS['new-stock-adjustment'] = async function(root){
           );
           closeModal();
           await navigate('stock-movement');
-          setTimeout(()=>toast(`Stock adjustment ${docNo} posted · ${t.lines} item${t.lines===1?'':'s'} · ${t.value===0?money0(0):sd0(t.value)}`,'ok'),180);
+          toast(t('inv.adjustment.posted',{number:docNo}),'ok');
         }catch(error){
-          toast(error&&error.message?error.message:t('common.operationFailed'),'danger');
+          toast(getLang()==='en'&&error?.message||t('common.operationFailed'),'danger');
         }finally{setActionBusy(button,false);}
       });
     });

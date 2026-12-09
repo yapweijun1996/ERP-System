@@ -123,8 +123,11 @@ async function findFifoSourceWithin(
   return layer;
 }
 
+type FifoBalances = Map<number, { qty: Decimal; value: Decimal }>;
+
 async function consumeFifoWithin(
   exec: DB, scope: Scope, productId: number, quantity: Decimal, valuation?: MovementValuation,
+  previewBalances?: FifoBalances,
 ) {
   const source = valuation?.purchaseReceipt
     ? await findFifoSourceWithin(exec, scope, productId, 'goods_receipt', valuation.purchaseReceipt)
@@ -148,15 +151,20 @@ async function consumeFifoWithin(
     }
     for (const layer of layers) {
       cursor = layer.id;
-      const available = new ValuationDecimal(layer.qty!);
-      const balance = new ValuationDecimal(layer.value!);
+      const preview = previewBalances?.get(layer.id);
+      const available = preview?.qty ?? new ValuationDecimal(layer.qty!);
+      if (available.isZero()) continue;
+      const balance = preview?.value ?? new ValuationDecimal(layer.value!);
       const used = ValuationDecimal.min(remaining, available);
       const cost = cents(balance.mul(used).div(available));
       remaining = remaining.minus(used);
       value = value.plus(cost);
-      if (!valuation?.preserveFifoLayers) {
+      const remainder = { qty: available.minus(used), value: balance.minus(cost) };
+      if (previewBalances) {
+        previewBalances.set(layer.id, remainder);
+      } else if (!valuation?.preserveFifoLayers) {
         await exec.update(stockValuationLayer).set({
-          remainingQty: available.minus(used).toFixed(4), remainingValue: balance.minus(cost).toFixed(2),
+          remainingQty: remainder.qty.toFixed(4), remainingValue: remainder.value.toFixed(2),
         }).where(and(layerScope(scope), eq(stockValuationLayer.id, layer.id)));
         slices.push({ sourceLayerId: layer.id, qty: used.toFixed(4), value: cost.toFixed(2) });
       }
@@ -164,6 +172,49 @@ async function consumeFifoWithin(
     }
   }
   return { value: value.neg(), slices };
+}
+
+// The caller holds the product lock. Apply the same movement order as posting.
+export async function previewStockValuesWithin(
+  exec: DB, scope: Scope, productId: number, initial: ValuationPosition, changes: string[],
+) {
+  const fifo = initial.method === 'fifo';
+  const balances: FifoBalances = new Map();
+  const values: Array<{ valueImpact: string; unitCost: string }> = [];
+  let position = initial;
+  let pendingQty = fifo && initial.needsOpening ? initial.qty : new ValuationDecimal(0);
+  let pendingValue = pendingQty.isZero() ? new ValuationDecimal(0) : initial.value;
+  for (const change of changes) {
+    const qty = new ValuationDecimal(change);
+    let value = stockValueChange(position, qty);
+    if (fifo && qty.lt(0)) {
+      const fromStored = ValuationDecimal.min(position.qty.minus(pendingQty), qty.neg());
+      value = fromStored.gt(0)
+        ? (await consumeFifoWithin(exec, scope, productId, fromStored, undefined, balances)).value
+        : new ValuationDecimal(0);
+      const fromPending = qty.neg().minus(fromStored);
+      if (fromPending.gt(0)) {
+        if (fromPending.gt(pendingQty)) throw new InventoryValuationError('FIFO valuation layers do not cover the stock issue');
+        const cost = cents(pendingValue.mul(fromPending).div(pendingQty));
+        pendingQty = pendingQty.minus(fromPending);
+        pendingValue = pendingValue.minus(cost);
+        value = value.minus(cost);
+      }
+    }
+    values.push({
+      valueImpact: value.toFixed(2),
+      unitCost: (qty.isZero() ? position.unitCost : value.div(qty)).toFixed(4),
+    });
+    const onHand = position.qty.plus(qty);
+    const balance = position.value.plus(value);
+    position = {
+      ...position, qty: onHand, value: balance,
+      unitCost: position.method === 'standard' ? position.standardCost
+        : onHand.gt(0) ? balance.div(onHand)
+        : position.method === 'average' ? position.unitCost.toDecimalPlaces(8) : position.standardCost,
+    };
+  }
+  return values;
 }
 
 async function returnFifoWithin(

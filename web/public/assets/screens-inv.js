@@ -9,6 +9,7 @@ const INVENTORY_SECTIONS = [
   { route:'stock-movement', labelKey:'inv.nav.movements', icon:'history' },
   { route:'inv-valuation', labelKey:'inv.nav.valuation', icon:'chart' },
   { route:'stock-transfers', labelKey:'route.stock-transfers', icon:'transfer' },
+  { route:'stock-counts', labelKey:'route.stock-counts', icon:'count' },
   { route:'replenishment', labelKey:'route.replenishment', icon:'reorder' },
 ];
 const INVENTORY_ALIAS = { 'new-item':'item-master', 'new-stock-adjustment':'stock-movement' };
@@ -231,7 +232,7 @@ SCREENS['stock-on-hand'] = async function(root){
       return `<div class="sectitle">${esc(t('common.warehouse'))}</div><div class="card">${positions||'—'}</div>
         <div class="sectitle">${esc(t('inv.tab.locations'))}</div><div class="card">${it.bins.length?it.bins.map(b=>`<div class="field"><span class="k mono">${esc(b[0])}</span><span class="v tnum">${num(b[1])} ${esc(it.uom)}</span></div>`).join(''):`<div style="color:var(--muted);font-size:13px">${esc(t('inv.nobins'))}</div>`}
         ${it.bins.length?`<div class="field" style="border-top:2px solid var(--border);margin-top:4px"><span class="k"><b>${esc(t('inv.totalbins'))}</b></span><span class="v tnum"><b>${num(sum)} ${esc(it.uom)}</b> ${sum===it.onHand?cap(t('inv.reconciled'),'ok'):cap(t('inv.mismatch'),'warn')}</span></div>`:''}</div>
-        <div style="margin-top:12px">${btn(t('route.stock-transfers'),{icon:'transfer',cls:'soft',attrs:'onclick="navigate(\'stock-transfers\')"'})} ${btn(t('inv.cyclecount'),{icon:'count',cls:'soft',attrs:'onclick="toast(\'Cycle count task created\',\'ok\')"'})}</div>`;
+        <div style="margin-top:12px">${btn(t('route.stock-transfers'),{icon:'transfer',cls:'soft',attrs:'onclick="navigate(\'stock-transfers\')"'})} ${btn(t('inv.cyclecount'),{icon:'count',cls:'soft',attrs:'onclick="navigate(\'stock-counts\')"'})}</div>`;
     }
     const events=itemMovements.slice().reverse().map(row=>({
       kind:row.qty<0?'sub':'add',

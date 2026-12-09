@@ -2805,3 +2805,4 @@ and rollout prerequisites.
 | TASK-292 | One-time retained Demo inventory opening balance reconciliation |
 | TASK-293 | Content-sized shared editor dialogs |
 | TASK-294 | Inventory and purchasing usability and localization |
+| TASK-295 | Audited warehouse stock counts and valued adjustments |

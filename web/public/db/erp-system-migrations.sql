@@ -14521,3 +14521,28 @@ DO $$ BEGIN
  ALTER TABLE "stock_valuation_layer" ADD CONSTRAINT "ck_stock_valuation_method" CHECK ("stock_valuation_layer"."costing_method" in ('standard', 'average', 'fifo'));
 EXCEPTION WHEN duplicate_object THEN null;
 END $$;
+
+-- 0126_inventory_stock_count
+ALTER TABLE "inventory_adjustment_line" ALTER COLUMN "counted_qty" DROP NOT NULL;
+--> statement-breakpoint
+
+ALTER TABLE "inventory_adjustment" ADD COLUMN IF NOT EXISTS "kind" text DEFAULT 'adjustment' NOT NULL;
+--> statement-breakpoint
+
+ALTER TABLE "inventory_adjustment" ADD COLUMN IF NOT EXISTS "bin_id" bigint;
+--> statement-breakpoint
+
+ALTER TABLE "inventory_adjustment_line" ADD COLUMN IF NOT EXISTS "bin_id" bigint;
+--> statement-breakpoint
+DO $$ BEGIN
+ ALTER TABLE "inventory_adjustment" ADD CONSTRAINT "inventory_adjustment_bin_id_warehouse_bin_id_fk" FOREIGN KEY ("bin_id") REFERENCES "public"."warehouse_bin"("id") ON DELETE no action ON UPDATE no action;
+EXCEPTION WHEN duplicate_object THEN null;
+END $$;
+--> statement-breakpoint
+DO $$ BEGIN
+ ALTER TABLE "inventory_adjustment_line" ADD CONSTRAINT "inventory_adjustment_line_bin_id_warehouse_bin_id_fk" FOREIGN KEY ("bin_id") REFERENCES "public"."warehouse_bin"("id") ON DELETE no action ON UPDATE no action;
+EXCEPTION WHEN duplicate_object THEN null;
+END $$;
+--> statement-breakpoint
+
+CREATE INDEX IF NOT EXISTS "idx_inventory_adjustment_kind" ON "inventory_adjustment" USING btree ("master_fn","company_fn","kind","id");

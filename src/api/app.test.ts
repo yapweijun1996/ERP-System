@@ -1619,6 +1619,47 @@ describe('production API security contract', () => {
     });
   });
 
+  it('persists a stock count through the authenticated inventory resources and replays its posting', async () => {
+    const [item] = await db.select({ id: product.id }).from(product).where(eq(product.sku, 'SG-WIDGET'));
+    const [location] = await db.insert(warehouse).values({
+      masterFn: 'M1', companyFn: 'C-SG', code: 'COUNT-API-WH', name: 'Count API Warehouse',
+    }).returning();
+    const cookies = await login(running.baseUrl);
+    const headers = { cookie: cookies.header, 'content-type': 'application/json', 'x-csrf-token': cookies.csrf };
+    const endpoint = `${running.baseUrl}/api/inventory`;
+    const created = await fetch(`${endpoint}/adjustments`, {
+      method: 'POST', headers, body: JSON.stringify({
+        kind: 'count', warehouseId: location.id, productId: item.id, docNo: 'COUNT-API',
+        adjustmentDate: '2026-06-30',
+      }),
+    });
+    expect(created.status).toBe(201);
+    const { data: count } = await created.json();
+    const listed = await fetch(`${endpoint}/adjustments?kind=count`, { headers });
+    expect(listed.status).toBe(200);
+    expect((await listed.json()).data).toMatchObject([{ id: count.id, kind: 'count' }]);
+    const listedLines = await fetch(`${endpoint}/adjustment-lines?adjustmentId=${count.id}`, { headers });
+    expect(listedLines.status).toBe(200);
+    const { data: [line] } = await listedLines.json();
+    expect(line).toMatchObject({ productId: item.id, systemQty: '0.0000', countedQty: null });
+    const action = (name: string, body: unknown) => fetch(`${endpoint}/adjustments/${count.id}/actions/${name}`, {
+      method: 'POST',
+      headers: { ...headers, 'idempotency-key': `count-api-${name}` },
+      body: JSON.stringify(body),
+    });
+    const preview = await action('save-count', { expectedVersion: count.version, lines: [{ id: line.id, countedQty: '1' }] });
+    expect(preview.status).toBe(200);
+    const { data: saved } = await preview.json();
+    const posted = await action('post', { expectedVersion: saved.version });
+    expect(posted.status).toBe(200);
+    expect((await posted.json()).data).toMatchObject({ status: 'posted', valueImpact: saved.valueImpact });
+    const replay = await action('post', { expectedVersion: saved.version });
+    expect(replay.headers.get('idempotency-replayed')).toBe('true');
+    const audit = await db.select().from(auditLog).where(eq(auditLog.entityId, String(count.id)));
+    expect(audit.filter(row => row.entity === 'inventory/adjustments').map(row => row.action))
+      .toEqual(['create', 'save-count', 'post']);
+  });
+
   it('creates and posts inventory adjustments and transfers with idempotent actions', async () => {
     const [item] = await db.select({ id: product.id }).from(product)
       .where(eq(product.sku, 'SG-WIDGET'));

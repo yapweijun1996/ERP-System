@@ -14,7 +14,7 @@ import {
   confirmDraftSalesOrderWithin,
 } from '../modules/sales/confirmOrder';
 import { decideSalesOrderWithin } from '../modules/sales/salesOrderApproval';
-import { postInventoryAdjustmentWithin } from '../modules/inventory/adjustment';
+import { postInventoryAdjustmentWithin, saveInventoryCountWithin } from '../modules/inventory/adjustment';
 import { completeStockTransferWithin } from '../modules/inventory/transfer';
 import {
   updateProductWithin,
@@ -508,12 +508,21 @@ const ACTIONS: Record<string, ActionDefinition> = {
         input.payload as unknown as Parameters<typeof createReplenishmentOrdersWithin>[2]);
     },
   },
+  'inventory/adjustments/save-count': {
+    permission: 'inventory.adjust',
+    idempotency: 'required',
+    audit: 'required',
+    execute(tx, scope, input) {
+      return saveInventoryCountWithin(tx, scope, input.resourceId,
+        input.payload as unknown as Parameters<typeof saveInventoryCountWithin>[3]);
+    },
+  },
   'inventory/adjustments/post': {
     permission: 'inventory.adjust',
     idempotency: 'required',
     audit: 'required',
     async execute(tx, scope, input) {
-      return postInventoryAdjustmentWithin(tx, scope, input.resourceId);
+      return postInventoryAdjustmentWithin(tx, scope, input.resourceId, input.payload.expectedVersion);
     },
   },
   'inventory/transfers/complete': {

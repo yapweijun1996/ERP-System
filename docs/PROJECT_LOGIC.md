@@ -2058,6 +2058,22 @@ on-hand item detail shows both warehouse and bin positions. On the first movemen
 for a warehouse balance with no location history, existing untracked quantity is
 assigned to its default bin. The new movement uses the selected bin.
 
+## Warehouse counts
+
+A warehouse count snapshots untracked stock by product and bin at creation.
+The operator can limit the scope to a bin or product and can count a selected
+product with zero system quantity. Retained warehouse balances without bin
+history appear in the default bin. The count register retains the session
+number, date, note, recorded quantities and signed differences.
+
+The server saves a versioned preview using the company costing rules. Losses
+consume the FIFO queue in the same order used at posting. Gains use the current
+unit cost after any losses for that product. Apply checks the snapshot, preview
+value and accounting period, then posts stock movements, valuation layers and
+the net adjustment between 1400 and 5800 in one transaction. The audit log
+captures creation, preview save and posting. See
+`src/modules/inventory/adjustment.ts` and `src/modules/inventory/valuation.ts`.
+
 ## Warehouse replenishment
 
 Each product and warehouse can have one rule with a minimum, a target maximum,

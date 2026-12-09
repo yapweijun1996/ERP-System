@@ -252,6 +252,8 @@ import {
 import { COMMERCIAL_MODULE_CATALOG } from '../../src/auth/moduleCatalog';
 import {
   createInventoryAdjustmentWithin,
+  createInventoryCountWithin,
+  saveInventoryCountWithin,
   postInventoryAdjustmentWithin,
   type CreateInventoryAdjustmentInput,
 } from '../../src/modules/inventory/adjustment';
@@ -1396,8 +1398,14 @@ export const erpDemoRuntime = Object.freeze({
     setInventoryCostingWithin(db: DemoOrm, scope: Scope, method: unknown) {
       return setInventoryCostingWithin(asDomainDb(db), scope, method);
     },
-    postInventoryAdjustmentWithin(db: DemoOrm, scope: Scope, adjustmentId: number) {
-      return postInventoryAdjustmentWithin(asDomainDb(db), scope, adjustmentId);
+    createInventoryCountWithin(db: DemoOrm, scope: Scope, input: Parameters<typeof createInventoryCountWithin>[2]) {
+      return createInventoryCountWithin(asDomainDb(db), scope, input);
+    },
+    saveInventoryCountWithin(db: DemoOrm, scope: Scope, id: number, input: Parameters<typeof saveInventoryCountWithin>[3]) {
+      return saveInventoryCountWithin(asDomainDb(db), scope, id, input);
+    },
+    postInventoryAdjustmentWithin(db: DemoOrm, scope: Scope, adjustmentId: number, expectedVersion?: unknown) {
+      return postInventoryAdjustmentWithin(asDomainDb(db), scope, adjustmentId, expectedVersion);
     },
     createStockTransferWithin(db: DemoOrm, scope: Scope, input: CreateStockTransferInput) {
       return createStockTransferWithin(asDomainDb(db), scope, input);

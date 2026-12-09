@@ -215,6 +215,8 @@ export const inventoryAdjustment = pgTable('inventory_adjustment', {
   id: bigint('id', { mode: 'number' }).generatedAlwaysAsIdentity().primaryKey(),
   ...tenant,
   docNo: text('doc_no').notNull(),
+  kind: text('kind').notNull().default('adjustment'),
+  binId: bigint('bin_id', { mode: 'number' }).references(() => warehouseBin.id),
   status: text('status').notNull().default('draft'), // draft | posted | cancelled
   version: integer('version').notNull().default(1),
   warehouseId: bigint('warehouse_id', { mode: 'number' }).notNull().references(() => warehouse.id),
@@ -225,6 +227,7 @@ export const inventoryAdjustment = pgTable('inventory_adjustment', {
   ...timestamps,
 }, (t) => [
   uniqueIndex('uq_inventory_adjustment_docno').on(t.masterFn, t.companyFn, t.docNo),
+  index('idx_inventory_adjustment_kind').on(t.masterFn, t.companyFn, t.kind, t.id),
   index('idx_inventory_adjustment_date').on(t.masterFn, t.companyFn, t.adjustmentDate, t.id),
 ]);
 
@@ -236,7 +239,8 @@ export const inventoryAdjustmentLine = pgTable('inventory_adjustment_line', {
   lineNo: integer('line_no').notNull(),
   productId: bigint('product_id', { mode: 'number' }).notNull().references(() => product.id),
   systemQty: numeric('system_qty', { precision: 18, scale: 4 }).notNull(),
-  countedQty: numeric('counted_qty', { precision: 18, scale: 4 }).notNull(),
+  binId: bigint('bin_id', { mode: 'number' }).references(() => warehouseBin.id),
+  countedQty: numeric('counted_qty', { precision: 18, scale: 4 }),
   varianceQty: numeric('variance_qty', { precision: 18, scale: 4 }).notNull(),
   unitCost: numeric('unit_cost', { precision: 18, scale: 4 }).notNull(),
   valueImpact: numeric('value_impact', { precision: 18, scale: 2 }).notNull(),

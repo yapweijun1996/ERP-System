@@ -4536,6 +4536,42 @@ export const DEMO_SCHEMA_LINEAGE = {
           "count": 29
         }
       }
+    },
+    {
+      "version": 126,
+      "tag": "0126_inventory_stock_count",
+      "sqlHash": "5ce1d6b6fb3fd042e1542e3775dc71a4aefe064aa91649ab099897e87319cf58",
+      "structuralHash": "fa3b03541cf21b61991365fb7a497f3ea9eaaa5df4cb40b64bebca8a4aeb9983",
+      "categories": {
+        "tables": {
+          "hash": "bfd623f34a3a3b38b03de2b09f244ae4f36d516b0e310be045e55a4efc8e5949",
+          "count": 274
+        },
+        "columns": {
+          "hash": "e388bb59692817dced587209accf8699f270eaf08342207e0d8cb61a9ebadb5c",
+          "count": 3759
+        },
+        "constraints": {
+          "hash": "c6c2277037517134217ce0c2e57bfcb5cf965e652abaeded823414f4e958955f",
+          "count": 4872
+        },
+        "indexes": {
+          "hash": "447bc233a745b5d39d1ca0f88563f57f4e897e032fc7b71143e91e813aae194c",
+          "count": 856
+        },
+        "sequences": {
+          "hash": "39f980e4ad9a0ea4f563e97b15ef9ecf984543cdf9b2edf9c857078f737e3ded",
+          "count": 252
+        },
+        "triggers": {
+          "hash": "fc967c1fc3d0d62df9ad4a362eec603491702d5a4fa3d38f95a988c851882f55",
+          "count": 68
+        },
+        "functions": {
+          "hash": "d3b4f75ac34fc6b4b6c821d8778203536fef3de7b7560e2aabfb2ee3fc965b1d",
+          "count": 29
+        }
+      }
     }
   ],
   "ownedTables": [
@@ -4846,8 +4882,8 @@ export const DEMO_SCHEMA_LINEAGE = {
     "prevent_tax_evidence_fact_change()"
   ],
   "assetHashes": {
-    "erp-system-schema.sql": "f88124ff863b11ed226a81361e80482bcba783a3841960088ee911ad1143bfeb",
-    "erp-system-migrations.sql": "12392f11fe2d60b31c3807302e92e67920f9958e80a4f91bb4067f6e13589931"
+    "erp-system-schema.sql": "20ae2e4a2e95bd07ce08c0bb4313bef1b32bef08ed10d4b244c9f16d89e216b3",
+    "erp-system-migrations.sql": "9c0e645a304b157f59a51b9bbdbb8cec26ee1bfafe0607325a3c4f042c268b5b"
   },
   "legacyRoleRepair": {
     "absentSinceVersion": 73,

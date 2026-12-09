@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'erp-system-pwa-v303';
+const CACHE_VERSION = 'erp-system-pwa-v304';
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 
@@ -102,6 +102,7 @@ const staticUrls = [
   './assets/screens-hr-new.js',
   './assets/screens-fin-pay.js',
   './assets/screens-inv-adjust.js',
+  './assets/screens-stock-count.js',
   './assets/screens-inv-new.js',
   './assets/screens-activity.js',
   './assets/screens-control-plane-canonical.js',

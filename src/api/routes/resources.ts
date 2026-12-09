@@ -42,6 +42,7 @@ import {
 } from '../../modules/sales/confirmOrder';
 import {
   InventoryAdjustmentValidationError,
+  InventoryCountConflictError,
   InventorySnapshotConflictError,
   InvalidInventoryAdjustmentStateError,
 } from '../../modules/inventory/adjustment';
@@ -770,6 +771,10 @@ export function createResourceRouter(db: DB): Router {
       }
       if (error instanceof PostingError) {
         apiError(res, 422, 'posting_failed', error.message);
+        return;
+      }
+      if (error instanceof InventoryCountConflictError) {
+        apiError(res, 409, error.code, error.message);
         return;
       }
       if (

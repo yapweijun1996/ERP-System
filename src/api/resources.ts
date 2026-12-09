@@ -32,6 +32,7 @@ import {
   inventoryLot,
   inventorySerial,
   inventoryAdjustment,
+  inventoryAdjustmentLine,
   inventoryReorderRule,
   purchaseOrder,
   purchaseOrderApproval,
@@ -250,8 +251,12 @@ const RESOURCE_DEFINITIONS: Record<string, ResourceDefinition> = {
   'inventory/adjustments': resource(inventoryAdjustment, 'inventory.read', {
     status: inventoryAdjustment.status,
     versionColumn: inventoryAdjustment.version,
-    allowedActions: ['post'],
+    allowedActions: ['save-count', 'post'],
     createPermission: 'inventory.adjust',
+    textFilters: { kind: inventoryAdjustment.kind },
+  }),
+  'inventory/adjustment-lines': resource(inventoryAdjustmentLine, 'inventory.read', {
+    numericFilters: { adjustmentId: inventoryAdjustmentLine.adjustmentId },
   }),
   'inventory/replenishment': {
     ...derivedResource(inventoryReorderRule, 'inventory.read', listReplenishmentWithin),

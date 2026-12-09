@@ -26,6 +26,13 @@ opening-equity journal for each affected Company and commits the repair with its
 completion marker. Existing journals and stock are retained, including prior
 opening journals from fresh Demo builds.
 
+TASK-293 and TASK-294 make shared editors content-sized, add compact mobile
+sheets, and improve inventory and purchasing loading, empty states, number
+alignment and localization. TASK-295 adds warehouse stock counts with optional
+bin and product filters, recorded quantities, exact cost previews, and audited
+atomic stock, valuation and GL posting. The count workflow supports untracked
+stock, including retained balances assigned to the default bin.
+
 Local verification covered 60 focused tests including the retained v121 upgrade,
 125 ordered migrations, PGlite/PostgreSQL 16 transaction parity, and Playwright at
 1440 and 375 px. The browser received 10 units, transferred 4, delivered 1,
