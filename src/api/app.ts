@@ -1,4 +1,6 @@
 import express, { type Express } from 'express';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { sql } from 'drizzle-orm';
@@ -58,6 +60,8 @@ import { createMcpRouter } from './routes/mcp';
 import type { McpAuthorizationAdapter } from './mcpAuthorization';
 import type { McpRateLimitPolicy } from './mcpRateLimit';
 import { createTenantModuleEntitlementGate } from './moduleEntitlement';
+import { PomeloVerifier } from '../auth/pomelo';
+import { createTenantPlacementResolver, type TenantPlacementResolver } from '../data/tenantPlacement';
 import {
   configureAuditAttributionStorage,
   runWithAuditAttribution,
@@ -99,6 +103,8 @@ export interface AppOptions {
   agentAllowedEgressHosts?: readonly string[];
   /** Server-owned Receipt assistant adapter; absent means the assistant is unavailable. */
   receiptAssistant?: ReceiptAssistantRouterOptions;
+  pomeloVerifier?: PomeloVerifier;
+  tenantPlacementResolver?: TenantPlacementResolver;
 }
 
 const CSRF_EXEMPT_PATHS = new Set([
@@ -106,6 +112,7 @@ const CSRF_EXEMPT_PATHS = new Set([
   '/api/auth/invitations/actions/accept',
   '/api/auth/password-reset/actions/request',
   '/api/auth/password-reset/actions/confirm',
+  '/api/auth/pomelo/session',
   '/api/setup/actions/complete',
   '/api/setup/platform-superadmin/actions/complete',
   // Agent calls use their own bearer issuer and never use browser CSRF state.
@@ -127,6 +134,14 @@ function platformSessionToken(req: express.Request): string | undefined {
 export function createApp(db: DB, options: AppOptions = {}): Express {
   ensureAuditAttributionStorage();
   const app = express();
+  if (process.env.ERP_SERVE_WEB === '1') {
+    const webDist = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../web/dist');
+    app.use((req, res, next) => {
+      res.setHeader('Content-Security-Policy', "frame-ancestors 'self' https://os.pomelostem.com");
+      next();
+    });
+    app.use(express.static(webDist, { index: 'index.html', maxAge: '1h' }));
+  }
   const releaseRevision = options.revision?.trim() || 'unknown';
   if (options.trustProxy) app.set('trust proxy', 1);
   app.use((req, res, next) => {
@@ -258,6 +273,8 @@ export function createApp(db: DB, options: AppOptions = {}): Express {
   app.use('/api/auth', createAuthRouter(db, {
     secureCookies: options.secureCookies ?? false,
     lifecycle,
+    pomeloVerifier: options.pomeloVerifier ?? new PomeloVerifier(),
+    tenantPlacementResolver: options.tenantPlacementResolver ?? createTenantPlacementResolver(),
   }));
 
   app.use('/api/platform', createPlatformRouter(db, {
@@ -345,7 +362,11 @@ export function createApp(db: DB, options: AppOptions = {}): Express {
 
   app.use('/api', createResourceRouter(db));
 
-  app.use((_req, res) => {
+  app.use((req, res) => {
+    if (process.env.ERP_SERVE_WEB === '1' && !req.path.startsWith('/api/')) {
+      res.sendFile(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../web/dist/index.html'));
+      return;
+    }
     apiError(res, 404, 'route_not_found', 'API route not found.');
   });
 

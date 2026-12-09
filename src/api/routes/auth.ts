@@ -54,10 +54,14 @@ import { hashOpaqueToken } from '../../auth/tokenCrypto';
 import { appendAudit } from '../audit';
 import { apiError, context, requireSession } from '../http';
 import { withTenantTransaction } from '../../data/tenantTransaction';
+import { PomeloVerifier, bearerToken, pomeloRoleTemplate } from '../../auth/pomelo';
+import type { TenantPlacementResolver } from '../../data/tenantPlacement';
 
 export interface AuthRouterOptions {
   secureCookies: boolean;
   lifecycle?: LifecycleOptions;
+  pomeloVerifier?: PomeloVerifier;
+  tenantPlacementResolver?: TenantPlacementResolver;
 }
 
 function clientIp(req: Request): string {
@@ -84,6 +88,51 @@ export function createAuthRouter(db: DB, options: AuthRouterOptions): Router {
     secure: options.secureCookies,
     path: '/',
   };
+
+  router.post('/pomelo/session', async (req, res) => {
+    if (process.env.ERP_AUTH_MODE !== 'pomelo') {
+      apiError(res, 404, 'route_not_found', 'Pomelo authentication is disabled.');
+      return;
+    }
+    const token = bearerToken(req.header('authorization'));
+    if (!token || !options.pomeloVerifier || !options.tenantPlacementResolver) {
+      apiError(res, 401, 'pomelo_auth_required', 'A Pomelo access token is required.');
+      return;
+    }
+    try {
+      const identity = await options.pomeloVerifier.verify(token);
+      const placement = await options.tenantPlacementResolver.resolveTenantPlacement(identity.company_id);
+      if (placement.state !== 'active') {
+        apiError(res, 409, 'tenant_unavailable', placement.state === 'provisioning' ? 'This workspace is being prepared.' : 'This workspace is suspended.');
+        return;
+      }
+      const companyId = identity.company_id;
+      const [user] = await db.select({
+        userId: appUser.userId, masterFn: appUser.masterFn, username: appUser.username,
+        email: appUser.email, fullName: appUser.fullName, accountState: appUser.accountState,
+        passwordChangeRequired: appUser.passwordChangeRequired,
+      }).from(appUser).innerJoin(company, eq(company.masterFn, appUser.masterFn))
+        .where(and(eq(company.companyFn, companyId), eq(appUser.username, `pomelo_${identity.sub}`), eq(appUser.identityKind, 'human'))).limit(1);
+      if (!user) {
+        apiError(res, 409, 'tenant_unprovisioned', 'This workspace is being prepared.');
+        return;
+      }
+      const created = await createSession(db, {
+        userId: user.userId, masterFn: user.masterFn, activeCompanyFn: companyId,
+        tenantKey: placement.database, username: user.username, email: user.email,
+        fullName: user.fullName, accountState: user.accountState as 'preactivated' | 'active' | 'offboarded',
+        passwordChangeRequired: user.passwordChangeRequired, userAgent: req.header('user-agent'),
+      });
+      res.cookie(SESSION_COOKIE, created.sessionId, { ...cookieCommon, httpOnly: true, maxAge: DEFAULT_ABSOLUTE_TTL_MS });
+      res.cookie(CSRF_COOKIE, created.csrfToken, { ...cookieCommon, httpOnly: false, maxAge: DEFAULT_ABSOLUTE_TTL_MS });
+      res.json({ userId: user.userId, username: user.username, fullName: user.fullName, activeCompanyFn: companyId, role: pomeloRoleTemplate(identity.role) });
+    } catch (error) {
+      if (error instanceof Error && 'status' in error && (error as { status: number }).status === 401) {
+        apiError(res, 401, 'pomelo_auth_invalid', error.message); return;
+      }
+      throw error;
+    }
+  });
 
   function handleLifecycleError(res: import('express').Response, error: unknown): void {
     if (error instanceof AuthLifecycleError) {
