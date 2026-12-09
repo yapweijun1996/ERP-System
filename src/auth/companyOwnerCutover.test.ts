@@ -87,14 +87,21 @@ describe('Company Owner cutover', () => {
       companyFn: 'C-SG',
       roleId: ownerRole.roleId,
     });
-    await db.insert(userCompanyRole).values({
+    const [ownerAssignment] = await db.insert(userCompanyRole).values({
       userId: ownerOnly.userId,
       companyFn: 'C-SG',
       roleId: ownerRole.roleId,
       assignedByUserId: admin.userId,
       assignmentSource: 'onboarding',
-    });
+    }).returning({ assignmentId: userCompanyRole.assignmentId });
     const ownerSession = sessionFor(ownerOnly);
+    expect(await isCompanyOwnerSession(db, ownerSession)).toBe(false);
+    expect(await hasPermission(db, ownerSession, 'inventory.read')).toBe(false);
+
+    // Setup records the new owner's ID as the actor for this onboarding row.
+    await db.update(userCompanyRole).set({ assignedByUserId: ownerOnly.userId })
+      .where(eq(userCompanyRole.assignmentId, ownerAssignment.assignmentId));
+    expect(await isCompanyOwnerSession(db, ownerSession)).toBe(true);
     expect(await hasPermission(db, ownerSession, 'inventory.read')).toBe(true);
     expect(await hasPermission(
       db,

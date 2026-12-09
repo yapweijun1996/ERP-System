@@ -21,6 +21,14 @@ const canonical=readFileSync(root+'web/public/db/erp-system-schema.sql','utf8');
 const latestMigration=JSON.parse(readFileSync(root+'drizzle/meta/_journal.json','utf8')).entries.at(-1);
 const lineage=JSON.parse(readFileSync(root+'src/demo/schemaLineage.generated.ts','utf8').split('export const DEMO_SCHEMA_LINEAGE = ')[1].split(' as const;')[0]);
 const hrIdentity=lineage.identities.find(identity=>identity.version===118);
+// These disposable fixtures start with today's schema. Remove the two tables
+// introduced after Profile119 before reconstructing a retained v118 database.
+const restoreVersion118Sql = `
+  drop table feedback_reference;
+  drop table pomelo_session;
+  delete from "_erp_demo_migration" where version > 118;
+  insert into "_erp_demo_migration" (version) values (118) on conflict (version) do nothing;
+`;
 const prior=new PGlite();
 let priorChecks=[];
 try{
@@ -71,32 +79,40 @@ try{
   await page.evaluate(async()=>ErpSystemData.db.exec('drop index uq_role_master_name'));
   // Reproduce the actual d29 source path: full canonical119 metadata with the
   // historical118 marker and the canonical HR118 identity. Profile values remain.
-  await page.evaluate(async hr=>{
+  await page.evaluate(async ({ hr, restoreSql }) => {
     const db=ErpSystemData.db;
-    await db.exec('delete from "_erp_demo_schema_identity";delete from "_erp_demo_migration" where version>118;insert into "_erp_demo_migration"(version) values(118) on conflict(version) do nothing');
+    await db.exec(restoreSql);
+    await db.exec('delete from "_erp_demo_schema_identity"');
     await db.query('insert into "_erp_demo_schema_identity"(version,tag,sql_hash) values(118,$1,$2)',[hr.tag,hr.sqlHash]);
-  },hrIdentity);
+  }, { hr: hrIdentity, restoreSql: restoreVersion118Sql });
   await page.reload({waitUntil:'domcontentloaded'});
   await ready();
   assert.deepEqual(await preservation(),before);
   // Reconstruct the exact source-backed historical117+CompanyProfile118 metadata
   // in this disposable context, retaining every fictional Profile value/version.
   // Its source identification does not establish a real owner's stored lineage.
-  await page.evaluate(async checks=>{
+  await page.evaluate(async ({ checks, restoreSql }) => {
     const db=ErpSystemData.db;
-    await db.exec('alter table employee drop column business_unit_id;alter table employee drop column position_id;alter table employee drop column organization_version;drop table hr_business_unit;drop table hr_position;drop table "_erp_demo_schema_identity";delete from "_erp_demo_migration" where version>118;insert into "_erp_demo_migration"(version) values(118) on conflict(version) do nothing;create unique index uq_role_master_name on role(master_fn,name);');
+    await db.exec(restoreSql);
+    await db.exec('alter table employee drop column business_unit_id;alter table employee drop column position_id;alter table employee drop column organization_version;drop table hr_business_unit;drop table hr_position;drop table "_erp_demo_schema_identity";create unique index uq_role_master_name on role(master_fn,name);');
     for(const check of checks)await db.exec('alter table "'+check.table_name+'" drop constraint "'+check.name+'";alter table "'+check.table_name+'" add constraint "'+check.name+'" '+check.definition+';');
-  },priorChecks);
+  }, { checks: priorChecks, restoreSql: restoreVersion118Sql });
   const historicalBefore=await preservation();
   await page.reload({waitUntil:'domcontentloaded'});
   await ready();
   assert.deepEqual(await preservation(),historicalBefore);
   const repaired=await page.evaluate(async()=>({
     identities:(await ErpSystemData.db.query('select version,tag from "_erp_demo_schema_identity" order by version')).rows,
+    marker: (await ErpSystemData.db.query('select max(version)::int as version from "_erp_demo_migration"')).rows[0].version,
     hrTables:(await ErpSystemData.db.query("select table_name from information_schema.tables where table_schema='public' and table_name in ('hr_business_unit','hr_position') order by table_name")).rows.map(row=>row.table_name),
     moduleCount:ErpSystemData.setupModuleCatalog().length,
   }));
-  assert.deepEqual(repaired.identities,[{version:118,tag:'0118_classy_ronan'},{version:119,tag:'0119_company_profile'}]);
+  assert.deepEqual(repaired.identities, [
+    { version: 118, tag: '0118_classy_ronan' },
+    { version: 119, tag: '0119_company_profile' },
+    { version: latestMigration.idx, tag: latestMigration.tag },
+  ]);
+  assert.equal(repaired.marker, latestMigration.idx);
   assert.deepEqual(repaired.hrTables,['hr_business_unit','hr_position']);
   assert(repaired.moduleCount>0);
   const denied=await page.evaluate(async()=>{try{await ErpSystemData.openShowcase();return false;}catch{return localStorage.getItem('aria-demo-auth')===null;}});
@@ -112,11 +128,12 @@ try{
   barePage.on('console',message=>{if(message.type()==='error')bareErrors.push(message.text());});
   await barePage.goto(url,{waitUntil:'domcontentloaded'});await ready(barePage);
   const bareBefore=await preservation(barePage);assert.deepEqual(bareBefore.profiles,[]);
-  await barePage.evaluate(async checks=>{
+  await barePage.evaluate(async ({ checks, restoreSql }) => {
     const db=ErpSystemData.db;
-    await db.exec('alter table employee drop column business_unit_id;alter table employee drop column position_id;alter table employee drop column organization_version;drop table hr_business_unit;drop table hr_position;drop table company_profile;drop table "_erp_demo_schema_identity";delete from "_erp_demo_migration" where version>118;insert into "_erp_demo_migration"(version) values(118) on conflict(version) do nothing;');
+    await db.exec(restoreSql);
+    await db.exec('alter table employee drop column business_unit_id;alter table employee drop column position_id;alter table employee drop column organization_version;drop table hr_business_unit;drop table hr_position;drop table company_profile;drop table "_erp_demo_schema_identity";');
     for(const check of checks)await db.exec('alter table "'+check.table_name+'" drop constraint "'+check.name+'";alter table "'+check.table_name+'" add constraint "'+check.name+'" '+check.definition+';');
-  },priorChecks);
+  }, { checks: priorChecks, restoreSql: restoreVersion118Sql });
   await barePage.reload({waitUntil:'domcontentloaded'});await ready(barePage);
   assert.deepEqual(await preservation(barePage),bareBefore);assert.deepEqual(bareErrors,[]);
   await bareContext.close();

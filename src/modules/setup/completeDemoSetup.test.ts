@@ -17,6 +17,7 @@ import { isModuleEnabled } from '../../auth/moduleAccess';
 import {
   completeDemoSetup,
   DemoSetupError,
+  getDemoPomeloCompanyIdWithin,
 } from './completeDemoSetup';
 
 const PASSWORD_HASH = `pbkdf2$100000$${'ab'.repeat(16)}$${'cd'.repeat(32)}`;
@@ -95,6 +96,7 @@ describe('completeDemoSetup', () => {
     await expect(completeDemoSetup(db, {
       masterFn: 'M1',
       organizationCode: 'ACME',
+      pomeloCompanyId: 'pomelo-company',
       companyFn: 'C-SG',
       companyName: 'Duplicate company',
       country: 'SG',
@@ -106,8 +108,41 @@ describe('completeDemoSetup', () => {
     })).rejects.toThrow();
 
     expect(await db.select().from(appUser)).toHaveLength(usersBefore.length);
+    await expect(getDemoPomeloCompanyIdWithin(db, 'M1')).resolves.toBeNull();
     expect(await db.select().from(appUser)
       .where(eq(appUser.email, 'rollback@example.test'))).toHaveLength(0);
+  });
+
+  it('links the organization atomically and keeps the showcase identity out of it', async () => {
+    const db = await freshDb();
+    await seedDemo(db);
+    const input = {
+      masterFn: 'M1',
+      masterName: 'Pomelo STEM Pte Ltd',
+      organizationCode: 'POMELOSTEMPTELTD',
+      pomeloCompanyId: 'pomelo-company',
+      companyFn: 'C-MY-POMELO',
+      companyName: 'Pomelo STEM Pte Ltd',
+      country: 'MY' as const,
+      adminName: 'Local Admin',
+      adminUsername: 'admin',
+      adminEmail: 'admin@acme.co',
+      adminPasswordHash: PASSWORD_HASH,
+    };
+
+    await expect(completeDemoSetup(db, input)).rejects.toThrow('Username admin');
+    await expect(getDemoPomeloCompanyIdWithin(db, 'M1')).resolves.toBeNull();
+    await completeDemoSetup(db, {
+      ...input, adminUsername: 'admin.pomelo', adminEmail: 'admin@pomelo.example',
+    });
+    await expect(getDemoPomeloCompanyIdWithin(db, 'M1')).resolves.toBe('pomelo-company');
+    await expect(completeDemoSetup(db, {
+      ...input, pomeloCompanyId: 'other-company', companyFn: 'C-OTHER', organizationCode: 'OTHER',
+    })).rejects.toThrow('already linked to a Pomelo company');
+    expect(await db.select({ name: master.name, loginCode: master.loginCode })
+      .from(master).where(eq(master.masterFn, 'M1'))).toEqual([{
+      name: 'Pomelo STEM Pte Ltd', loginCode: 'POMELOSTEMPTELTD',
+    }]);
   });
 
   it('rejects username and email collisions before changing the seeded master', async () => {

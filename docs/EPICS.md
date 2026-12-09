@@ -2798,6 +2798,6 @@ and rollout prerequisites.
 
 | Task | Scope |
 | --- | --- |
-| TASK-285 | Per-company costing, stock valuation layers and GL reconciliation |
-| TASK-286 | Warehouse selection, transfers and location-level on-hand |
-| TASK-287 | Warehouse reorder rules and grouped draft purchase orders |
+| TASK-288 | Per-company costing, stock valuation layers and GL reconciliation |
+| TASK-289 | Warehouse selection, transfers and location-level on-hand |
+| TASK-290 | Warehouse reorder rules and grouped draft purchase orders |

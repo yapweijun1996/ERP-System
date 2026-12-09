@@ -67,6 +67,13 @@ function isDemoSignedIn(){
   const s=demoAuthSession();
   return !!(s&&s.signedIn);
 }
+function demoPomeloSetupBlock(){
+  const adapter=window.ErpSystemDemo;
+  const block=adapter?.getPomeloSetupBlock?.();
+  if(block&&adapter.demoOneClickAvailable
+    &&demoAuthSession()?.showcasePomeloCompanyId===(window.PomeloSession.getAccount()?.company_id||null)) return '';
+  return block||'';
+}
 function wireAuthPasswordToggle(root,inputId,toggleId){
   const input=root?.querySelector(`#${inputId}`);
   const toggle=root?.querySelector(`#${toggleId}`);
@@ -252,7 +259,14 @@ function wirePomeloUi(){
   document.addEventListener('click',event=>{
     if(menu.classList.contains('show')&&!menu.contains(event.target)) closeAllPops();
   });
-  window.addEventListener(session.SESSION_EVENT,syncPomeloUi);
+  window.addEventListener(session.SESSION_EVENT,()=>{
+    syncPomeloUi();
+    if(window.refreshPomeloSetupWizard?.()) return;
+    if(demoAuthShellRendered&&demoPomeloSetupBlock()){
+      setAuthShell(true);
+      location.reload();
+    }
+  });
   window.addEventListener('erp:localechange',syncPomeloUi);
   syncPomeloUi();
   void session.initialize().then(error=>{
@@ -533,7 +547,7 @@ async function signOutDemo(){
 }
 
 function isTenantControlAdmin(){
-  return userHasAnyPermission('admin.master.read');
+  return !window.ErpSystemDemo?.getPomeloSetupBlock?.()&&userHasAnyPermission('admin.master.read');
 }
 function moduleControlItems(){
   return DB.nav.flatMap(g=>g.items.map(m=>({
@@ -773,6 +787,7 @@ function productFeedbackEnabled(){
 }
 function routeCapabilityAllowed(route){
   if(route==='product-cases'&&productFeedbackEnabled()) return false;
+  if(route==='master-control') return isTenantControlAdmin();
   const actionPermission=ROUTE_ACTION_PERMISSION[route];
   if(actionPermission&&!userHasAnyPermission(actionPermission)) return false;
   if(route==='team-calendar'){
@@ -916,7 +931,8 @@ function ensureUserSwitcherMenuItem(){
   firstSection.appendChild(btnEl);
 }
 function openUserSwitcher(){
-  const users=(DB.erpSystem&&DB.erpSystem.users)||[];
+  const adapter=window.ErpSystemDemo;
+  const users=(DB.erpSystem?.users||[]).filter(user=>adapter?.canUseDemoWorkspace?.(user.email)!==false);
   const ordered=[...users].sort((a,b)=>Number(!!b.is_company_owner)-Number(!!a.is_company_owner)
     ||String(a.full_name||a.email).localeCompare(String(b.full_name||b.email)));
   const rows=ordered.map(u=>{
@@ -2465,7 +2481,8 @@ function buildCompanyMenu(){
   const allowedFns=new Set((DB.user&&DB.user.companyFns)||[]);
   const companies=isTenantControlAdmin()?allCompanies:allCompanies.filter(c=>allowedFns.has(c.company_fn||c.companyFn));
   const activeFn=DB.erpSystem && DB.erpSystem.scope && DB.erpSystem.scope.companyFn;
-  const masterName=(DB.erpSystem && DB.erpSystem.master && DB.erpSystem.master.name) || DB.company.name;
+  const masterName=window.ErpSystemDemo?.getPomeloSetupBlock?.()
+    ?DB.company.name:DB.erpSystem?.master?.name||DB.company.name;
   const head=`<div class="menu-head">${esc(masterName)}</div>`;
   /* demo adapter's raw SQL rows use snake_case (company_fn); the api adapter's
      JSON (Drizzle/Express) uses camelCase (companyFn) — support both so this one
@@ -2694,8 +2711,17 @@ async function boot(){
   }
   const needsWizard = (ed && typeof ed.needsSetup==='function') ? await ed.needsSetup()
     : (typeof needsSetupWizard==='function' && needsSetupWizard());
+  let signInError='';
+  if(!apiMode&&document.querySelector('meta[name="erp-host"]')?.content!=='github-pages'
+    &&(window.PomeloSession.signInOpen||window.PomeloSession.isSignedIn()||new URLSearchParams(location.search).get('host')==='os')){
+    signInError=await window.PomeloSession.initialize();
+  }
+  if(!apiMode&&demoPomeloSetupBlock()){
+    renderSetupWizard({boundWorkspace:true});
+    return;
+  }
   if(needsWizard){
-    renderSetupWizard();
+    renderSetupWizard({signInError});
     return;
   }
   // A retained local signed-in flag never authorizes a failed fallback workspace.

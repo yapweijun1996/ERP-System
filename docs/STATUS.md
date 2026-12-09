@@ -1,16 +1,16 @@
 # Project Status — reviewed 2026-09-29
 
-EPIC-071 / TASK-285 adds a scoped perpetual inventory valuation ledger and an
+EPIC-071 / TASK-288 adds a scoped perpetual inventory valuation ledger and an
 on-hand valuation report by product and warehouse. New receipts and deliveries
 post their balanced inventory journals in the stock transaction. Supplier invoices
 clear GRNI for valued receipts. The reconciliation explicitly reports historical
 differences on retained Demo databases.
 
-TASK-286 adds persisted PO/SO warehouse selection, warehouse and location
+TASK-289 adds persisted PO/SO warehouse selection, warehouse and location
 creation, and a transfer register. Existing receipt and confirmation workflows
 default to the document warehouse, with the Company default as a fallback.
 
-TASK-287 adds per-warehouse reorder rules and a replenishment register. The
+TASK-290 adds per-warehouse reorder rules and a replenishment register. The
 batch command rechecks available and incoming quantities and saves stock-neutral
 draft POs by supplier and destination, ready for the existing approval process.
 The Demo pack includes four rules across Singapore and Malaysia.

@@ -27,6 +27,27 @@ Until then, the sign-in surfaces show a localized disabled label. The OS bridge
 can still supply an authorized token, and mock mode enables the sign-in entry
 for local UI checks. The mock company displays 25,000 points.
 
+## First-run browser setup
+
+When standalone sign-in is open, first-run setup offers Pomelo sign-in first
+and keeps the local sample as a secondary action. An existing Pomelo session,
+including a valid OS bridge session, opens the editable company confirmation
+directly. Signed-out builds with standalone sign-in closed and the GitHub
+Pages build retain the original wizard.
+
+The organization and its first company default to `company_name` from
+`/apps/api/v1/me`. The login code comes from `company_slug` when usable,
+otherwise from the name, using up to 32 uppercase ASCII letters and digits.
+A name without ASCII letters or digits falls back to `CO` followed by the
+first six characters of `company_id`, filtered to the same character set.
+Company localization follows a supported `company_country` or infers it from
+`company_currency`. Malaysia/MYR is the default and Singapore/SGD is also
+supported. Setup leaves the administrator email and password for the user to
+enter. The local organization retains its Pomelo company ID. When a different
+Pomelo company signs in, ERP shows the company mismatch and offers the sample.
+
+## OAuth session
+
 Standalone sign-in uses authorization code with PKCE S256 and validates
 `state` before exchanging a code. The callback is the current origin plus the
 configured base path. The resource is `{issuer}/apps/erp` and the scopes are
@@ -45,7 +66,8 @@ An iframe with `?host=os` starts Bridge v1 when its parent referrer origin is
 `hello` message with app ID and contract version to that exact origin. It
 accepts `welcome` and the transferred MessagePort only from that parent and
 origin. Over the port, ERP uses `token.get` for the access token and
-`window.set` for the title. The bridge token stays in memory and is checked
+`window.set` for the title. An active bridge token takes precedence over a
+standalone token. The bridge token stays in memory and is checked
 against the issuer's account endpoint. Signing out of ERP's Pomelo control stops
 its use of the OS token for that window. The OS retains its own session.
 Use the Vite development server for a local OS shell. The Cloud Run framing

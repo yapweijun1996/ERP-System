@@ -519,7 +519,8 @@
     function w(a){ return a + ".master_fn='" + SCOPE.masterFn + "'"; }
     function wc(a){ return w(a) + " and " + a + ".company_fn='" + SCOPE.companyFn + "'"; }
 
-    var master = (await rows("select master_fn, name from master order by master_fn limit 1"))[0];
+    var master = (await db.query('select master_fn, name, login_code from master where master_fn=$1',[SCOPE.masterFn])).rows[0];
+    if(master) master.pomelo_company_id=await state.runtime.commands.getDemoPomeloCompanyIdWithin(state.runtime.createOrm(db),SCOPE.masterFn);
     var companies = await rows(
       "select company_fn, master_fn, name, country, currency, tax_regime, locale, time_zone " +
       "from company where " + w('company') + " order by company_fn");
@@ -1665,12 +1666,20 @@
     var companyFn = 'C-' + slug + '-' + Date.now().toString(36).toUpperCase();
 
     var result = await state.db.transaction(async function(tx){
+      var pomeloCompanyId;
+      if(input.pomeloCompanyId){
+        pomeloCompanyId=window.PomeloSession.getAccount()?.company_id;
+        if(pomeloCompanyId!==input.pomeloCompanyId){
+          throw Object.assign(new Error('The Pomelo company changed during setup.'),{code:'pomelo_setup_company_changed'});
+        }
+      }
       return state.runtime.commands.completeDemoSetupWithin(
         state.runtime.createOrm(tx),
         {
           masterFn: SCOPE.masterFn,
           masterName: masterName,
           organizationCode: organizationCode,
+          pomeloCompanyId: pomeloCompanyId,
           companyFn: companyFn,
           companyName: companyName,
           country: country,
@@ -1691,6 +1700,9 @@
       try{
         localStorage.setItem('aria-active-company-fn',result.companyFn);
         localStorage.setItem('aria-active-user-email',adminEmail);
+        if(input.pomeloCompanyId && input.pomeloCompanyId===window.PomeloSession.getAccount()?.company_id){
+          setDemoSession(adminEmail);
+        }
       }catch{}
     }
     await refresh();
@@ -1798,14 +1810,32 @@
      showcase personas. User-created staff identities use the same PBKDF2
      password authentication as production; accounts are usable on creation. */
   async function needsSetup(){
+    if(DB.erpSystem?.master?.pomelo_company_id) return false;
     return (typeof needsSetupWizard === 'function') ? needsSetupWizard() : false;
   }
   async function isSignedIn(){
     return (typeof isDemoSignedIn === 'function') ? isDemoSignedIn() : false;
   }
+  function setDemoSession(email, showcasePomeloCompanyId){
+    localStorage.removeItem(DEMO_IMPERSONATOR_KEY);
+    localStorage.setItem('aria-active-user-email',email);
+    localStorage.setItem('aria-demo-auth',JSON.stringify({signedIn:true,email:email,at:new Date().toISOString(),showcasePomeloCompanyId:showcasePomeloCompanyId}));
+  }
+  function getPomeloSetupBlock(){
+    var companyId=DB.erpSystem?.master?.pomelo_company_id;
+    if(!companyId||!window.PomeloSession.isSignedIn()) return '';
+    if(document.querySelector('meta[name="erp-host"]')?.content==='github-pages') return '';
+    var signedInCompanyId=window.PomeloSession.getAccount()?.company_id;
+    if(signedInCompanyId===companyId) return '';
+    return signedInCompanyId?'mismatch':'account';
+  }
+  function canUseDemoWorkspace(email){
+    return !getPomeloSetupBlock()||DEMO_ONE_CLICK_EMAILS.has(String(email||'').toLowerCase());
+  }
   async function login(email,password){
     var trimmed = String(email || '').trim().toLowerCase();
     if(!trimmed) throw new Error('Enter your account email.');
+    if(!canUseDemoWorkspace(trimmed)) throw new Error('Invalid email or password.');
     var result=await requireDemoDb().query(
       'select user_id,email,password_hash,password_change_required,initial_password_expires_at,account_state '+
       "from app_user where master_fn=$1 and lower(email)=$2 and is_active=true and identity_kind='human' and login_enabled=true limit 1",
@@ -1821,9 +1851,7 @@
       throw new Error('This account has no active Company role.');
     }
     try {
-      localStorage.removeItem(DEMO_IMPERSONATOR_KEY);
-      if (trimmed) localStorage.setItem('aria-active-user-email', trimmed);
-      localStorage.setItem('aria-demo-auth', JSON.stringify({ signedIn: true, email: trimmed || 'admin@acme.co', at: new Date().toISOString() }));
+      setDemoSession(trimmed);
     } catch {}
     return { email: trimmed, passwordChangeRequired:!!user.password_change_required };
   }
@@ -1834,9 +1862,11 @@
     // user, change its rights, overwrite a Company or reset IndexedDB here.
     var companies=await demoWorkspaceCompanies(state.db,'admin@acme.co');
     if(!companies.includes('C-SG')) throw Object.assign(new Error('The sample account no longer has access to the sample Company.'),{code:'demo_sample_access_denied'});
-    await login('admin@acme.co');
     SCOPE.companyFn='C-SG';
     try{
+      var session=window.PomeloSession;
+      var companyId=session.isSignedIn()?(session.getAccount()?.company_id||null):undefined;
+      setDemoSession('admin@acme.co',companyId);
       localStorage.setItem('aria-active-company-fn','C-SG');
       localStorage.setItem('aria-setup-wizard-complete','1');
     }catch{}
@@ -1852,6 +1882,7 @@
     requireDemoDb();
     var trimmed = String(email || '').trim().toLowerCase();
     if (!trimmed) return null;
+    if(!canUseDemoWorkspace(trimmed)) throw new Error('Invalid email or password.');
     try { localStorage.setItem('aria-active-user-email', trimmed); } catch {}
     return refresh();
   }
@@ -2116,6 +2147,9 @@
       throw moduleReadDenied;
     }
     if(key==='admin/master-control'){
+      if(getPomeloSetupBlock()){
+        throw Object.assign(new Error(t('access.routeTitle')),{code:'permission_denied'});
+      }
       var masterControl = await requireDemoDb().transaction(function(tx){
         return state.runtime.commands.getMasterControlWithin(state.runtime.createOrm(tx), SCOPE);
       });
@@ -5431,6 +5465,8 @@
     login: login,
     logout: logout,
     openShowcase: openShowcase,
+    getPomeloSetupBlock: getPomeloSetupBlock,
+    canUseDemoWorkspace: canUseDemoWorkspace,
     switchUser: switchUser,
     auth: {
       needsSetup:needsSetup,

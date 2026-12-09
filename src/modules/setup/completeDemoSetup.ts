@@ -10,6 +10,7 @@ import {
   role,
   rolePermission,
   roleResourceScope,
+  systemState,
   taxRule,
   userCompany,
   userCompanyRole,
@@ -59,6 +60,7 @@ export interface CompleteDemoSetupInput {
   masterFn: string;
   masterName?: string;
   organizationCode: string;
+  pomeloCompanyId?: string;
   companyFn: string;
   companyName: string;
   country: 'SG' | 'MY';
@@ -81,6 +83,16 @@ function required(value: string | undefined, label: string): string {
   const normalized = value?.trim();
   if (!normalized) throw new DemoSetupError(`${label} is required.`);
   return normalized;
+}
+
+function pomeloCompanyKey(masterFn: string): string {
+  return `demo_pomelo_company:${masterFn}`;
+}
+
+export async function getDemoPomeloCompanyIdWithin(exec: DB, masterFn: string) {
+  const [binding] = await exec.select({ value: systemState.value }).from(systemState)
+    .where(eq(systemState.key, pomeloCompanyKey(masterFn)));
+  return typeof binding?.value === 'string' ? binding.value : null;
 }
 
 export async function completeDemoSetupWithin(
@@ -121,6 +133,12 @@ export async function completeDemoSetupWithin(
     .where(eq(master.masterFn, masterFn))
     .for('update');
   if (!existingMaster) throw new DemoSetupError(`Master ${masterFn} not found.`);
+  if (await getDemoPomeloCompanyIdWithin(exec, masterFn)) {
+    throw new DemoSetupError('This organization is already linked to a Pomelo company.');
+  }
+  const pomeloCompanyId = input.pomeloCompanyId === undefined
+    ? undefined
+    : required(input.pomeloCompanyId, 'Pomelo company ID');
 
   const [existingUsername] = await exec.select({
     userId: appUser.userId,
@@ -129,7 +147,7 @@ export async function completeDemoSetupWithin(
     eq(appUser.masterFn, masterFn),
     eq(appUser.username, adminUsername),
   )).limit(1);
-  if (existingUsername && existingUsername.email !== adminEmail) {
+  if (existingUsername && (pomeloCompanyId || existingUsername.email !== adminEmail)) {
     throw new DemoSetupError(
       `Username ${adminUsername} already belongs to another demo account.`,
     );
@@ -153,6 +171,9 @@ export async function completeDemoSetupWithin(
     loginCode: organizationCode,
     updatedAt: sql`now()`,
   }).where(eq(master.masterFn, masterFn));
+  if (pomeloCompanyId) {
+    await exec.insert(systemState).values({ key: pomeloCompanyKey(masterFn), value: pomeloCompanyId });
+  }
   await exec.insert(currency).values({
     code: defaults.currency,
     name: defaults.currencyName,

@@ -72,7 +72,7 @@
   }
 
   function getToken() {
-    for (const tokens of [session.tokens, bridgeTokens]) {
+    for (const tokens of [bridgeTokens, session.tokens]) {
       if (tokens?.expiresAt > Date.now()) return tokens.accessToken;
     }
     return '';
@@ -83,8 +83,8 @@
   }
 
   function getAccount() {
-    if (session.tokens?.expiresAt > Date.now()) return session.account ?? null;
-    return bridgeTokens?.expiresAt > Date.now() ? bridgeAccount ?? null : null;
+    if (bridgeTokens?.expiresAt > Date.now()) return bridgeAccount ?? null;
+    return session.tokens?.expiresAt > Date.now() ? session.account ?? null : null;
   }
 
   function creditOf(account) {
@@ -97,7 +97,7 @@
   }
 
   async function beginSignIn() {
-    if (!SIGN_IN_OPEN) return;
+    if (!SIGN_IN_OPEN || bridgeTokens?.expiresAt > Date.now()) return;
     if (MOCK) {
       const now = Date.now();
       writeSession({
@@ -105,7 +105,7 @@
         account: {
           sub: 'mock-user',
           company_id: 'mock-company',
-          company_name: 'Mock company',
+          company_name: 'Pomelo STEM Pte Ltd',
           role: 'manager',
           app_id: APP_ID,
           scopes: SCOPES,
@@ -253,7 +253,8 @@
     if (!token || (MOCK && token === MOCK_TOKEN)) return account;
     if (!force && account?.fetched_at && Date.now() - account.fetched_at < ACCOUNT_MAX_AGE_MS) return account;
 
-    const ownTokens = session.tokens?.accessToken === token ? session.tokens : undefined;
+    const ownTokens = bridgeTokens?.accessToken !== token && session.tokens?.accessToken === token
+      ? session.tokens : undefined;
     try {
       const response = await root.fetch(`${ISSUER}/apps/api/v1/me`, {
         headers: { Authorization: `Bearer ${token}` },

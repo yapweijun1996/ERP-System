@@ -20,6 +20,43 @@
    ============================================================ */
 
 var SETUP_WIZARD_KEY = 'aria-setup-wizard-complete';
+var SETUP_ORGANIZATION_CODE_MAX_LENGTH = 32;
+
+function derivePomeloOrganizationCode(companyName, companyId, companySlug){
+  function asciiCode(value){
+    return String(value||'').replace(/[^a-z0-9]/gi,'').toUpperCase();
+  }
+  var code=asciiCode(companySlug)||asciiCode(companyName);
+  if(!code) code='CO'+(asciiCode(String(companyId||'').slice(0,6))||'0');
+  if(code.length<3) code='CO'+code;
+  return code.slice(0,SETUP_ORGANIZATION_CODE_MAX_LENGTH);
+}
+
+function pomeloSetupPrefill(account){
+  function text(value){ return typeof value==='string'?value.trim():''; }
+  var pomeloCompanyId=text(account?.company_id);
+  var companyName=text(account?.company_name);
+  if(!pomeloCompanyId||!companyName) return null;
+
+  var organizationCode=derivePomeloOrganizationCode(companyName,pomeloCompanyId,account.company_slug);
+  var country=text(account.company_country).toUpperCase();
+  if(country!=='MY'&&country!=='SG'){
+    country=text(account.company_currency).toUpperCase()==='SGD'?'SG':'MY';
+  }
+  var username=text(account.username).toLowerCase();
+  return {
+    pomeloCompanyId:pomeloCompanyId,
+    masterName:companyName,
+    companyName:companyName,
+    organizationCode:organizationCode,
+    country:country,
+    adminName:text(account.name),
+    adminUsername:/^[a-z0-9][a-z0-9._-]{2,63}$/.test(username)?username:'admin.'+organizationCode.toLowerCase(),
+    adminEmail:'',
+    adminPassword:'',
+    adminPasswordConfirm:'',
+  };
+}
 
 function needsSetupWizard(){
   try{ return localStorage.getItem(SETUP_WIZARD_KEY) !== '1'; }catch{ return false; }
@@ -59,11 +96,12 @@ function updateDemoStartupControls(){
 }
 window.addEventListener('erp:demo-progress',updateDemoStartupControls);
 
-function renderSetupWizard(){
+function renderSetupWizard(options={}){
   setAuthShell(true);
   if(typeof closeAllPops==='function') closeAllPops();
   if(typeof closePalette==='function') closePalette();
   if(typeof closeModal==='function') closeModal();
+  document.getElementById('authView')?.remove();
 
   var host=document.getElementById('setupWizardView');
   if(!host){
@@ -79,6 +117,8 @@ function renderSetupWizard(){
     MY:{ currency:'MYR', symbol:'RM', taxRegime:'SST', taxLabel:'SST 8%' },
   };
   var IS_API = typeof window.erpDataMode === 'function' && window.erpDataMode() === 'api';
+  var pomeloSession=window.PomeloSession;
+  var pomeloSupported=!IS_API&&document.querySelector('meta[name="erp-host"]')?.content!=='github-pages';
   // This public Browser Demo is deliberately separate from governed server
   // providers. It can only run on the registered ERP Demo origin and keeps its
   // short-lived session capability in this page's memory.
@@ -480,6 +520,51 @@ function renderSetupWizard(){
   };
   Object.keys(COPY).forEach(function(locale){ Object.assign(COPY[locale], COLOR_PALETTE_COPY[locale]||COLOR_PALETTE_COPY.en); });
 
+  var POMELO_COPY = {
+    en:{
+      signInTitle:'Set up your ERP workspace', signIn:'Sign in with Pomelo', signInIntro:'Use your Pomelo company details to get started.',
+      demo:'Try the sample in this browser only', confirm:'Confirm company details', confirmIntro:'These details come from Pomelo. You can edit them before continuing.',
+      mismatchTitle:'This workspace is linked to another company', mismatch:'The Pomelo company you signed in with differs from the company linked to this browser’s ERP workspace. You can open the sample demo instead.',
+      accountTitle:'Load your Pomelo company', accountIntro:'ERP needs your Pomelo company details before it can continue.', retry:'Load company details',
+      accountFailed:'Could not load your Pomelo company details. Try again.', signInFailed:'Pomelo sign-in failed. Try again.',
+      usernameTaken:'This username is already in use. Choose a different username.',
+      countrySG:'Singapore', countryMY:'Malaysia',
+    },
+    zh:{
+      signInTitle:'设置 ERP 工作区', signIn:'使用 Pomelo 登录', signInIntro:'使用您的 Pomelo 公司资料开始设置。',
+      demo:'仅在此浏览器试用示例', confirm:'确认公司资料', confirmIntro:'以下资料来自 Pomelo，您可以修改后继续。',
+      mismatchTitle:'此工作区已关联其他公司', mismatch:'您当前登录的 Pomelo 公司与此浏览器中 ERP 工作区关联的公司不同。您可以打开示例演示。',
+      accountTitle:'加载 Pomelo 公司资料', accountIntro:'ERP 需要获取您的 Pomelo 公司资料才能继续。', retry:'加载公司资料',
+      accountFailed:'无法加载 Pomelo 公司资料，请重试。', signInFailed:'Pomelo 登录失败，请重试。',
+      usernameTaken:'此用户名已被使用，请选择其他用户名。', countrySG:'新加坡', countryMY:'马来西亚',
+    },
+    ms:{
+      signInTitle:'Sediakan ruang kerja ERP anda', signIn:'Daftar masuk dengan Pomelo', signInIntro:'Gunakan maklumat syarikat Pomelo anda untuk bermula.',
+      demo:'Cuba contoh dalam pelayar ini sahaja', confirm:'Sahkan maklumat syarikat', confirmIntro:'Maklumat ini datang daripada Pomelo. Anda boleh menyuntingnya sebelum meneruskan.',
+      mismatchTitle:'Ruang kerja ini dipautkan kepada syarikat lain', mismatch:'Syarikat Pomelo yang anda gunakan berbeza daripada syarikat yang dipautkan kepada ruang kerja ERP dalam pelayar ini. Anda boleh membuka demo contoh.',
+      accountTitle:'Muatkan maklumat syarikat Pomelo anda', accountIntro:'ERP memerlukan maklumat syarikat Pomelo anda untuk meneruskan.', retry:'Muatkan maklumat syarikat',
+      accountFailed:'Maklumat syarikat Pomelo tidak dapat dimuatkan. Cuba lagi.', signInFailed:'Daftar masuk Pomelo gagal. Cuba lagi.',
+      usernameTaken:'Nama pengguna ini sudah digunakan. Pilih nama pengguna lain.', countrySG:'Singapura', countryMY:'Malaysia',
+    },
+    ja:{
+      signInTitle:'ERP ワークスペースを設定', signIn:'Pomelo でサインイン', signInIntro:'Pomelo の会社情報を使って設定を始めます。',
+      demo:'このブラウザー内だけでサンプルを試す', confirm:'会社情報を確認', confirmIntro:'Pomelo の会社情報が入力されています。続行する前に編集できます。',
+      mismatchTitle:'このワークスペースは別の会社に連携されています', mismatch:'サインインした Pomelo の会社は、このブラウザーの ERP ワークスペースに連携された会社と異なります。サンプルデモを開くことができます。',
+      accountTitle:'Pomelo の会社情報を読み込む', accountIntro:'続行するには Pomelo の会社情報が必要です。', retry:'会社情報を読み込む',
+      accountFailed:'Pomelo の会社情報を読み込めませんでした。もう一度お試しください。', signInFailed:'Pomelo へのサインインに失敗しました。もう一度お試しください。',
+      usernameTaken:'このユーザー名はすでに使用されています。別のユーザー名を選んでください。', countrySG:'シンガポール', countryMY:'マレーシア',
+    },
+    vi:{
+      signInTitle:'Thiết lập không gian làm việc ERP', signIn:'Đăng nhập bằng Pomelo', signInIntro:'Dùng thông tin công ty trên Pomelo để bắt đầu.',
+      demo:'Chỉ dùng thử mẫu trong trình duyệt này', confirm:'Xác nhận thông tin công ty', confirmIntro:'Thông tin này được lấy từ Pomelo. Bạn có thể chỉnh sửa trước khi tiếp tục.',
+      mismatchTitle:'Không gian làm việc này đã liên kết với một công ty khác', mismatch:'Công ty Pomelo bạn đăng nhập khác với công ty đã liên kết với không gian làm việc ERP trong trình duyệt này. Bạn có thể mở bản demo mẫu.',
+      accountTitle:'Tải thông tin công ty Pomelo', accountIntro:'ERP cần thông tin công ty Pomelo của bạn để tiếp tục.', retry:'Tải thông tin công ty',
+      accountFailed:'Không thể tải thông tin công ty Pomelo. Hãy thử lại.', signInFailed:'Không thể đăng nhập Pomelo. Hãy thử lại.',
+      usernameTaken:'Tên người dùng này đã được sử dụng. Hãy chọn tên khác.', countrySG:'Singapore', countryMY:'Malaysia',
+    },
+  };
+  i18nLegacy(POMELO_COPY);
+
   var S = {
     step:0, reached:0,
     lang:(typeof getLang==='function'?getLang():'en'),
@@ -502,9 +587,36 @@ function renderSetupWizard(){
   };
 
   var STEP_KEYS = ['s0','s1','s2','s3','s4','s5','s6'];
+  var pomeloEntry='';
+  var pomeloError=options.signInError?'signInFailed':'';
+  var busy=false;
 
   function copy(){ i18nLegacy(COPY); return COPY[S.lang]||COPY.en; }
   function s(k){ var c=copy(); return c[k]!=null?c[k]:(COPY.en[k]!=null?COPY.en[k]:k); }
+  function p(k){ return (POMELO_COPY[S.lang]||POMELO_COPY.en)[k]; }
+
+  function syncPomeloSetup(){
+    if(!pomeloSupported) return false;
+    var prefill=pomeloSetupPrefill(pomeloSession.getAccount());
+    var entry=options.boundWorkspace?demoPomeloSetupBlock()
+      :pomeloSession.isSignedIn()?(prefill?'':'account')
+      :pomeloSession.signInOpen?'signin':'';
+    if(prefill&&!options.boundWorkspace&&prefill.pomeloCompanyId!==S.pomeloCompanyId){
+      Object.assign(S,prefill,{step:2,reached:2});
+      pomeloEntry='';
+      pomeloError='';
+      return true;
+    }
+    var lostAccount=S.pomeloCompanyId&&!prefill;
+    if(entry===pomeloEntry&&!lostAccount) return false;
+    if(entry||S.pomeloCompanyId){
+      S.step=0;
+      S.reached=0;
+    }
+    if(lostAccount) Object.assign(S,DEMO_DEFAULTS,{pomeloCompanyId:''});
+    pomeloEntry=entry;
+    return true;
+  }
 
   function clearDemoGatewaySession(){
     S.demoGatewaySessionToken=null;
@@ -646,6 +758,11 @@ function renderSetupWizard(){
   }
 
   function stepper(){
+    if(pomeloEntry) return '';
+    if(S.pomeloCompanyId){
+      var pomeloSteps=[p('confirm'),...STEP_KEYS.slice(3).map(s)];
+      return wizardStepper(pomeloSteps,S.step-2,S.reached-2);
+    }
     var steps = STEP_KEYS.map(function(k){ return [s(k)]; });
     return wizardStepper(steps, S.step, S.reached);
   }
@@ -816,6 +933,19 @@ function renderSetupWizard(){
   }
 
   function stepBody(){
+    if(pomeloEntry){
+      var title=pomeloEntry==='mismatch'?'mismatchTitle':pomeloEntry==='account'?'accountTitle':'signInTitle';
+      var intro=pomeloEntry==='mismatch'?'mismatch':pomeloEntry==='account'?'accountIntro':'signInIntro';
+      var action='';
+      if(pomeloEntry==='signin'&&pomeloSession.signInOpen){
+        action='<button type="button" class="btn primary lg" id="wizPomeloSignIn">'+ic('signout')+esc(p('signIn'))+'</button>';
+      }else if(pomeloEntry==='account'){
+        action='<button type="button" class="btn primary lg" id="wizPomeloAccount">'+esc(p('retry'))+'</button>';
+      }
+      return '<h2 class="wiz-h" id="wizPomeloHeading" tabindex="-1">'+esc(p(title))+'</h2>'+
+        '<p class="wiz-p">'+esc(p(intro))+'</p>'+action+
+        '<div class="auth-error" id="wizErr" role="alert">'+esc(pomeloError?p(pomeloError):'')+'</div>';
+    }
     if(S.step===0){
       return '<h2 class="wiz-h">'+esc(s('s0h'))+'</h2><p class="wiz-p">'+esc(s('s0p'))+'</p>'+
         languageCards()+backgroundPicker()+colorPalettePicker();
@@ -828,12 +958,19 @@ function renderSetupWizard(){
     }
     if(S.step===2){
       var meta = COUNTRY_META[S.country];
-      return '<h2 class="wiz-h">'+esc(s('s2h'))+'</h2><p class="wiz-p">'+esc(s('s2p'))+'</p>'+
-        fld(s('s2lbl'), '<input id="wizCompany" value="'+esc(S.companyName)+'" placeholder="'+esc(s('s2ph'))+'" autofocus>')+
+      var companyFields=S.pomeloCompanyId
+        ? '<div class="wiz-pomelo-fields">'+
+          '<div class="fld"><label class="fldlabel" for="wizMaster">'+esc(s('s1lbl'))+'</label><input id="wizMaster" value="'+esc(S.masterName)+'" autocomplete="organization"></div>'+
+          '<div class="fld"><label class="fldlabel" for="wizOrganizationCode">'+esc(s('s1code'))+'</label><input id="wizOrganizationCode" value="'+esc(S.organizationCode)+'" maxlength="'+SETUP_ORGANIZATION_CODE_MAX_LENGTH+'" autocapitalize="characters" spellcheck="false"></div>'+
+          '<div class="fld"><label class="fldlabel" for="wizCompany">'+esc(s('s2lbl'))+'</label><input id="wizCompany" value="'+esc(S.companyName)+'"></div></div>'
+        : fld(s('s2lbl'), '<input id="wizCompany" value="'+esc(S.companyName)+'" placeholder="'+esc(s('s2ph'))+'" autofocus>');
+      var countries=S.pomeloCompanyId?[['SG',p('countrySG')],['MY',p('countryMY')]]:[['SG','Singapore'],['MY','Malaysia']];
+      return '<h2 class="wiz-h" id="wizCompanyHeading" tabindex="-1">'+esc(S.pomeloCompanyId?p('confirm'):s('s2h'))+'</h2>'+
+        '<p class="wiz-p">'+esc(S.pomeloCompanyId?p('confirmIntro'):s('s2p'))+'</p>'+companyFields+
         '<div class="fld" style="margin-top:10px"><span>'+esc(s('s2country'))+'</span>'+
-        seg('country', [['SG','Singapore'],['MY','Malaysia']], S.country, 'wizCountrySeg')+'</div>'+
+        seg('country', countries, S.country, 'wizCountrySeg')+'</div>'+
         '<p class="wiz-p" style="margin-top:10px">'+esc(s('sumCurrency'))+': <b>'+esc(meta.currency)+'</b></p>'+
-        '<div class="auth-error" id="wizErr"></div>';
+        '<div class="auth-error" id="wizErr" role="alert"></div>';
     }
     if(S.step===3){
       return '<h2 class="wiz-h">'+esc(s('s3h'))+'</h2><p class="wiz-p">'+esc(s('s3p'))+'</p>'+
@@ -905,17 +1042,24 @@ function renderSetupWizard(){
     var right = isLast
       ? '<button class="btn primary lg wizard-primary" id="wizFinish" '+(!demoReady?'disabled':'')+'>'+esc(s('finish'))+ic('checkc')+'</button>'
       : '<button class="btn primary lg wizard-primary" id="wizNext">'+esc(s('cont'))+ic('arrowR')+'</button>';
-    var left = S.step>0 ? btn(s('back'),{icon:'chevL',cls:'soft',attrs:'id="wizBack"'}) : '';
+    var canGoBack=S.step>(S.pomeloCompanyId?2:0);
+    var left = canGoBack ? btn(s('back'),{icon:'chevL',cls:'soft',attrs:'id="wizBack"'}) : '';
     var demoCopy=demoStartupCopy(S.lang);
-    var demoNotice=IS_API?'':'<div class="auth-help" role="status" id="demoStartupStatus">'+esc(demoReady?demoCopy.ready:window.__ERP_DEMO_PROGRESS__&&window.__ERP_DEMO_PROGRESS__.phase==='failed'?demoCopy.failed:demoCopy.waiting)+'</div><button type="button" class="btn soft" id="wizardShowcase" '+(demoReady?'':'disabled')+'>'+esc(demoCopy.entry)+'</button>';
-    return demoNotice+(!IS_API?'<div data-demo-diagnostic hidden></div>':'')+'<div class="set-savebar wizard-savebar">'+left+(S.step>0?'<div class="grow"></div>':'')+right+'</div>';
+    var startupText=demoReady?demoCopy.ready:window.__ERP_DEMO_PROGRESS__?.phase==='failed'?demoCopy.failed:demoCopy.waiting;
+    var diagnostic='<div data-demo-diagnostic hidden></div>';
+    var demoStatus='<div class="auth-help" role="status" id="demoStartupStatus">'+esc(startupText)+'</div>';
+    var demoButton='<button type="button" class="btn soft" id="wizardShowcase" '+(demoReady?'':'disabled')+'>'+esc(pomeloEntry?p('demo'):demoCopy.entry)+'</button>';
+    if(pomeloEntry) return '<div class="wiz-pomelo-demo">'+demoButton+demoStatus+diagnostic+'</div>';
+    var demoNotice=IS_API?'':(S.pomeloCompanyId?(isLast?demoStatus:''):demoStatus+demoButton)+diagnostic;
+    return demoNotice+'<div class="set-savebar wizard-savebar">'+left+(canGoBack?'<div class="grow"></div>':'')+right+'</div>';
   }
 
   function render(options){
     var langAttr = S.lang==='zh'?'zh-Hans':S.lang;
     host.setAttribute('lang', langAttr);
     document.documentElement.lang = langAttr;
-    host.innerHTML = '<section class="auth-panel wizard-panel'+(S.step===0?' wizard-language-panel':'')+'">'+
+    var variant=pomeloEntry?' wizard-pomelo-entry':S.step===0?' wizard-language-panel':'';
+    host.innerHTML = '<section class="auth-panel wizard-panel'+variant+'">'+
       '<div class="wizard-brandbar"><div class="auth-brand"><span class="mark brand-logo-mark">'+window.erpBrandLogo()+'</span><span><b>Aria ERP</b><small>'+esc(s('brand'))+'</small></span></div>'+languagePicker()+'</div>'+
       stepper()+
       '<div id="wizStepBody" class="wizard-step-body">'+stepBody()+'</div>'+
@@ -944,12 +1088,26 @@ function renderSetupWizard(){
     return true;
   };
 
+  window.refreshPomeloSetupWizard=function(){
+    if(!host.isConnected||!pomeloSupported) return false;
+    if(busy) return true;
+    if(options.boundWorkspace&&!demoPomeloSetupBlock()){
+      location.reload();
+      return true;
+    }
+    if(syncPomeloSetup()){
+      render();
+      document.getElementById('wizCompanyHeading')?.focus();
+    }
+    return true;
+  };
+
   function readCurrentStepInputs(){
-    if(S.step===1){
+    if(S.step===1||(S.step===2&&S.pomeloCompanyId)){
       var m=document.getElementById('wizMaster'); if(m) S.masterName=m.value;
       var oc=document.getElementById('wizOrganizationCode'); if(oc) S.organizationCode=oc.value.toUpperCase();
     }
-    else if(S.step===2){ var c=document.getElementById('wizCompany'); if(c) S.companyName=c.value; }
+    if(S.step===2){ var c=document.getElementById('wizCompany'); if(c) S.companyName=c.value; }
     else if(S.step===3){
       var n=document.getElementById('wizAdminName'); if(n) S.adminName=n.value;
       var un=document.getElementById('wizAdminUsername'); if(un) S.adminUsername=un.value.toLowerCase();
@@ -965,8 +1123,10 @@ function renderSetupWizard(){
   }
 
   function validateStep(i){
-    if(i===1 && !S.masterName.trim()) return s('errMaster');
-    if(i===1 && !/^[A-Z0-9][A-Z0-9-]{2,31}$/.test(S.organizationCode.trim().toUpperCase())) return s('errOrgCode');
+    if(i===1||(i===2&&S.pomeloCompanyId)){
+      if(!S.masterName.trim()) return s('errMaster');
+      if(!/^[A-Z0-9][A-Z0-9-]{2,31}$/.test(S.organizationCode.trim().toUpperCase())) return s('errOrgCode');
+    }
     if(i===2 && !S.companyName.trim()) return s('errCompany');
     if(i===3){
       if(!S.adminName.trim()) return s('errAdminName');
@@ -981,7 +1141,7 @@ function renderSetupWizard(){
   function wire(){
     host.querySelectorAll('.step[data-step]').forEach(function(b){
       b.addEventListener('click',function(){
-        var i=+b.dataset.step; if(i>S.reached) return;
+        var i=+b.dataset.step+(S.pomeloCompanyId?2:0); if(busy||i>S.reached) return;
         readCurrentStepInputs(); S.step=i; render();
       });
     });
@@ -990,7 +1150,27 @@ function renderSetupWizard(){
       b.addEventListener('click',function(){ S.lang=b.dataset.v; render(); });
     });
     var topLang=document.getElementById('wizTopLang');
-    if(topLang) topLang.addEventListener('change',function(){ S.lang=topLang.value; render(); });
+    if(topLang) topLang.addEventListener('change',function(){ if(!busy){ readCurrentStepInputs(); S.lang=topLang.value; render(); } });
+    var pomeloSignIn=document.getElementById('wizPomeloSignIn');
+    if(pomeloSignIn) pomeloSignIn.addEventListener('click',async function(){
+      pomeloSignIn.disabled=true;
+      try{ localStorage.setItem('aria-lang',S.lang); }catch{}
+      try{ await pomeloSession.beginSignIn(); }
+      catch{
+        pomeloError='signInFailed';
+        render();
+      }
+      // An OS popup can be closed before sign-in completes.
+      pomeloSignIn.disabled=false;
+    });
+    var pomeloAccount=document.getElementById('wizPomeloAccount');
+    if(pomeloAccount) pomeloAccount.addEventListener('click',async function(){
+      pomeloAccount.disabled=true;
+      await pomeloSession.refreshAccount(true);
+      if(!pomeloAccount.isConnected) return;
+      pomeloError='accountFailed';
+      render();
+    });
     var backgroundOptions=host.querySelectorAll('[data-background-value]');
     backgroundOptions.forEach(function(button){
       button.addEventListener('click',function(){
@@ -1069,7 +1249,7 @@ function renderSetupWizard(){
     }
 
     var back=document.getElementById('wizBack');
-    if(back) back.addEventListener('click',function(){ readCurrentStepInputs(); S.step--; render(); });
+    if(back) back.addEventListener('click',function(){ if(!busy){ readCurrentStepInputs(); S.step--; render(); } });
     var next=document.getElementById('wizNext');
     // Do not invite the visitor past an empty module catalogue after a failed boot.
     if(next && !IS_API && S.step===4) next.disabled=!(window.ErpSystemData && window.ErpSystemData.databaseReady===true && setupModuleCatalog().length);
@@ -1085,7 +1265,10 @@ function renderSetupWizard(){
     });
     var showcase=document.getElementById('wizardShowcase');
     if(showcase) showcase.addEventListener('click',async function(){
+      if(busy) return;
+      busy=true;
       showcase.disabled=true;
+      if(pomeloSignIn) pomeloSignIn.disabled=true;
       var status=document.getElementById('demoStartupStatus');
       var copy=demoStartupCopy(S.lang);
       if(status) status.textContent=copy.opening;
@@ -1094,12 +1277,16 @@ function renderSetupWizard(){
         await setLang(S.lang);
         await boot();
       }catch(error){
+        busy=false;
+        if(pomeloSignIn) pomeloSignIn.disabled=false;
         showcase.disabled=false;
         if(status) status.textContent=error.code==='demo_sample_access_denied'?copy.denied:error.message;
       }
     });
     var finish=document.getElementById('wizFinish');
     if(finish) finish.addEventListener('click',function(){
+      if(busy) return;
+      busy=true;
       finish.setAttribute('disabled','');
       var status=document.getElementById('demoStartupStatus');
       if(status) status.textContent=demoStartupCopy(S.lang).saving;
@@ -1109,7 +1296,7 @@ function renderSetupWizard(){
         ? dataAdapter.completeSetup({
             masterName:S.masterName, organizationCode:S.organizationCode, companyName:S.companyName, country:S.country,
             adminName:S.adminName, adminUsername:S.adminUsername, adminEmail:S.adminEmail, adminPassword:S.adminPassword, language:S.lang,
-            moduleKeys:S.moduleKeys,
+            moduleKeys:S.moduleKeys, pomeloCompanyId:S.pomeloCompanyId,
           })
         : Promise.reject(new Error('ERP data adapter is not ready yet — wait a moment and try again.'));
       run.then(async function(){
@@ -1123,11 +1310,17 @@ function renderSetupWizard(){
           await boot();
         }
       }).catch(function(e){
+        busy=false;
+        if(e?.code==='pomelo_setup_company_changed'){
+          if(syncPomeloSetup()) render();
+          else finish.removeAttribute('disabled');
+          return;
+        }
         var msg=(e&&e.message)?e.message:String(e);
         var identityError='';
         var focusId='';
         if(/^Username /.test(msg)){
-          identityError=s('errAdminUsernameTaken');
+          identityError=S.pomeloCompanyId?p('usernameTaken'):s('errAdminUsernameTaken');
           focusId='wizAdminUsername';
         }else if(/^Email /.test(msg)){
           identityError=s('errAdminEmailTaken');
@@ -1150,5 +1343,6 @@ function renderSetupWizard(){
     });
   }
 
+  syncPomeloSetup();
   render();
 }

@@ -40,17 +40,18 @@ async function fixture() {
     email: appUser.email,
     fullName: appUser.fullName,
   }).from(appUser).where(eq(appUser.username, 'admin'));
-  return { db, viewer: sessionFor(viewer), admin: sessionFor(admin) };
+  return { db, viewer: sessionFor(viewer), owner: sessionFor(admin) };
 }
 
 function overrideValues(
-  session: SessionData,
+  recipient: SessionData,
+  owner: SessionData,
   input: Partial<typeof userPermissionOverride.$inferInsert> & Pick<typeof userPermissionOverride.$inferInsert, 'permissionKey' | 'effect'>,
 ) {
   return {
-    masterFn: session.masterFn,
-    companyFn: session.activeCompanyFn,
-    userId: session.userId,
+    masterFn: recipient.masterFn,
+    companyFn: recipient.activeCompanyFn,
+    userId: recipient.userId,
     resourceKey: null,
     scope: 'company',
     targetType: 'none',
@@ -58,14 +59,14 @@ function overrideValues(
     reason: 'Authorization regression test',
     validFrom: new Date('2026-01-01T00:00:00Z'),
     validUntil: null,
-    assignedByUserId: session.userId,
+    assignedByUserId: owner.userId,
     ...input,
   };
 }
 
 describe('central authorization decision service', () => {
   it('returns safe decisions, rejects unknown keys, and keeps public output non-enumerating', async () => {
-    const { db, viewer, admin } = await fixture();
+    const { db, viewer, owner } = await fixture();
     const allowed = await authorize(db, {
       principal: principalFromSession(viewer),
       permissionKey: 'inventory.read',
@@ -79,7 +80,7 @@ describe('central authorization decision service', () => {
     expect(unknown).toEqual({ allowed: false, reasonCode: 'DENY_PERMISSION_NOT_REGISTERED' });
 
     const explanation = await explainAuthorization(db, {
-      principal: principalFromSession(admin),
+      principal: principalFromSession(owner),
       permissionKey: 'inventory.read',
     });
     expect(explanation.allowed).toBe(true);
@@ -89,10 +90,10 @@ describe('central authorization decision service', () => {
   });
 
   it('applies explicit deny before role grants and before explicit allows', async () => {
-    const { db, viewer } = await fixture();
+    const { db, viewer, owner } = await fixture();
     await db.insert(userPermissionOverride).values([
-      overrideValues(viewer, { permissionKey: 'inventory.read', effect: 'allow' }),
-      overrideValues(viewer, { permissionKey: 'inventory.read', effect: 'deny' }),
+      overrideValues(viewer, owner, { permissionKey: 'inventory.read', effect: 'allow' }),
+      overrideValues(viewer, owner, { permissionKey: 'inventory.read', effect: 'deny' }),
     ]);
 
     const decision = await authorize(db, {
@@ -115,14 +116,14 @@ describe('central authorization decision service', () => {
   });
 
   it('keeps resource and department-scoped denies narrow to their target', async () => {
-    const { db, viewer } = await fixture();
+    const { db, viewer, owner } = await fixture();
     await db.insert(userPermissionOverride).values([
-      overrideValues(viewer, {
+      overrideValues(viewer, owner, {
         permissionKey: 'inventory.read',
         resourceKey: 'inventory/products',
         effect: 'deny',
       }),
-      overrideValues(viewer, {
+      overrideValues(viewer, owner, {
         permissionKey: 'inventory.read',
         effect: 'deny',
         scope: 'department',
@@ -177,8 +178,8 @@ describe('central authorization decision service', () => {
   });
 
   it('allows a registered exception and projects it into effective capabilities', async () => {
-    const { db, viewer } = await fixture();
-    await db.insert(userPermissionOverride).values(overrideValues(viewer, {
+    const { db, viewer, owner } = await fixture();
+    await db.insert(userPermissionOverride).values(overrideValues(viewer, owner, {
       permissionKey: 'inventory.adjust',
       effect: 'allow',
     }));
@@ -194,18 +195,18 @@ describe('central authorization decision service', () => {
   });
 
   it('ignores expired and revoked overrides', async () => {
-    const { db, viewer } = await fixture();
+    const { db, viewer, owner } = await fixture();
     await db.insert(userPermissionOverride).values([
-      overrideValues(viewer, {
+      overrideValues(viewer, owner, {
         permissionKey: 'inventory.adjust',
         effect: 'allow',
         validUntil: new Date('2026-02-01T00:00:00Z'),
       }),
-      overrideValues(viewer, {
+      overrideValues(viewer, owner, {
         permissionKey: 'finance.write',
         effect: 'allow',
         revokedAt: new Date('2026-02-01T00:00:00Z'),
-        revokedByUserId: viewer.userId,
+        revokedByUserId: owner.userId,
         revocationReason: 'Test revoke',
       }),
     ]);
