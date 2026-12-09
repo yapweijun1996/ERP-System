@@ -990,12 +990,13 @@ table.lines tfoot td{border-top:2px solid var(--border);border-bottom:none;paddi
 }
 @media (max-width:560px){
   .financial-statement.filters-open .financial-filter-fields{grid-template-columns:1fr;}
-  .financial-row{grid-template-columns:minmax(128px,1.4fr) repeat(4,minmax(112px,1fr));}
-  .financial-tablewrap{min-width:578px;overflow:clip;}
+  .financial-row{grid-template-columns:minmax(128px,1.4fr) repeat(4,minmax(144px,1fr));}
+  .financial-tablewrap{min-width:706px;overflow:clip;}
   .financial-account-row{background:var(--surface);}
   .financial-row>.financial-cell:first-child{position:sticky;left:0;background:inherit;border-right:1px solid var(--hairline);}
   .financial-grandtotal>.financial-cell:first-child{background:var(--surface-3);}
   .financial-account-row .financial-cell.l{padding-left:16px;flex-direction:column;align-items:flex-start;gap:2px;overflow-wrap:anywhere;}
+  .financial-var{flex-wrap:wrap;}
   .financial-actions{position:sticky;bottom:calc(var(--mobile-nav-h,0px) + 8px);z-index:8;}
   .financial-actions .financial-report-meta{display:none;}
 }
