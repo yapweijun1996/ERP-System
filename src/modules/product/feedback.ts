@@ -3,7 +3,7 @@ import type { DB } from '../../data/db';
 import type { Scope } from '../../data/repo';
 import { feedbackReference } from '../../data/schema/productFeedback';
 import { withTenantTransaction } from '../../data/tenantTransaction';
-import { FeedbackError, pomeloTicketUrl, type TicketReceipt, type TicketReport } from './pomeloTicket';
+import { FeedbackError, feedbackDigest, pomeloTicketUrl, type TicketReceipt, type TicketReport } from './pomeloTicket';
 
 export interface FeedbackSubmitter {
   source: 'human' | 'agent';
@@ -11,11 +11,6 @@ export interface FeedbackSubmitter {
 }
 
 type ReferenceRow = typeof feedbackReference.$inferSelect;
-
-export async function feedbackDigest(value: string): Promise<string> {
-  const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
-  return Array.from(new Uint8Array(bytes), (byte) => byte.toString(16).padStart(2, '0')).join('');
-}
 
 function projection(row: ReferenceRow, issuer: string) {
   return {

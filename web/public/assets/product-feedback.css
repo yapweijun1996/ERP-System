@@ -1,0 +1,87 @@
+[data-acct="feedback"][hidden],
+.feedback-modal [hidden],
+[data-feedback-list] [hidden] {
+  display: none;
+}
+
+.feedback-modal #feedback-form {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.feedback-modal input,
+.feedback-modal textarea,
+.feedback-modal select {
+  width: 100%;
+  min-width: 0;
+}
+
+.feedback-modal textarea {
+  resize: vertical;
+}
+
+.feedback-modal .modal-foot {
+  flex-wrap: wrap;
+}
+
+.feedback-modal .modal-foot .btn {
+  white-space: normal;
+}
+
+.feedback-file-list,
+.feedback-refs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.feedback-file-list li,
+.feedback-ref-detail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.feedback-file-list li {
+  justify-content: space-between;
+  padding-block: 4px;
+}
+
+.feedback-file-list span,
+.feedback-ref-subject,
+.feedback-ref-detail {
+  overflow-wrap: anywhere;
+}
+
+.feedback-privacy,
+.feedback-message {
+  margin: 0;
+}
+
+.feedback-message.danger {
+  color: var(--danger);
+}
+
+.feedback-list-message:empty {
+  display: none;
+}
+
+.feedback-refs li {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.feedback-ref-subject {
+  font-weight: 600;
+}
+
+.feedback-ref-detail {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+[data-feedback-more] {
+  margin-top: 8px;
+}

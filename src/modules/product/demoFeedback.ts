@@ -1,7 +1,7 @@
 import type { DB } from '../../data/db';
 import type { Scope } from '../../data/repo';
-import { feedbackDigest, listFeedback, submitFeedback } from './feedback';
-import { createPomeloTicketClient, parseTicketReport } from './pomeloTicket';
+import { listFeedback, submitFeedback } from './feedback';
+import { createPomeloTicketClient, feedbackDigest, parseTicketReport } from './pomeloTicket';
 
 export interface DemoFeedbackSession {
   localUserId: number;

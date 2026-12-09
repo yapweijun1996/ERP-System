@@ -5277,9 +5277,16 @@
   }
 
   var adapter = {
-    submitFeedback:function(input,key){
+    feedbackDraftScope:function(){
+      return [SCOPE.masterFn,SCOPE.companyFn,state.activeUserId];
+    },
+    submitFeedback:async function(input,key){
       var session=feedbackSession();
-      return state.runtime.feedback.submit(state.orm,{...SCOPE},session,input,key);
+      var db=state.db;
+      var result=await state.runtime.feedback.submit(state.orm,{...SCOPE},session,input,key);
+      // PGlite transaction commits become durable in IndexedDB after a filesystem sync.
+      await db.syncToFs();
+      return result;
     },
     listFeedback:function(before){
       var session=feedbackSession();

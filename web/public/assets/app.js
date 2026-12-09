@@ -9,6 +9,7 @@ let SCREEN_RENDER_SEQUENCE = 0;
 let LOCALE_REFRESH_SEQUENCE = 0;
 let LOCALE_REFRESH_CONTEXT = null;
 let MY_WORK_CONTEXT = null;
+let SATELLITE_FEEDBACK = false;
 const DEMO_AUTH_KEY = 'aria-demo-auth';
 const API_LOGIN_HINT_KEY = 'aria-api-login-hint';
 
@@ -763,7 +764,11 @@ const ROUTE_ACTION_PERMISSION={
   'audit-log':'admin.audit.read','master-control':'admin.master.read',
   'sys-settings':'settings.read','company-onboarding':'admin.roles.write',
 };
+function productFeedbackEnabled(){
+  return SATELLITE_FEEDBACK||window.erpDataMode?.()!=='api';
+}
 function routeCapabilityAllowed(route){
+  if(route==='product-cases'&&productFeedbackEnabled()) return false;
   const actionPermission=ROUTE_ACTION_PERMISSION[route];
   if(actionPermission&&!userHasAnyPermission(actionPermission)) return false;
   if(route==='team-calendar'){
@@ -2662,6 +2667,7 @@ async function boot(){
   const setupStatus=(apiMode && window.ErpPlatformWorkspace&&typeof window.ErpPlatformWorkspace.getSetupStatus==='function')
     ?await window.ErpPlatformWorkspace.getSetupStatus():null;
   const pomeloMode=apiMode&&setupStatus?.authMode==='pomelo';
+  SATELLITE_FEEDBACK=pomeloMode;
   if(apiMode&&setupStatus&&setupStatus.requiresPlatformBootstrap
     &&window.ErpPlatformWorkspace&&typeof window.ErpPlatformWorkspace.renderBootstrap==='function'){
     window.ErpPlatformWorkspace.renderBootstrap();
@@ -2786,7 +2792,8 @@ async function boot(){
   });
   $('#palInput').addEventListener('input',e=>renderPalette(e.target.value));
   // account menu items
-  $$('#acctMenu .menu-item[data-acct]').forEach(b=>b.addEventListener('click',()=>{ const a=b.dataset.acct; if(a==='signout'){signOutDemo(); return;} else if(a==='employee-workspace'){closeAllPops();void openEmployeeWorkspaceSwitcher();return;} else if(a==='switch-user'){closeAllPops();openUserSwitcher();return;} else if(a==='prefs'){navigate('settings',{section:'set-appearance'});} else if(a==='profile'){navigate('settings');} else if(a==='activity'){navigate('my-activity');} else if(a==='shortcuts'){openShortcuts();} else if(a!=='theme'){toast(b.textContent.trim()+' — not in this build','info');} closeAllPops(); }));
+  $('[data-acct="feedback"]').hidden=!productFeedbackEnabled();
+  $$('#acctMenu .menu-item[data-acct]').forEach(b=>b.addEventListener('click',()=>{ const a=b.dataset.acct; if(a==='signout'){signOutDemo(); return;} else if(a==='employee-workspace'){closeAllPops();void openEmployeeWorkspaceSwitcher();return;} else if(a==='switch-user'){closeAllPops();openUserSwitcher();return;} else if(a==='feedback'){closeAllPops();$('#avatarBtn').focus();void openProductFeedback();return;} else if(a==='prefs'){navigate('settings',{section:'set-appearance'});} else if(a==='profile'){navigate('settings');} else if(a==='activity'){navigate('my-activity');} else if(a==='shortcuts'){openShortcuts();} else if(a!=='theme'){toast(b.textContent.trim()+' — not in this build','info');} closeAllPops(); }));
   // initial route
   let start=(location.hash||'').replace('#','');
   if(!SCREENS[start]&&!DB.nav.flatMap(g=>g.items).some(m=>m.route===start)) start='dashboard';

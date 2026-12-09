@@ -1029,6 +1029,9 @@
     create:create,
     update:update,
     action:action,
+    feedbackDraftScope:function(){
+      return [state.session?.masterFn,state.session?.activeCompanyFn,state.session?.userId];
+    },
     submitFeedback:function(input,key){
       return apiRequest('feedback',{
         method:'POST',body:input,

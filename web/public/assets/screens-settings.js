@@ -402,6 +402,9 @@ SCREENS['settings'] = async function(root, params){
     ['set-security','lock',s('security')],
   ];
   if(!apiMode) railItems.push(['set-demo','box',s('demo')]);
+  const feedback=productFeedbackEnabled()
+    ? panel('set-feedback','list',t('feedback.mine'),'<div data-feedback-list></div>') : '';
+  if(feedback) railItems.push(['set-feedback','list',t('feedback.mine')]);
 
   root.innerHTML=`<div class="content full"><section class="master" data-screen-label="Settings">
     <div class="pagehead">${crumbs([companyName,s('title')])}
@@ -415,7 +418,7 @@ SCREENS['settings'] = async function(root, params){
           ${ic(item[1])}<span>${esc(item[2])}</span></button>`).join('')}
       </nav>
       <div class="set-scroll"><div class="set-page">
-        ${profile}${appearance}${localization}${security}${demoData}
+        ${profile}${appearance}${localization}${security}${demoData}${feedback}
       </div></div>
     </div>
     <div class="set-savebar">
@@ -425,6 +428,8 @@ SCREENS['settings'] = async function(root, params){
     </div>
   </section></div>`;
 
+  const feedbackList=root.querySelector('[data-feedback-list]');
+  if(feedbackList) mountMyFeedback(feedbackList);
   const scroller=root.querySelector('.set-scroll');
   const sections=[...root.querySelectorAll('.set-sec')];
   const navItems=[...root.querySelectorAll('.set-navitem')];
