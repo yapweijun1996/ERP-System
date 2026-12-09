@@ -760,19 +760,25 @@
   };
 
   SCREENS['quotation']=async function(root){
-    const s=copy(),data=await loadFrontData();
-    const id=Number(window.ACTIVE_SALES_QUOTATION_ID)||Number(data.quotations[0]?.id);
-    const quotation=data.quotations.find(row=>Number(row.id)===id)||data.quotations[0];
+    const s=copy(),a=adapter();
+    const id=Number(window.ACTIVE_SALES_QUOTATION_ID);
+    const quotation=id
+      ?(await a.get('sales/quotations',id)).data
+      :(await a.list('sales/quotations',{limit:1})).data?.[0];
     if(!quotation){
       root.innerHTML=`<div class="content full"><section class="master"><div class="statepanel empty">
         ${ic('receipt')}<h3>${esc(s('emptyQuotation'))}</h3><p>${esc(s('emptyHelp'))}</p></div></section></div>`;
       return;
     }
     window.ACTIVE_SALES_QUOTATION_ID=Number(quotation.id);
-    const customer=byId(data.customers).get(Number(quotation.customerId))||{};
-    const products=byId(data.products);
-    const lines=data.lines.filter(row=>Number(row.quotationId)===Number(quotation.id))
-      .sort((a,b)=>Number(a.lineNo)-Number(b.lineNo));
+    const [customerResponse,productResponse,lineResponse]=await Promise.all([
+      a.get('sales/customers',quotation.customerId),
+      a.list('inventory/products',{limit:100}),
+      a.list('sales/quotation-lines',{limit:100,quotationId:quotation.id}),
+    ]);
+    const customer=customerResponse.data||{};
+    const products=byId(productResponse.data||[]);
+    const lines=(lineResponse.data||[]).sort((a,b)=>Number(a.lineNo)-Number(b.lineNo));
     const rows=lines.map((line,index)=>{
       const item=products.get(Number(line.productId))||{},nonStock=line.lineType==='non_stock';
       return `<tr><td class="lineno">${index+1}</td><td class="l li-name"><b>${esc(line.description||item.name||'#'+line.productId)}</b>
@@ -837,14 +843,19 @@
   /* The canonical quotation editor follows the same Header–Detail contract in
      Demo and Production; the older Demo-only CRUD path is not used here. */
   SCREENS['new-quotation']=async function(root){
-    const s=copy(),data=await loadFrontData();
-    const customers=Array.isArray(data.customers)?data.customers:[];
-    const products=Array.isArray(data.products)?data.products:[];
+    const s=copy(),a=adapter();
+    const [customerResponse,productResponse]=await Promise.all([
+      a.list('sales/customers',{limit:100}),
+      a.list('inventory/products',{limit:100}),
+    ]);
+    const customers=customerResponse.data||[];
+    const products=productResponse.data||[];
+    const customerOptions=rows=>rows.map(row=>`<option value="${row.id}">${esc(row.code||('#'+row.id))} · ${esc(row.name||'')}</option>`).join('');
     const company=DB.company||{};
     const defaultTaxCode=company.country==='MY'||company.taxRegime==='SST'?'SV':'SR';
     const fallbackTaxRate=defaultTaxCode==='SV'?8:9;
     const state={
-      docNo:sequence('Q'),customerId:Number(customers[0]?.id||0),quoteDate:today(),validUntil:plusDays(30),probability:'50',lines:[],
+      docNo:sequence('Q'),customerId:0,quoteDate:today(),validUntil:plusDays(30),probability:'50',lines:[],
     };
     const configuredTaxRules=DB.taxRules||DB.erpSystem?.taxRules||DB.dashboardMetrics?.taxRules||
       (DB.erpSystem?.dataMode==='api'?[]:(DB.taxCodes||[]));
@@ -950,12 +961,45 @@
     root.innerHTML=`<div class="content full"><section class="master">
       <div class="pagehead">${crumbs([DB.company.name,{label:t('nav.sales'),route:'sales-home'},{label:s('quotations'),route:'quotations'},{cur:s('newQuotation')}])}${typeof salesNav==='function'?salesNav('quotations'):''}</div>
       <div class="docwrap"><div class="docpage sales-quotation-authoring-page"><div class="dochead"><div class="dh-row1"><div><div class="dt">${ic('receipt')}${esc(s('newQuotation'))}</div><div class="h1sub">${esc(s('quotationHelp'))}</div></div>${cap(s('draft'),'neutral')}</div></div>
-        <div class="panel sales-quotation-header-panel"><div class="panel-h"><h3>${esc(s('details'))}</h3></div><div class="panel-body"><div class="fldrow c2"><div class="fld"><span>${esc(s('quotationNo'))}</span><input id="newQuoteNo" value="${esc(state.docNo)}"></div><div class="fld"><span>${esc(s('customer'))} <i class="req">*</i></span><select id="newQuoteCustomer"><option value="">${esc(s('selectCustomer'))}</option>${customers.map(row=>`<option value="${row.id}" ${Number(row.id)===state.customerId?'selected':''}>${esc(row.code||('#'+row.id))} · ${esc(row.name||'')}</option>`).join('')}</select></div></div><div class="fldrow c3"><div class="fld"><span>${esc(s('quoteDate'))}</span><input id="newQuoteDate" type="date" value="${esc(state.quoteDate)}"></div><div class="fld"><span>${esc(s('validUntil'))}</span><input id="newQuoteValid" type="date" value="${esc(state.validUntil)}"></div><div class="fld"><span>${esc(s('probability'))}</span><input id="newQuoteProbability" type="number" min="0" max="100" step="1" value="${esc(state.probability)}"></div></div></div></div>
+        <div class="panel sales-quotation-header-panel"><div class="panel-h"><h3>${esc(s('details'))}</h3></div><div class="panel-body"><div class="fldrow c2"><div class="fld"><span>${esc(s('quotationNo'))}</span><input id="newQuoteNo" value="${esc(state.docNo)}"></div><div class="fld"><label for="newQuoteCustomer">${esc(s('customer'))} <i class="req">*</i></label><input type="search" class="select-filter" id="newQuoteCustomerSearch" maxlength="200" autocomplete="off" aria-label="${esc(s('selectCustomer'))}" placeholder="${esc(s('selectCustomer'))}"><select id="newQuoteCustomer" required aria-describedby="newQuoteCustomerStatus"><option value="">${esc(s('selectCustomer'))}</option>${customerOptions(customers)}</select><small id="newQuoteCustomerStatus" class="hint" role="status" hidden></small></div></div><div class="fldrow c3"><div class="fld"><span>${esc(s('quoteDate'))}</span><input id="newQuoteDate" type="date" value="${esc(state.quoteDate)}"></div><div class="fld"><span>${esc(s('validUntil'))}</span><input id="newQuoteValid" type="date" value="${esc(state.validUntil)}"></div><div class="fld"><span>${esc(s('probability'))}</span><input id="newQuoteProbability" type="number" min="0" max="100" step="1" value="${esc(state.probability)}"></div></div></div></div>
         <div class="doclayout sales-quotation-authoring-layout"><div class="docmain"><div class="panel sales-quotation-lines-panel"><div class="panel-h">${ic('box')}<h3>${esc(s('lines'))}</h3><span class="sales-quotation-line-count" data-quote-line-count></span></div><div class="panel-body sales-quotation-lines-body"><div data-quote-lines></div><div class="sales-quotation-add-row-bar"><span>${esc(s('addRow'))}</span><div>${btn(s('addStockLine'),{icon:'plus',cls:'soft',attrs:'data-add-line="stock"'})}${btn(s('addNonStockLine'),{icon:'plus',cls:'soft',attrs:'data-add-line="non_stock"'})}</div></div><p class="sales-quotation-pricing-note">${ic('info')}${esc(s('pricingNote'))}</p></div></div></div><aside class="summary sales-quotation-summary" data-quote-summary>${summary()}</aside></div>
       </div></div><div class="set-savebar sales-quotation-savebar">${btn(s('cancel'),{icon:'chevL',cls:'soft',attrs:'data-cancel-quote'})}<div class="grow"></div>${btn(s('createQuotation'),{icon:'plus',cls:'primary',attrs:'data-create-quote'})}</div>
     </section></div>`;
     root.querySelector('#newQuoteNo')?.addEventListener('input',event=>{state.docNo=event.currentTarget.value;});
-    root.querySelector('#newQuoteCustomer')?.addEventListener('change',event=>{state.customerId=Number(event.currentTarget.value)||0;});
+    const customerSearch=root.querySelector('#newQuoteCustomerSearch');
+    const customerSelect=root.querySelector('#newQuoteCustomer');
+    const customerStatus=root.querySelector('#newQuoteCustomerStatus');
+    const showCustomerStatus=message=>{
+      customerStatus.hidden=!message;
+      customerStatus.textContent=message;
+    };
+    const showCustomers=rows=>{
+      customerSelect.innerHTML=`<option value="">${esc(s('selectCustomer'))}</option>${customerOptions(rows)}`;
+      customerSelect.disabled=false;
+      showCustomerStatus(rows.length?'':t('quickCreate.noMatches'));
+    };
+    let customerLookupTimer;
+    let customerLookupVersion=0;
+    customerSearch.addEventListener('input',()=>{
+      const search=customerSearch.value.trim();
+      const version=++customerLookupVersion;
+      clearTimeout(customerLookupTimer);
+      customerSelect.value='';
+      state.customerId=0;
+      if(!search){showCustomers(customers);return;}
+      customerSelect.disabled=true;
+      showCustomerStatus(t('hr.org.loading'));
+      customerLookupTimer=setTimeout(async()=>{
+        try{
+          const result=await a.list('sales/customers',{search,limit:100});
+          if(version===customerLookupVersion&&customerSelect.isConnected) showCustomers(result.data||[]);
+        }catch(error){
+          if(version!==customerLookupVersion||!customerSelect.isConnected) return;
+          showCustomerStatus(translateApiError(error,t('error.unknown')));
+        }
+      },180);
+    });
+    customerSelect.addEventListener('change',()=>{state.customerId=Number(customerSelect.value)||0;});
     root.querySelector('#newQuoteDate')?.addEventListener('change',event=>{state.quoteDate=event.currentTarget.value;renderLines();});
     root.querySelector('#newQuoteValid')?.addEventListener('change',event=>{state.validUntil=event.currentTarget.value;});
     root.querySelector('#newQuoteProbability')?.addEventListener('input',event=>{state.probability=event.currentTarget.value;});
@@ -968,7 +1012,7 @@
         const validIdentity=line.lineType==='stock'?Number.isSafeInteger(Number(line.productId))&&Number(line.productId)>0:!line.productId&&Boolean(line.description.trim());
         return !validType||!validIdentity||!line.uom.trim()||!Number.isFinite(Number(line.qty))||Number(line.qty)<=0||!Number.isFinite(Number(line.unitPrice))||Number(line.unitPrice)<0||!line.taxCode.trim();
       });
-      if(!state.customerId){toast(s('customerRequired'),'warn');root.querySelector('#newQuoteCustomer')?.focus();return;}
+      if(!state.customerId){toast(s('customerRequired'),'warn');customerSearch.focus();return;}
       if(!state.lines.length||invalidIndex>=0){toast(s('lineRequired'),'warn');root.querySelector(`[data-quote-line="${Math.max(0,invalidIndex)}"] [data-line-${invalidIndex>=0&&state.lines[invalidIndex]?.lineType==='stock'?'product':'description'}]`)?.focus();return;}
       button.disabled=true;
       try{

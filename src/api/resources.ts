@@ -172,6 +172,7 @@ export interface ResourceDefinition {
   customerId?: any;
   numericFilters?: Record<string, any>;
   textFilters?: Record<string, any>;
+  searchColumns?: readonly any[];
     actorUserIdColumn?: any;
     scopeUserIdColumn?: any;
   dateRangeColumn?: any;
@@ -302,6 +303,7 @@ const RESOURCE_DEFINITIONS: Record<string, ResourceDefinition> = {
     updatePermission: 'sales.write',
     updateDefinition: updateDefinitionFor('sales/customers') ?? undefined,
     scopeUserIdColumn: customer.ownerUserId,
+    searchColumns: [customer.name, customer.code],
   }),
   'sales/order-lines': resource(salesOrderLine, 'sales.read'),
   'sales/deliveries': resource(salesDelivery, 'sales.read', {
@@ -676,6 +678,7 @@ function resource(
     updateDefinition?: ResourceUpdateDefinition;
     numericFilters?: Record<string, any>;
     textFilters?: Record<string, any>;
+    searchColumns?: readonly any[];
   actorUserIdColumn?: any;
   scopeUserIdColumn?: any;
     dateRangeColumn?: any;
@@ -687,6 +690,7 @@ function resource(
   if (options.customerId) allowedFilters.push('customerId');
   allowedFilters.push(...Object.keys(options.numericFilters ?? {}));
   allowedFilters.push(...Object.keys(options.textFilters ?? {}));
+  if (options.searchColumns?.length) allowedFilters.push('search');
   if (options.dateRangeColumn) allowedFilters.push('from', 'to');
   return {
     table,
@@ -707,6 +711,7 @@ function resource(
     customerId: options.customerId,
     numericFilters: options.numericFilters,
     textFilters: options.textFilters,
+    searchColumns: options.searchColumns,
     actorUserIdColumn: options.actorUserIdColumn,
     scopeUserIdColumn: options.scopeUserIdColumn,
     dateRangeColumn: options.dateRangeColumn,
@@ -890,6 +895,16 @@ export async function listResource(
   for (const [key, column] of Object.entries(definition.textFilters ?? {})) {
     if (query[key] != null && query[key] !== '') {
       predicates.push(eq(column, String(query[key])));
+    }
+  }
+  if (query.search != null) {
+    if (typeof query.search !== 'string' || query.search.length > 200) {
+      throw new InvalidResourceQueryError('search must be a string of up to 200 characters');
+    }
+    const term = query.search.trim();
+    if (term && definition.searchColumns?.length) {
+      const matches = definition.searchColumns.map(column => sql`strpos(lower(${column}), lower(${term})) > 0`);
+      predicates.push(sql`(${sql.join(matches, sql` or `)})`);
     }
   }
   if (definition.dateRangeColumn && fromDate) {

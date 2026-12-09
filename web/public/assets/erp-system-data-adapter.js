@@ -2254,6 +2254,15 @@
       params.push(String(query[filter]));
       sql+=' and '+textFilters[filter]+'=$'+params.length;
     });
+    if(key==='sales/customers'&&query.search!=null){
+      if(typeof query.search!=='string'||query.search.length>200) throw new Error('search must be a string of up to 200 characters');
+      var term=query.search.trim();
+      if(term){
+        params.push(term);
+        var searchParam='$'+params.length+'::text';
+        sql+=' and (strpos(lower(name),lower('+searchParam+'))>0 or strpos(lower(code),lower('+searchParam+'))>0)';
+      }
+    }
     params.push(limit+1);
     sql+=' order by id asc limit $'+params.length;
     var rows=(await requireDemoDb().query(sql,params)).rows;

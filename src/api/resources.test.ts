@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { DB } from '../data/db';
 import { seedDemo } from '../data/seed';
-import { salesEnquiry, salesEnquiryLine, salesQuotation, salesQuotationLine } from '../data/schema';
+import { customer, salesEnquiry, salesEnquiryLine, salesQuotation, salesQuotationLine } from '../data/schema';
 import { freshDb } from '../test/helpers';
 import {
   InvalidResourceQueryError,
@@ -81,6 +81,24 @@ describe('canonical API resources', () => {
       .rejects.toBeInstanceOf(UnknownResourceError);
     await expect(listResource(db, scope, 'inventory/products', { cursor: '1' }))
       .rejects.toThrow('cursor is invalid');
+  });
+
+  it('finds customers beyond the first page by literal name or code within the active company', async () => {
+    await db.insert(customer).values(Array.from({ length: 100 }, (_, index) => ({
+      ...scope, name: `Lookup fixture ${index}`, code: `LOOKUP-${index}`,
+    })));
+    const [expected] = await db.insert(customer).values([
+      { ...scope, name: 'UX Trading 100%', code: 'UX_NEW' },
+      { ...scope, companyFn: 'C-MY', name: 'UX Trading 100%', code: 'UX_NEW' },
+    ]).returning();
+    const first = await listResource(db, scope, 'sales/customers', { limit: 100 });
+    expect(first.data).not.toContainEqual(expected);
+    for (const search of ['trading 100%', 'ux_new']) {
+      const result = await listResource(db, scope, 'sales/customers', { search, limit: 10 });
+      expect(result.data).toEqual([expected]);
+    }
+    const literal = await listResource(db, scope, 'sales/customers', { search: 'trading _00%' });
+    expect(literal.data).toEqual([]);
   });
 
   it('filters linked quotations by their tenant-scoped enquiry id', async () => {
