@@ -72,7 +72,9 @@
     var title=options.title||'Edit master data';
     var saveLabel=options.saveLabel||'Save changes';
     var cancelLabel=options.cancelLabel||((typeof t==='function'&&t('common.cancel'))||'Cancel');
+    var size=options.size||(fields.length<=2?'small':fields.length<=6?'medium':'large');
     var modalClassNames=['master-data-editor-modal'];
+    if(fields.length===1) modalClassNames.push('master-data-editor-single');
     if(options.modalClass) modalClassNames.push(options.modalClass);
     var body='<div class="master-data-editor-body">'+
       (options.description?'<p class="hint master-data-editor-description">'+esc(options.description)+'</p>':'')+
@@ -92,9 +94,8 @@
       body:body,
       actions:(typeof btn==='function'?btn(cancelLabel,{cls:'soft',attrs:'data-master-editor-cancel="1"'}):'<button type="button" data-master-editor-cancel="1">'+esc(cancelLabel)+'</button>')+
         (typeof btn==='function'?btn(saveLabel,{icon:'check',cls:'primary',attrs:actionAttrs}):'<button type="button" data-master-editor-save="1">'+esc(saveLabel)+'</button>'),
-      width:options.width||720,
-      height:'min(80dvh,760px)',
-      maxHeight:'calc(100dvh - 16px)',
+      width:options.width||{small:420,medium:600,large:760}[size],
+      mobileMode:size==='large'?'fullscreen':'sheet',
       className:modalClass,
     });
     var modal=document.querySelector('#modalEl');

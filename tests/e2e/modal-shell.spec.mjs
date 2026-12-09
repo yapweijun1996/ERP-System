@@ -7,7 +7,7 @@
  */
 import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
@@ -129,7 +129,7 @@ async function modalMetrics(page) {
   });
 }
 
-function assertShell(metrics, label, mobile) {
+function assertShell(metrics, label, mobile, fullscreen = mobile) {
   const { modalRect, headRect, bodyRect, footRect } = metrics;
   assert(modalRect && headRect && bodyRect && footRect, `${label}: modal shell regions are incomplete`);
   assert(metrics.modalDisplay === 'grid', `${label}: modal is not using the shared grid shell`);
@@ -146,6 +146,8 @@ function assertShell(metrics, label, mobile) {
     if (metrics.closeRect) {
       assert(metrics.closeRect.width >= 44 && metrics.closeRect.height >= 44, `${label}: close target is smaller than 44px`);
     }
+  }
+  if (fullscreen) {
     assert(Math.abs(modalRect.left) <= 1 && Math.abs(modalRect.top) <= 1,
       `${label}: mobile modal is not edge-to-edge: ${JSON.stringify(modalRect)}`);
     assert(Math.abs(modalRect.width - metrics.viewportWidth) <= 1,
@@ -227,6 +229,48 @@ async function openSalesEnquiry(page) {
   await page.locator('#modalEl').waitFor({ state: 'detached', timeout: TIMEOUT });
 }
 
+async function openCompactEditors(page, viewport, mobile) {
+  await page.addInitScript(() => localStorage.setItem('aria-lang', 'zh'));
+  await bootRoute(page, 'inv-valuation', 'costing-' + viewport.width);
+  await page.getByRole('button', { name: '计价方法', exact: true }).click();
+
+  async function verifySize(label, maxWidth, maxHeight) {
+    await waitForModalOpen(page);
+    await page.locator('#modalEl .modal-foot button').first().evaluate(button => {
+      return Promise.all(button.closest('.modal').getAnimations().map(animation => animation.finished));
+    });
+    const metrics = await modalMetrics(page);
+    assertShell(metrics, label, mobile, false);
+    assert(metrics.modalRect.width <= maxWidth && metrics.modalRect.height <= maxHeight,
+      label + ': dialog has excess space ' + JSON.stringify(metrics.modalRect));
+    assert(metrics.bodyScrollHeight <= metrics.bodyClientHeight + 1,
+      label + ': dialog has unnecessary scrolling');
+    assert(Math.abs(metrics.footRect.top - metrics.bodyRect.bottom) <= 1,
+      label + ': footer does not follow the content');
+    if (mobile) {
+      assert(metrics.mode === 'sheet' && Math.abs(metrics.modalRect.bottom - viewport.height) <= 1
+        && Math.abs(metrics.modalRect.width - viewport.width) <= 1,
+      label + ': dialog is not a full-width bottom sheet');
+    }
+  }
+
+  await verifySize('Costing method', 421, 360);
+  if (process.env.ERP_CAPTURE_STOCK_COUNT === '1') {
+    const directory = path.join(ROOT, 'docs/screenshots/stock-count');
+    mkdirSync(directory, { recursive: true });
+    await page.screenshot({ path: path.join(directory, 'costing-method-' + viewport.width + '.jpg'), quality: 88 });
+  }
+  await page.keyboard.press('Escape');
+  await bootRoute(page, 'stock-transfers', 'warehouse-' + viewport.width);
+  await page.locator('[data-create-warehouse]').click();
+  await verifySize('New warehouse', 421, 360);
+  await page.keyboard.press('Escape');
+  await page.locator('#modalEl').waitFor({ state: 'detached' });
+  await page.locator('[data-create-warehouse-bin]').click();
+  await verifySize('New warehouse bin', 601, 430);
+  await page.keyboard.press('Escape');
+}
+
 async function runViewport(browser, viewport, mobile) {
   const context = await browser.newContext({
     viewport,
@@ -246,6 +290,7 @@ async function runViewport(browser, viewport, mobile) {
       await openKeyboardShortcuts(page);
       await openSalesEnquiry(page);
     }
+    await openCompactEditors(page, viewport, mobile);
     assert(browserErrors.length === 0, `${viewport.width}px modal shell browser errors: ${browserErrors.join(' | ')}`);
     console.log(`PASS modal shell: ${viewport.width}x${viewport.height} ${mobile ? 'mobile' : 'desktop'}`);
   } finally {
@@ -258,7 +303,7 @@ async function main() {
   const browser = await chromium.launch({ headless: true });
   try {
     await runViewport(browser, { width: 375, height: 812 }, true);
-    await runViewport(browser, { width: 1280, height: 900 }, false);
+    await runViewport(browser, { width: 1440, height: 900 }, false);
   } finally {
     await browser.close();
     preview.kill();

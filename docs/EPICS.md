@@ -2803,3 +2803,4 @@ and rollout prerequisites.
 | TASK-290 | Warehouse reorder rules and grouped draft purchase orders |
 | TASK-291 | FIFO inventory layers, source-linked returns and landed costs |
 | TASK-292 | One-time retained Demo inventory opening balance reconciliation |
+| TASK-293 | Content-sized shared editor dialogs |

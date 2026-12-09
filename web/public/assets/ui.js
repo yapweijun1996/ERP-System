@@ -236,7 +236,7 @@ function openModal(html,{onClose=null,className='',ariaLabel='Dialog',labelledBy
   const m=document.createElement('div'); m.className=classes.join(' '); m.id='modalEl'; m.setAttribute('role','dialog'); m.setAttribute('aria-modal','true');
   m.setAttribute('aria-label',ariaLabel||'Dialog');
   if(labelledBy) m.setAttribute('aria-labelledby',labelledBy);
-  m.dataset.mobileMode=mobileMode==='inset'?'inset':'fullscreen';
+  m.dataset.mobileMode=['inset','sheet'].includes(mobileMode)?mobileMode:'fullscreen';
   const styleValues={
     '--modal-width':modalSizeValue(width),
     '--modal-max-width':modalSizeValue(maxWidth),
