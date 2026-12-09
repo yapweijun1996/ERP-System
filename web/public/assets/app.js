@@ -191,6 +191,8 @@ function syncPomeloUi(){
   const menu=$('#pomeloMenu');
   if(!signedIn&&menu.classList.contains('show')) closeAllPops();
   menu.setAttribute('aria-label',t('pomelo.account'));
+  $('#pomeloMenuCompany').textContent=signedIn?label:'';
+  $('#pomeloMenuCredit').textContent=signedIn?`${t('pomelo.aiCredit')} · ${balance}`:'';
   $('#pomeloTopUp').href=`${window.PomeloConfig.ISSUER}/app/ai/credit`;
   $('#pomeloTopUp').innerHTML=`${ic('coins')}<span>${esc(t('pomelo.topUp'))}</span>`;
   $('#pomeloSignOut').innerHTML=`${ic('signout')}<span>${esc(t('acct.signout'))}</span>`;
@@ -215,9 +217,7 @@ function handlePomeloControl(event){
   togglePop('pomeloMenu',button);
   if(!menu.classList.contains('show')) return;
   const rect=button.getBoundingClientRect();
-  const right=Math.max(8,Math.min(innerWidth-rect.right,innerWidth-menu.offsetWidth-8));
   const top=rect.bottom+8;
-  menu.style.right=right+'px';
   menu.style.top=(top+menu.offsetHeight>innerHeight
     ?Math.max(8,rect.top-menu.offsetHeight-8):top)+'px';
   $('#pomeloTopUp').focus();
@@ -2156,7 +2156,8 @@ function togglePop(id, anchorBtn){
     // position under anchor (right-aligned)
     const r=anchorBtn.getBoundingClientRect();
     p.style.top=(r.bottom+8)+'px';
-    p.style.right=(innerWidth-r.right)+'px'; p.style.left='auto';
+    const maximumRight=Math.max(8,innerWidth-p.offsetWidth-8);
+    p.style.right=Math.max(8,Math.min(innerWidth-r.right,maximumRight))+'px'; p.style.left='auto';
     p.classList.add('show'); anchorBtn.setAttribute('aria-expanded','true');
   }
 }

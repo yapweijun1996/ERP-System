@@ -7,6 +7,7 @@ import { chromium } from 'playwright';
 
 const ISSUER = 'https://app.pomelostem.com';
 const COMPANY = 'feedback-demo';
+const COMPANY_NAME = 'Kuala Lumpur & Singapore Trading Operations';
 const TOKEN = 'demo-browser-pomelo-feedback-token';
 const IMAGE = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/2ioAAAAASUVORK5CYII=', 'base64');
 const texts = {
@@ -84,7 +85,7 @@ try {
       } else if (url.pathname === '/apps/api/v1/me') {
         await route.fulfill({ headers: cors, json: {
           sub: 'feedback-demo-actor', company_id: 'feedback-demo-company-id', company_slug: COMPANY,
-          company_name: 'Feedback Demo Company', app_id: 'erp', role: 'owner',
+          company_name: COMPANY_NAME, app_id: 'erp', role: 'owner',
           scopes: ['pomelo.read', 'pomelo.tickets.report'],
         } });
       } else if (url.pathname === '/mcp/c/' + COMPANY) {
@@ -196,6 +197,18 @@ try {
     // The seeded token above is a different bearer for the same verified account.
     await boot(page, '', 'settings');
     await page.locator('#set-feedback').getByRole('link', { name: 'TK-0421' }).waitFor();
+    const account = page.locator('#pomeloAccountBtn');
+    await page.waitForFunction(name => window.PomeloSession.getAccount()?.company_name === name, COMPANY_NAME);
+    await account.click();
+    const accountMenu = page.getByRole('menu', { name: 'Pomelo account' });
+    assert.equal(await accountMenu.locator('#pomeloMenuCompany').innerText(), COMPANY_NAME);
+    assert.match(await accountMenu.locator('#pomeloMenuCredit').innerText(), /AI credit/);
+    const accountBounds = await accountMenu.boundingBox();
+    assert(accountBounds.x >= 0 && accountBounds.x + accountBounds.width <= width + 1);
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => document.activeElement?.id === 'pomeloAccountBtn');
+    assert.equal(await page.getByRole('button', { name: 'Account', exact: true }).count(), 1);
+    assert.equal(await page.getByRole('button', { name: 'Notifications', exact: true }).count(), 1);
     assert.equal(requests.length, 1);
     assert.deepEqual(errors, []);
     console.log(`Product feedback passed at ${width}px (five languages, draft, attachment, ticket and persisted list)`);
