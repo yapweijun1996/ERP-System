@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { Pool } from 'pg';
@@ -12,7 +12,8 @@ import {
   withTenantTransaction,
 } from '../data/tenantTransaction';
 import { completeProductionSetup } from '../modules/setup/completeSetup';
-import { roleTemplate } from '../auth/accessCatalog';
+import { COMPANY_OWNER_ROLE_TEMPLATE_KEY, roleTemplate } from '../auth/accessCatalog';
+import { PERMISSIONS } from '../auth/permissionKeys';
 import { createInvitation, acceptInvitation, requestPasswordReset, confirmPasswordReset } from '../auth/lifecycle';
 import { decryptToken, encryptToken, type EncryptedToken } from '../auth/tokenCrypto';
 import { processOutboxBatch } from '../worker/outbox';
@@ -179,8 +180,11 @@ suite('PostgreSQL 16 security lifecycle proof', () => {
 
     const [admin] = await db.select().from(schema.appUser)
       .where(eq(schema.appUser.userId, setup.userId));
-    const [adminRole] = await db.select().from(schema.role)
-      .where(eq(schema.role.masterFn, setup.masterFn));
+    const [ownerRole] = await db.select().from(schema.role).where(and(
+      eq(schema.role.masterFn, setup.masterFn),
+      eq(schema.role.companyFn, setup.companyFn),
+      eq(schema.role.sourceTemplateKey, COMPANY_OWNER_ROLE_TEMPLATE_KEY),
+    ));
     // Company Owner is intentionally not an approval/payment/payroll bypass.
     // Give this security proof an explicit, auditable test role for the sensitive
     // expense lifecycle it exercises instead of relying on the retired flag.
@@ -252,16 +256,51 @@ suite('PostgreSQL 16 security lifecycle proof', () => {
       tokenEncryptionKey: key,
       publicUrl: 'https://erp.example.test',
     };
-    const invitation = await createInvitation(db, {
+    const inviter = {
       userId: admin.userId,
       masterFn: setup.masterFn,
       activeCompanyFn: setup.companyFn,
       username: admin.username,
       email: admin.email,
       fullName: admin.fullName,
-    }, {
+    };
+    await expect(createInvitation(db, inviter, {
+      email: 'owner-invite@security-proof.example',
+      roleId: ownerRole.roleId,
+    }, 'pg-invite-owner-denied', lifecycle)).rejects.toMatchObject({
+      status: 403,
+      code: 'protected_role_assignment',
+    });
+
+    const [inviteeRole] = await db.insert(schema.role).values({
+      masterFn: setup.masterFn,
+      companyFn: setup.companyFn,
+      name: 'PostgreSQL Security Expense Submitter',
+      sourceTemplateKey: 'custom',
+    }).returning({ roleId: schema.role.roleId });
+    await db.insert(schema.rolePermission).values([
+      PERMISSIONS.employeeReceiptsWrite,
+      PERMISSIONS.employeeClaimsWrite,
+      PERMISSIONS.expensesCompanyReceiptsCreate,
+      PERMISSIONS.expensesCompanyReceiptsReadCompany,
+    ].map((permissionKey) => ({
+      masterFn: setup.masterFn,
+      roleId: inviteeRole.roleId,
+      permissionKey,
+    })));
+    await withTenantTransaction(db, {
+      masterFn: setup.masterFn,
+      companyFn: setup.companyFn,
+    }, (tx) => tx.insert(schema.roleResourceScope).values({
+      masterFn: setup.masterFn,
+      companyFn: setup.companyFn,
+      roleId: inviteeRole.roleId,
+      resourceKey: 'expenses/*',
+      scope: 'company',
+    }));
+    const invitation = await createInvitation(db, inviter, {
       email: 'invitee@security-proof.example',
-      roleId: adminRole.roleId,
+      roleId: inviteeRole.roleId,
     }, 'pg-invite-proof', lifecycle);
     const [inviteEvent] = await db.select().from(schema.outboxEvent)
       .where(eq(schema.outboxEvent.aggregateId, String(invitation.id)));
@@ -282,6 +321,18 @@ suite('PostgreSQL 16 security lifecycle proof', () => {
       password: 'invited-password',
       language: 'vi',
     }, 'pg-accept-proof');
+    expect(await withTenantTransaction(db, {
+      masterFn: setup.masterFn,
+      companyFn: setup.companyFn,
+    }, (tx) => tx.select().from(schema.userCompanyRole)
+      .where(eq(schema.userCompanyRole.userId, accepted.userId)))).toEqual([
+      expect.objectContaining({
+        companyFn: setup.companyFn,
+        roleId: inviteeRole.roleId,
+        assignedByUserId: admin.userId,
+        assignmentSource: 'invitation',
+      }),
+    ]);
     await expect(acceptInvitation(db, {
       token: inviteToken,
       fullName: 'Replay',
