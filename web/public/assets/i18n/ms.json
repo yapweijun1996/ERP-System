@@ -1,4 +1,7 @@
 {
+  "pomelo.signIn": "Log masuk dengan Pomelo",
+  "pomelo.creditExhausted": "Kredit AI Pomelo anda telah habis. Tambah nilai untuk meneruskan.",
+  "pomelo.appNotEnabled": "Aplikasi ERP ini belum didayakan untuk syarikat Pomelo anda.",
   "acct.activity": "Aktiviti anda",
   "acct.prefs": "Keutamaan",
   "acct.profile": "Profil anda",

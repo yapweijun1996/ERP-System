@@ -1,4 +1,7 @@
 {
+  "pomelo.signIn": "使用 Pomelo 登录",
+  "pomelo.creditExhausted": "Pomelo AI 点数已用尽，请充值后继续。",
+  "pomelo.appNotEnabled": "您的 Pomelo 公司尚未启用此 ERP 应用。",
   "acct.activity": "您的活动",
   "acct.prefs": "偏好设置",
   "acct.profile": "您的资料",

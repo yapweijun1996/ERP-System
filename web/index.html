@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>Aria ERP</title>
 <meta name="theme-color" content="#F5F5F7" />
+<meta name="pomelo-issuer" content="https://app.pomelostem.com" />
+<meta name="pomelo-gateway" content="https://gateway.pomelostem.com/v1" />
 <meta name="color-scheme" content="light" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -84,6 +86,7 @@
       <button class="iconbtn" id="calendarBtn" data-tip="Team Calendar" data-i18n-tip="myWork.nav.teamCalendar" data-i18n-aria-label="myWork.nav.teamCalendar" aria-label="Team Calendar" hidden></button>
       <button class="iconbtn" id="langBtn" data-tip="Language" data-i18n-tip="tip.language" aria-haspopup="true" aria-expanded="false"></button>
       <button class="iconbtn" id="themeBtn" data-tip="Toggle appearance" data-i18n-tip="tip.theme" aria-label="Toggle appearance"></button>
+      <button class="pomelo-account-control" id="pomeloAccountBtn" type="button">Sign in with Pomelo</button>
       <div class="popwrap">
         <button class="avatar" id="avatarBtn" data-tip="Account · Dana Reyes" aria-haspopup="true" aria-expanded="false">
           <svg class="profile-avatar-fallback" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"
@@ -151,6 +154,8 @@
 </div>
 
 <script src="%BASE_URL%assets/icons.js"></script>
+<script src="%BASE_URL%assets/pomelo-config.js"></script>
+<script src="%BASE_URL%assets/pomelo-session.js"></script>
 <!-- sample dataset (split from data.js by domain). data-core.js declares `DB`
      + shared helpers and MUST load first; master data before sales/crm/service. -->
 <script src="%BASE_URL%assets/data-core.js?v=20260728-approval-inbox-v1"></script>
