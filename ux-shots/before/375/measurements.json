@@ -1,0 +1,2796 @@
+{
+  "viewport": {
+    "width": 375,
+    "height": 812
+  },
+  "errors": [
+    {
+      "route": "#new-purchase-order",
+      "message": "i is not a function"
+    },
+    {
+      "route": "#employee",
+      "message": "Failed to load resource: net::ERR_FAILED",
+      "source": "http://127.0.0.1:4300/assets/i18n/zh.json?v=20260916-platform-mobile-context-v1"
+    },
+    {
+      "route": "#employee",
+      "message": "Failed to load locale zh TypeError: Failed to fetch\n    at loadLocale (http://127.0.0.1:4300/assets/i18n.js?v=20260916-platform-mobile-context-v1:1:3072)\n    at setLang (http://127.0.0.1:4300/assets/i18n.js?v=20260916-platform-mobile-context-v1:1:10194)\n    at HTMLButtonElement.<anonymous> (http://127.0.0.1:4300/assets/i18n.js?v=20260916-platform-mobile-context-v1:4:270)",
+      "source": "http://127.0.0.1:4300/assets/i18n.js?v=20260916-platform-mobile-context-v1"
+    }
+  ],
+  "steps": {
+    "b0-language": {
+      "ms": 4,
+      "shot": "ux-shots/before/375/b0-language.png",
+      "width": 375,
+      "rootOverflow": 0,
+      "appOverflow": 0,
+      "smallTargetCount": 2,
+      "smallTargets": [
+        [
+          "Skip to content",
+          127,
+          36
+        ],
+        [
+          "#wizardShowcase",
+          301,
+          38
+        ]
+      ],
+      "unnamed": [],
+      "truncated": [],
+      "heading": [
+        "Choose your language"
+      ],
+      "text": ""
+    },
+    "b1-organization": {
+      "ms": 66,
+      "shot": "ux-shots/before/375/b1-organization.png",
+      "width": 375,
+      "rootOverflow": 0,
+      "appOverflow": 0,
+      "smallTargetCount": 2,
+      "smallTargets": [
+        [
+          "Skip to content",
+          127,
+          36
+        ],
+        [
+          "#wizardShowcase",
+          301,
+          38
+        ]
+      ],
+      "unnamed": [],
+      "truncated": [],
+      "heading": [
+        "Name your organization"
+      ],
+      "text": ""
+    },
+    "b2-company": {
+      "ms": 54,
+      "shot": "ux-shots/before/375/b2-company.png",
+      "width": 375,
+      "rootOverflow": 0,
+      "appOverflow": 0,
+      "smallTargetCount": 4,
+      "smallTargets": [
+        [
+          "Skip to content",
+          127,
+          36
+        ],
+        [
+          "Singapore",
+          83,
+          26
+        ],
+        [
+          "Malaysia",
+          71,
+          26
+        ],
+        [
+          "#wizardShowcase",
+          301,
+          38
+        ]
+      ],
+      "unnamed": [],
+      "truncated": [],
+      "heading": [
+        "Add your first company"
+      ],
+      "text": ""
+    },
+    "b3-administrator": {
+      "ms": 59,
+      "shot": "ux-shots/before/375/b3-administrator.png",
+      "width": 375,
+      "rootOverflow": 0,
+      "appOverflow": 0,
+      "smallTargetCount": 5,
+      "smallTargets": [
+        [
+          "Skip to content",
+          127,
+          36
+        ],
+        [
+          "#wizGeneratePassword",
+          208,
+          38
+        ],
+        [
+          "#wizCopyCredentials",
+          142,
+          38
+        ],
+        [
+          "#wizDownloadCredentials",
+          176,
+          38
+        ],
+        [
+          "#wizardShowcase",
+          301,
+          38
+        ]
+      ],
+      "unnamed": [],
+      "truncated": [],
+      "heading": [
+        "Create the first admin user"
+      ],
+      "text": ""
+    },
+    "b4-modules": {
+      "ms": 68,
+      "shot": "ux-shots/before/375/b4-modules.png",
+      "width": 375,
+      "rootOverflow": 0,
+      "appOverflow": 0,
+      "smallTargetCount": 2,
+      "smallTargets": [
+        [
+          "Skip to content",
+          127,
+          36
+        ],
+        [
+          "#wizardShowcase",
+          301,
+          38
+        ]
+      ],
+      "unnamed": [],
+      "truncated": [],
+      "heading": [
+        "Activate company modules"
+      ],
+      "text": ""
+    },
+    "b5-ai": {
+      "ms": 80,
+      "shot": "ux-shots/before/375/b5-ai.png",
+      "width": 375,
+      "rootOverflow": 0,
+      "appOverflow": 0,
+      "smallTargetCount": 3,
+      "smallTargets": [
+        [
+          "Skip to content",
+          127,
+          36
+        ],
+        [
+          "#wizTestProvider",
+          136,
+          38
+        ],
+        [
+          "#wizardShowcase",
+          301,
+          38
+        ]
+      ],
+      "unnamed": [],
+      "truncated": [],
+      "heading": [
+        "Connect an AI provider (optional)"
+      ],
+      "text": ""
+    },
+    "b6-review": {
+      "ms": 62,
+      "shot": "ux-shots/before/375/b6-review.png",
+      "width": 375,
+      "rootOverflow": 0,
+      "appOverflow": 0,
+      "smallTargetCount": 2,
+      "smallTargets": [
+        [
+          "Skip to content",
+          127,
+          36
+        ],
+        [
+          "#wizardShowcase",
+          301,
+          38
+        ]
+      ],
+      "unnamed": [],
+      "truncated": [],
+      "heading": [
+        "Review and finish"
+      ],
+      "text": ""
+    },
+    "b7-finish": {
+      "ms": 9383,
+      "shot": "ux-shots/before/375/b7-finish.png",
+      "width": 375,
+      "rootOverflow": 0,
+      "appOverflow": 0,
+      "smallTargetCount": 1,
+      "smallTargets": [
+        [
+          "Skip to content",
+          127,
+          36
+        ]
+      ],
+      "unnamed": [],
+      "truncated": [],
+      "heading": [
+        "Sign in"
+      ],
+      "text": ""
+    },
+    "c-showcase": {
+      "ms": 9310,
+      "shot": "ux-shots/before/375/c-showcase.png",
+      "width": 375,
+      "rootOverflow": 0,
+      "appOverflow": 0,
+      "smallTargetCount": 2,
+      "smallTargets": [
+        [
+          "Skip to content",
+          127,
+          36
+        ],
+        [
+          "OPEN ALL",
+          69,
+          18
+        ]
+      ],
+      "unnamed": [
+        "#avatarBtn"
+      ],
+      "truncated": [],
+      "heading": [
+        "Good morning, Avery"
+      ],
+      "text": "Acme Singapore\n›\nHome\nGood morning, Avery\nSingapore HQ · FY2026 · P06 · here’s what needs you today.\nNEEDS YOUR ATTENTION\n4 ITEMS\nApprovals awaiting you\nDemo queue\n7\n\nThis queue is built from real pending sales, purchasi"
+    },
+    "d-dashboard": {
+      "ms": 4,
+      "shot": "ux-shots/before/375/d-dashboard.png",
+      "width": 375,
+      "rootOverflow": 0,
+      "appOverflow": 0,
+      "smallTargetCount": 2,
+      "smallTargets": [
+        [
+          "Skip to content",
+          127,
+          36
+        ],
+        [
+          "OPEN ALL",
+          69,
+          18
+        ]
+      ],
+      "unnamed": [
+        "#avatarBtn"
+      ],
+      "truncated": [],
+      "heading": [
+        "Good morning, Avery"
+      ],
+      "text": "Acme Singapore\n›\nHome\nGood morning, Avery\nSingapore HQ · FY2026 · P06 · here’s what needs you today.\nNEEDS YOUR ATTENTION\n4 ITEMS\nApprovals awaiting you\nDemo queue\n7\n\nThis queue is built from real pending sales, purchasi"
+    },
+    "e1-enquiries": {
+      "ms": 1133,
+      "shot": "ux-shots/before/375/e1-enquiries.png",
+      "width": 375,
+      "rootOverflow": 0,
+      "appOverflow": 0,
+      "smallTargetCount": 18,
+      "smallTargets": [
+        [
+          "Skip to content",
+          127,
+          36
+        ],
+        [
+          "Sales",
+          30,
+          18
+        ],
+        [
+          "Sales Dashboard",
+          146,
+          31
+        ],
+        [
+          "Sales Enquiries",
+          141,
+          31
+        ],
+        [
+          "Quotations",
+          112,
+          31
+        ],
+        [
+          "Sales Orders",
+          121,
+          31
+        ],
+        [
+          "Delivery Orders",
+          139,
+          31
+        ],
+        [
+          "Sales Invoices",
+          129,
+          31
+        ],
+        [
+          "Sales Returns / RMA",
+          166,
+          31
+        ],
+        [
+          "Customer Credit Notes",
+          183,
+          31
+        ],
+        [
+          "Customer Debit Notes",
+          180,
+          31
+        ],
+        [
+          "Sales Approvals",
+          139,
+          31
+        ],
+        [
+          "Credit Control",
+          129,
+          31
+        ],
+        [
+          "Price Lists",
+          105,
+          31
+        ],
+        [
+          "Discounts",
+          104,
+          31
+        ],
+        [
+          "Sales Commission",
+          154,
+          31
+        ],
+        [
+          "Sales Reports",
+          126,
+          31
+        ],
+        [
+          "New enquiry",
+          125,
+          30
+        ]
+      ],
+      "unnamed": [
+        "#avatarBtn"
+      ],
+      "truncated": [],
+      "heading": [
+        "Enquiries"
+      ],
+      "text": "Acme Singapore\n›\nSales\n›\nEnquiries\nSales Dashboard\nSales Enquiries\nQuotations\nSales Orders\nDelivery Orders\nSales Invoices\nSales Returns / RMA\nCustomer Credit Notes\nCustomer Debit Notes\nSales Approvals\nCredit Control\nPric"
+    },
+    "e2-enquiry-dialog": {
+      "ms": 58,
+      "shot": "ux-shots/before/375/e2-enquiry-dialog.png",
+      "width": 375,
+      "rootOverflow": 0,
+      "appOverflow": 0,
+      "smallTargetCount": 21,
+      "smallTargets": [
+        [
+          "Skip to content",
+          127,
+          36
+        ],
+        [
+          "Sales",
+          30,
+          18
+        ],
+        [
+          "Sales Dashboard",
+          146,
+          31
+        ],
+        [
+          "Sales Enquiries",
+          141,
+          31
+        ],
+        [
+          "Quotations",
+          112,
+          31
+        ],
+        [
+          "Sales Orders",
+          121,
+          31
+        ],
+        [
+          "Delivery Orders",
+          139,
+          31
+        ],
+        [
+          "Sales Invoices",
+          129,
+          31
+        ],
+        [
+          "Sales Returns / RMA",
+          166,
+          31
+        ],
+        [
+          "Customer Credit Notes",
+          183,
+          31
+        ],
+        [
+          "Customer Debit Notes",
+          180,
+          31
+        ],
+        [
+          "Sales Approvals",
+          139,
+          31
+        ],
+        [
+          "Credit Control",
+          129,
+          31
+        ],
+        [
+          "Price Lists",
+          105,
+          31
+        ],
+        [
+          "Discounts",
+          104,
+          31
+        ],
+        [
+          "Sales Commission",
+          154,
+          31
+        ],
+        [
+          "Sales Reports",
+          126,
+          31
+        ],
+        [
+          "New enquiry",
+          125,
+          30
+        ],
+        [
+          "Cancel",
+          34,
+          34
+        ],
+        [
+          "Create new customer",
+          161,
+          19
+        ],
+        [
+          "Show options",
+          26,
+          26
+        ]
+      ],
+      "unnamed": [
+        "#avatarBtn"
+      ],
+      "truncated": [],
+      "heading": [
+        "Enquiries",
+        "New enquiry"
+      ],
+      "text": "New enquiry\nEnquiry number\n·\nNumber assigned on create\nCustomer\n*\nCreate new customer\n\nSelect a customer to continue.\n\nSubject\n*\n0 / 100\nDate\n*\nChannel\nDirect\nEmail\nPhone\nWeb\nEstimated value\nSGD\n\nOptional, enter the expe"
+    },
+    "e3-new-customer": {
+      "ms": 34,
+      "shot": "ux-shots/before/375/e3-new-customer.png",
+      "width": 375,
+      "rootOverflow": 0,
+      "appOverflow": 0,
+      "smallTargetCount": 19,
+      "smallTargets": [
+        [
+          "Skip to content",
+          127,
+          36
+        ],
+        [
+          "Sales",
+          30,
+          18
+        ],
+        [
+          "Sales Dashboard",
+          146,
+          31
+        ],
+        [
+          "Sales Enquiries",
+          141,
+          31
+        ],
+        [
+          "Quotations",
+          112,
+          31
+        ],
+        [
+          "Sales Orders",
+          121,
+          31
+        ],
+        [
+          "Delivery Orders",
+          139,
+          31
+        ],
+        [
+          "Sales Invoices",
+          129,
+          31
+        ],
+        [
+          "Sales Returns / RMA",
+          166,
+          31
+        ],
+        [
+          "Customer Credit Notes",
+          183,
+          31
+        ],
+        [
+          "Customer Debit Notes",
+          180,
+          31
+        ],
+        [
+          "Sales Approvals",
+          139,
+          31
+        ],
+        [
+          "Credit Control",
+          129,
+          31
+        ],
+        [
+          "Price Lists",
+          105,
+          31
+        ],
+        [
+          "Discounts",
+          104,
+          31
+        ],
+        [
+          "Sales Commission",
+          154,
+          31
+        ],
+        [
+          "Sales Reports",
+          126,
+          31
+        ],
+        [
+          "New enquiry",
+          125,
+          30
+        ],
+        [
+          "Close",
+          34,
+          34
+        ]
+      ],
+      "unnamed": [
+        "#avatarBtn"
+      ],
+      "truncated": [],
+      "heading": [
+        "Enquiries"
+      ],
+      "text": "Create new customer\nCUSTOMER NAME *\nCUSTOMER CODE\nOptional. Leave blank to generate automatically.\nINDUSTRY\nCancel\nCreate"
+    },
+    "e4-customer-created": {
+      "ms": 3373,
+      "shot": "ux-shots/before/375/e4-customer-created.png",
+      "width": 375,
+      "rootOverflow": 0,
+      "appOverflow": 0,
+      "smallTargetCount": 21,
+      "smallTargets": [
+        [
+          "Skip to content",
+          127,
+          36
+        ],
+        [
+          "Sales",
+          30,
+          18
+        ],
+        [
+          "Sales Dashboard",
+          146,
+          31
+        ],
+        [
+          "Sales Enquiries",
+          141,
+          31
+        ],
+        [
+          "Quotations",
+          112,
+          31
+        ],
+        [
+          "Sales Orders",
+          121,
+          31
+        ],
+        [
+          "Delivery Orders",
+          139,
+          31
+        ],
+        [
+          "Sales Invoices",
+          129,
+          31
+        ],
+        [
+          "Sales Returns / RMA",
+          166,
+          31
+        ],
+        [
+          "Customer Credit Notes",
+          183,
+          31
+        ],
+        [
+          "Customer Debit Notes",
+          180,
+          31
+        ],
+        [
+          "Sales Approvals",
+          139,
+          31
+        ],
+        [
+          "Credit Control",
+          129,
+          31
+        ],
+        [
+          "Price Lists",
+          105,
+          31
+        ],
+        [
+          "Discounts",
+          104,
+          31
+        ],
+        [
+          "Sales Commission",
+          154,
+          31
+        ],
+        [
+          "Sales Reports",
+          126,
+          31
+        ],
+        [
+          "New enquiry",
+          125,
+          30
+        ],
+        [
+          "Cancel",
+          34,
+          34
+        ],
+        [
+          "Create new customer",
+          161,
+          19
+        ],
+        [
+          "Show options",
+          26,
+          26
+        ]
+      ],
+      "unnamed": [
+        "#avatarBtn"
+      ],
+      "truncated": [],
+      "heading": [
+        "Enquiries",
+        "New enquiry"
+      ],
+      "text": "New enquiry\nEnquiry number\n·\nNumber assigned on create\nCustomer\n*\nCreate new customer\nSubject\n*\n0 / 100\nDate\n*\nChannel\nDirect\nEmail\nPhone\nWeb\nEstimated value\nSGD\n\nOptional, enter the expected transaction amount\n\nOwner\n\nY"
+    },
+    "e5-quotation": {
+      "ms": 321,
+      "shot": "ux-shots/before/375/e5-quotation.png",
+      "width": 375,
+      "rootOverflow": 0,
+      "appOverflow": 0,
+      "smallTargetCount": 17,
+      "smallTargets": [
+        [
+          "Skip to content",
+          127,
+          36
+        ],
+        [
+          "Sales",
+          30,
+          18
+        ],
+        [
+          "Sales Dashboard",
+          146,
+          31
+        ],
+        [
+          "Sales Enquiries",
+          136,
+          31
+        ],
+        [
+          "Quotations",
+          117,
+          31
+        ],
+        [
+          "Sales Orders",
+          121,
+          31
+        ],
+        [
+          "Delivery Orders",
+          139,
+          31
+        ],
+        [
+          "Sales Invoices",
+          129,
+          31
+        ],
+        [
+          "Sales Returns / RMA",
+          166,
+          31
+        ],
+        [
+          "Customer Credit Notes",
+          183,
+          31
+        ],
+        [
+          "Customer Debit Notes",
+          180,
+          31
+        ],
+        [
+          "Sales Approvals",
+          139,
+          31
+        ],
+        [
+          "Credit Control",
+          129,
+          31
+        ],
+        [
+          "Price Lists",
+          105,
+          31
+        ],
+        [
+          "Discounts",
+          104,
+          31
+        ],
+        [
+          "Sales Commission",
+          154,
+          31
+        ],
+        [
+          "Sales Reports",
+          126,
+          31
+        ]
+      ],
+      "unnamed": [
+        "#avatarBtn"
+      ],
+      "truncated": [],
+      "heading": [
+        "Quotations"
+      ],
+      "text": "Acme Singapore\n›\nSales\n›\nQuotations\nSales Dashboard\nSales Enquiries\nQuotations\nSales Orders\nDelivery Orders\nSales Invoices\nSales Returns / RMA\nCustomer Credit Notes\nCustomer Debit Notes\nSales Approvals\nCredit Control\nPri"
+    },
+    "e6-new-quote": {
+      "ms": 1644,
+      "shot": "ux-shots/before/375/e6-new-quote.png",
+      "width": 375,
+      "rootOverflow": 0,
+      "appOverflow": 0,
+      "smallTargetCount": 23,
+      "smallTargets": [
+        [
+          "Skip to content",
+          127,
+          36
+        ],
+        [
+          "Sales",
+          30,
+          18
+        ],
+        [
+          "Quotations",
+          66,
+          18
+        ],
+        [
+          "Sales Dashboard",
+          146,
+          31
+        ],
+        [
+          "Sales Enquiries",
+          136,
+          31
+        ],
+        [
+          "Quotations",
+          117,
+          31
+        ],
+        [
+          "Sales Orders",
+          121,
+          31
+        ],
+        [
+          "Delivery Orders",
+          139,
+          31
+        ],
+        [
+          "Sales Invoices",
+          129,
+          31
+        ],
+        [
+          "Sales Returns / RMA",
+          166,
+          31
+        ],
+        [
+          "Customer Credit Notes",
+          183,
+          31
+        ],
+        [
+          "Customer Debit Notes",
+          180,
+          31
+        ],
+        [
+          "Sales Approvals",
+          139,
+          31
+        ],
+        [
+          "Credit Control",
+          129,
+          31
+        ],
+        [
+          "Price Lists",
+          105,
+          31
+        ],
+        [
+          "Discounts",
+          104,
+          31
+        ],
+        [
+          "Sales Commission",
+          154,
+          31
+        ],
+        [
+          "Sales Reports",
+          126,
+          31
+        ],
+        [
+          "Remove line",
+          32,
+          32
+        ],
+        [
+          "Stock",
+          48,
+          28
+        ],
+        [
+          "Non-stock",
+          74,
+          28
+        ],
+        [
+          "Add stock item",
+          305,
+          36
+        ],
+        [
+          "Add non-stock line",
+          305,
+          36
+        ]
+      ],
+      "unnamed": [
+        "#avatarBtn"
+      ],
+      "truncated": [],
+      "heading": [],
+      "text": "Acme Singapore\n›\nSales\n›\nQuotations\n›\nNew quotation\nSales Dashboard\nSales Enquiries\nQuotations\nSales Orders\nDelivery Orders\nSales Invoices\nSales Returns / RMA\nCustomer Credit Notes\nCustomer Debit Notes\nSales Approvals\nCr"
+    },
+    "f1-orders": {
+      "ms": 2124,
+      "shot": "ux-shots/before/375/f1-orders.png",
+      "width": 375,
+      "rootOverflow": 0,
+      "appOverflow": 0,
+      "smallTargetCount": 19,
+      "smallTargets": [
+        [
+          "Skip to content",
+          127,
+          36
+        ],
+        [
+          "Purchasing",
+          66,
+          18
+        ],
+        [
+          "Dashboard",
+          111,
+          31
+        ],
+        [
+          "Suppliers",
+          101,
+          31
+        ],
+        [
+          "Purchase Requisitions",
+          178,
+          31
+        ],
+        [
+          "Requests for Quotation",
+          186,
+          31
+        ],
+        [
+          "Supplier Quotations",
+          166,
+          31
+        ],
+        [
+          "Purchase Orders",
+          151,
+          31
+        ],
+        [
+          "Goods Receipts",
+          138,
+          31
+        ],
+        [
+          "Supplier Invoices",
+          148,
+          31
+        ],
+        [
+          "Purchase Returns",
+          151,
+          31
+        ],
+        [
+          "Supplier Credit Notes",
+          174,
+          31
+        ],
+        [
+          "Supplier Debit Notes",
+          170,
+          31
+        ],
+        [
+          "Purchase Approvals",
+          164,
+          31
+        ],
+        [
+          "Supplier Price Lists",
+          159,
+          31
+        ],
+        [
+          "Landed Cost",
+          120,
+          31
+        ],
+        [
+          "Vendor Performance",
+          171,
+          31
+        ],
+        [
+          "Purchasing Reports",
+          163,
+          31
+        ],
+        [
+          "New PO",
+          94,
+          30
+        ]
+      ],
+      "unnamed": [
+        "#avatarBtn"
+      ],
+      "truncated": [],
+      "heading": [
+        "Purchase Orders"
+      ],
+      "text": "Acme Singapore\n›\nPurchasing\n›\nPurchase Orders\nDashboard\nSuppliers\nPurchase Requisitions\nRequests for Quotation\nSupplier Quotations\nPurchase Orders\nGoods Receipts\nSupplier Invoices\nPurchase Returns\nSupplier Credit Notes\nS"
+    },
+    "f2-new-po": {
+      "ms": 2344,
+      "shot": "ux-shots/before/375/f2-new-po.png",
+      "width": 375,
+      "rootOverflow": 0,
+      "appOverflow": 0,
+      "smallTargetCount": 18,
+      "smallTargets": [
+        [
+          "Skip to content",
+          127,
+          36
+        ],
+        [
+          "Dashboard",
+          111,
+          31
+        ],
+        [
+          "Suppliers",
+          101,
+          31
+        ],
+        [
+          "Purchase Requisitions",
+          178,
+          31
+        ],
+        [
+          "Requests for Quotation",
+          186,
+          31
+        ],
+        [
+          "Supplier Quotations",
+          166,
+          31
+        ],
+        [
+          "Purchase Orders",
+          151,
+          31
+        ],
+        [
+          "Goods Receipts",
+          138,
+          31
+        ],
+        [
+          "Supplier Invoices",
+          148,
+          31
+        ],
+        [
+          "Purchase Returns",
+          151,
+          31
+        ],
+        [
+          "Supplier Credit Notes",
+          174,
+          31
+        ],
+        [
+          "Supplier Debit Notes",
+          170,
+          31
+        ],
+        [
+          "Purchase Approvals",
+          164,
+          31
+        ],
+        [
+          "Supplier Price Lists",
+          159,
+          31
+        ],
+        [
+          "Landed Cost",
+          120,
+          31
+        ],
+        [
+          "Vendor Performance",
+          171,
+          31
+        ],
+        [
+          "Purchasing Reports",
+          163,
+          31
+        ],
+        [
+          "#wCancel",
+          63,
+          30
+        ]
+      ],
+      "unnamed": [
+        "#avatarBtn"
+      ],
+      "truncated": [],
+      "heading": [
+        "New Purchase Order"
+      ],
+      "text": "Acme Singapore\n›\nPurchasing\n›\nPurchase Orders\n›\nNew\nDashboard\nSuppliers\nPurchase Requisitions\nRequests for Quotation\nSupplier Quotations\nPurchase Orders\nGoods Receipts\nSupplier Invoices\nPurchase Returns\nSupplier Credit N"
+    },
+    "f3-po-lines": {
+      "ms": 49,
+      "shot": "ux-shots/before/375/f3-po-lines.png",
+      "width": 375,
+      "rootOverflow": 0,
+      "appOverflow": 0,
+      "smallTargetCount": 20,
+      "smallTargets": [
+        [
+          "Skip to content",
+          127,
+          36
+        ],
+        [
+          "Dashboard",
+          111,
+          31
+        ],
+        [
+          "Suppliers",
+          101,
+          31
+        ],
+        [
+          "Purchase Requisitions",
+          178,
+          31
+        ],
+        [
+          "Requests for Quotation",
+          186,
+          31
+        ],
+        [
+          "Supplier Quotations",
+          166,
+          31
+        ],
+        [
+          "Purchase Orders",
+          151,
+          31
+        ],
+        [
+          "Goods Receipts",
+          138,
+          31
+        ],
+        [
+          "Supplier Invoices",
+          148,
+          31
+        ],
+        [
+          "Purchase Returns",
+          151,
+          31
+        ],
+        [
+          "Supplier Credit Notes",
+          174,
+          31
+        ],
+        [
+          "Supplier Debit Notes",
+          170,
+          31
+        ],
+        [
+          "Purchase Approvals",
+          164,
+          31
+        ],
+        [
+          "Supplier Price Lists",
+          159,
+          31
+        ],
+        [
+          "Landed Cost",
+          120,
+          31
+        ],
+        [
+          "Vendor Performance",
+          171,
+          31
+        ],
+        [
+          "Purchasing Reports",
+          163,
+          31
+        ],
+        [
+          "#wAddLow",
+          151,
+          30
+        ],
+        [
+          "#wAdd",
+          96,
+          30
+        ],
+        [
+          "#wBack",
+          75,
+          30
+        ]
+      ],
+      "unnamed": [
+        "#avatarBtn"
+      ],
+      "truncated": [],
+      "heading": [
+        "New Purchase Order"
+      ],
+      "text": "Acme Singapore\n›\nPurchasing\n›\nPurchase Orders\n›\nNew\nDashboard\nSuppliers\nPurchase Requisitions\nRequests for Quotation\nSupplier Quotations\nPurchase Orders\nGoods Receipts\nSupplier Invoices\nPurchase Returns\nSupplier Credit N"
+    },
+    "g-profit-loss": {
+      "ms": 1152,
+      "shot": "ux-shots/before/375/g-profit-loss.png",
+      "width": 375,
+      "rootOverflow": 0,
+      "appOverflow": 0,
+      "smallTargetCount": 14,
+      "smallTargets": [
+        [
+          "Skip to content",
+          127,
+          36
+        ],
+        [
+          "Finance",
+          45,
+          18
+        ],
+        [
+          "General Ledger",
+          138,
+          31
+        ],
+        [
+          "Account Ledger",
+          140,
+          31
+        ],
+        [
+          "Journal Entries",
+          133,
+          31
+        ],
+        [
+          "Payment Vouchers",
+          158,
+          31
+        ],
+        [
+          "Bank Reconciliation",
+          163,
+          31
+        ],
+        [
+          "Profit & Loss",
+          125,
+          31
+        ],
+        [
+          "AR Aging",
+          99,
+          31
+        ],
+        [
+          "Budget manager",
+          150,
+          30
+        ],
+        [
+          "Filters",
+          95,
+          38
+        ],
+        [
+          "Run report",
+          113,
+          30
+        ],
+        [
+          "Export XLSX",
+          120,
+          30
+        ],
+        [
+          "Export PDF",
+          113,
+          30
+        ]
+      ],
+      "unnamed": [
+        "#avatarBtn"
+      ],
+      "truncated": [],
+      "heading": [
+        "Profit & Loss"
+      ],
+      "text": "Acme Singapore\n›\nFinance\n›\nProfit & Loss\nGeneral Ledger\nAccount Ledger\nJournal Entries\nPayment Vouchers\nBank Reconciliation\nProfit & Loss\nAR Aging\nProfit & Loss\nBudget manager\nAccrual · Posted entries only · canonical Ge"
+    },
+    "h1-directory": {
+      "ms": 1286,
+      "shot": "ux-shots/before/375/h1-directory.png",
+      "width": 375,
+      "rootOverflow": 0,
+      "appOverflow": 0,
+      "smallTargetCount": 9,
+      "smallTargets": [
+        [
+          "Skip to content",
+          127,
+          36
+        ],
+        [
+          "Human Resources",
+          107,
+          18
+        ],
+        [
+          "Directory",
+          105,
+          31
+        ],
+        [
+          "Leave Approval",
+          137,
+          31
+        ],
+        [
+          "Leave Workflow",
+          140,
+          31
+        ],
+        [
+          "HR Calendar",
+          120,
+          31
+        ],
+        [
+          "Staff Calendar",
+          130,
+          31
+        ],
+        [
+          "Add employee",
+          133,
+          30
+        ],
+        [
+          "IT",
+          37,
+          44
+        ]
+      ],
+      "unnamed": [
+        "#avatarBtn"
+      ],
+      "truncated": [],
+      "heading": [
+        "People"
+      ],
+      "text": "Acme Singapore\n›\nHuman Resources\n›\nPeople\nDirectory\nLeave Approval\nLeave Workflow\nHR Calendar\nStaff Calendar\nPeople\n59\nAdd employee\nHEADCOUNT\n59\nON LEAVE TODAY\n1\nPENDING LEAVE\n5\nAll\nOperations\nWarehouse\nFinance\nProductio"
+    },
+    "h2-staff-detail": {
+      "ms": 1402,
+      "shot": "ux-shots/before/375/h2-staff-detail.png",
+      "width": 375,
+      "rootOverflow": 0,
+      "appOverflow": 0,
+      "smallTargetCount": 12,
+      "smallTargets": [
+        [
+          "Skip to content",
+          127,
+          36
+        ],
+        [
+          "Human Resources",
+          107,
+          18
+        ],
+        [
+          "Directory",
+          54,
+          18
+        ],
+        [
+          "Directory",
+          105,
+          31
+        ],
+        [
+          "Leave Approval",
+          137,
+          31
+        ],
+        [
+          "Leave Workflow",
+          140,
+          31
+        ],
+        [
+          "HR Calendar",
+          120,
+          31
+        ],
+        [
+          "Staff Calendar",
+          130,
+          31
+        ],
+        [
+          "Edit profile",
+          127,
+          38
+        ],
+        [
+          "Review leave",
+          140,
+          38
+        ],
+        [
+          "Create account",
+          139,
+          30
+        ],
+        [
+          "End employment",
+          151,
+          30
+        ]
+      ],
+      "unnamed": [
+        "#avatarBtn"
+      ],
+      "truncated": [],
+      "heading": [
+        "Employee profile",
+        "Lena Park"
+      ],
+      "text": "Acme Singapore\n›\nHuman Resources\n›\nDirectory\n›\nEMP-1088\nDirectory\nLeave Approval\nLeave Workflow\nHR Calendar\nStaff Calendar\nEmployee profile\nActive\nEdit profile\nReview leave\nReview current employment, contact and leave fa"
+    },
+    "h3-edit-staff": {
+      "ms": 58,
+      "shot": "ux-shots/before/375/h3-edit-staff.png",
+      "width": 375,
+      "rootOverflow": 0,
+      "appOverflow": 0,
+      "smallTargetCount": 13,
+      "smallTargets": [
+        [
+          "Skip to content",
+          127,
+          36
+        ],
+        [
+          "Human Resources",
+          107,
+          18
+        ],
+        [
+          "Directory",
+          54,
+          18
+        ],
+        [
+          "Directory",
+          105,
+          31
+        ],
+        [
+          "Leave Approval",
+          137,
+          31
+        ],
+        [
+          "Leave Workflow",
+          140,
+          31
+        ],
+        [
+          "HR Calendar",
+          120,
+          31
+        ],
+        [
+          "Staff Calendar",
+          130,
+          31
+        ],
+        [
+          "Edit profile",
+          127,
+          38
+        ],
+        [
+          "Review leave",
+          140,
+          38
+        ],
+        [
+          "Create account",
+          139,
+          30
+        ],
+        [
+          "End employment",
+          151,
+          30
+        ],
+        [
+          "Close",
+          34,
+          34
+        ]
+      ],
+      "unnamed": [
+        "#avatarBtn"
+      ],
+      "truncated": [],
+      "heading": [
+        "Employee profile",
+        "Lena Park"
+      ],
+      "text": "Edit employee profile\n\nUpdate the employee master record. Login account credentials are managed separately.\n\nEMPLOYEE NUMBER\n*\nSYSTEM-GENERATED — CANNOT BE CHANGED\nFULL NAME\n*\nEMAIL\n*\nPHONE\nDEPARTMENT\n*\nJOB TITLE\n*\nEMPLO"
+    },
+    "h4-staff-saved": {
+      "ms": 4421,
+      "shot": "ux-shots/before/375/h4-staff-saved.png",
+      "width": 375,
+      "rootOverflow": 0,
+      "appOverflow": 0,
+      "smallTargetCount": 12,
+      "smallTargets": [
+        [
+          "Skip to content",
+          127,
+          36
+        ],
+        [
+          "Human Resources",
+          107,
+          18
+        ],
+        [
+          "Directory",
+          54,
+          18
+        ],
+        [
+          "Directory",
+          105,
+          31
+        ],
+        [
+          "Leave Approval",
+          137,
+          31
+        ],
+        [
+          "Leave Workflow",
+          140,
+          31
+        ],
+        [
+          "HR Calendar",
+          120,
+          31
+        ],
+        [
+          "Staff Calendar",
+          130,
+          31
+        ],
+        [
+          "Edit profile",
+          127,
+          38
+        ],
+        [
+          "Review leave",
+          140,
+          38
+        ],
+        [
+          "Create account",
+          139,
+          30
+        ],
+        [
+          "End employment",
+          151,
+          30
+        ]
+      ],
+      "unnamed": [
+        "#avatarBtn"
+      ],
+      "truncated": [],
+      "heading": [
+        "Employee profile",
+        "Lena Park"
+      ],
+      "text": "Acme Singapore\n›\nHuman Resources\n›\nDirectory\n›\nEMP-1088\nDirectory\nLeave Approval\nLeave Workflow\nHR Calendar\nStaff Calendar\nEmployee profile\nActive\nEdit profile\nReview leave\nReview current employment, contact and leave fa"
+    },
+    "i1-language-menu": {
+      "ms": 41,
+      "shot": "ux-shots/before/375/i1-language-menu.png",
+      "width": 375,
+      "rootOverflow": 0,
+      "appOverflow": 0,
+      "smallTargetCount": 13,
+      "smallTargets": [
+        [
+          "Skip to content",
+          127,
+          36
+        ],
+        [
+          "Human Resources",
+          107,
+          18
+        ],
+        [
+          "Directory",
+          54,
+          18
+        ],
+        [
+          "Directory",
+          105,
+          31
+        ],
+        [
+          "Leave Approval",
+          137,
+          31
+        ],
+        [
+          "Leave Workflow",
+          140,
+          31
+        ],
+        [
+          "HR Calendar",
+          120,
+          31
+        ],
+        [
+          "Staff Calendar",
+          130,
+          31
+        ],
+        [
+          "Edit profile",
+          127,
+          38
+        ],
+        [
+          "Review leave",
+          140,
+          38
+        ],
+        [
+          "Create account",
+          139,
+          30
+        ],
+        [
+          "End employment",
+          151,
+          30
+        ],
+        [
+          "English",
+          194,
+          35
+        ]
+      ],
+      "unnamed": [
+        "#avatarBtn"
+      ],
+      "truncated": [],
+      "heading": [
+        "Employee profile",
+        "Lena Park"
+      ],
+      "text": "Acme Singapore\n›\nHuman Resources\n›\nDirectory\n›\nEMP-1088\nDirectory\nLeave Approval\nLeave Workflow\nHR Calendar\nStaff Calendar\nEmployee profile\nActive\nEdit profile\nReview leave\nReview current employment, contact and leave fa"
+    }
+  },
+  "boot": {
+    "a-cold": {
+      "firstPaintMs": 112,
+      "firstContentfulPaintMs": 112,
+      "usableMs": 10432,
+      "progress": [
+        {
+          "ms": 123,
+          "progress": 0,
+          "title": "Preparing local demo database",
+          "detail": "Opening IndexedDB and the bundled ERP runtime…",
+          "phase": "loading"
+        },
+        {
+          "ms": 123,
+          "progress": 3,
+          "title": "Starting local demo database",
+          "detail": "Loading PGlite and connecting to IndexedDB…",
+          "phase": "loading"
+        },
+        {
+          "ms": 338,
+          "progress": 8,
+          "title": "Opening local demo database",
+          "detail": "Creating the persistent browser connection…",
+          "phase": "loading"
+        },
+        {
+          "ms": 348,
+          "progress": 12,
+          "title": "Preparing base demo records",
+          "detail": "Creating the canonical sample schema when needed…",
+          "phase": "loading"
+        },
+        {
+          "ms": 4133,
+          "progress": 28,
+          "title": "Checking database compatibility",
+          "detail": "Applying safe local schema migrations…",
+          "phase": "loading"
+        },
+        {
+          "ms": 6134,
+          "progress": 45,
+          "title": "Loading showcase data",
+          "detail": "Preparing the deterministic enterprise demo pack…",
+          "phase": "loading"
+        },
+        {
+          "ms": 6919,
+          "progress": 53,
+          "title": "Loading warehouse fixtures",
+          "detail": "Preparing inventory and picking examples…",
+          "phase": "loading"
+        },
+        {
+          "ms": 7090,
+          "progress": 61,
+          "title": "Loading manufacturing fixtures",
+          "detail": "Preparing work orders and production examples…",
+          "phase": "loading"
+        },
+        {
+          "ms": 7242,
+          "progress": 68,
+          "title": "Loading quality fixtures",
+          "detail": "Preparing inspection and quality examples…",
+          "phase": "loading"
+        },
+        {
+          "ms": 7362,
+          "progress": 75,
+          "title": "Loading sales fixtures",
+          "detail": "Preparing the sales front workspace…",
+          "phase": "loading"
+        },
+        {
+          "ms": 7463,
+          "progress": 82,
+          "title": "Loading delivery fixtures",
+          "detail": "Preparing delivery and fulfillment examples…",
+          "phase": "loading"
+        },
+        {
+          "ms": 7564,
+          "progress": 87,
+          "title": "Loading return fixtures",
+          "detail": "Preparing sales return examples…",
+          "phase": "loading"
+        },
+        {
+          "ms": 7659,
+          "progress": 91,
+          "title": "Loading debit fixtures",
+          "detail": "Preparing debit-note examples…",
+          "phase": "loading"
+        },
+        {
+          "ms": 7743,
+          "progress": 95,
+          "title": "Loading pricing fixtures",
+          "detail": "Preparing pricing and credit examples…",
+          "phase": "loading"
+        },
+        {
+          "ms": 7908,
+          "progress": 98,
+          "title": "Reading demo workspace",
+          "detail": "Preparing the sign-in screen…",
+          "phase": "loading"
+        },
+        {
+          "ms": 10383,
+          "progress": 100,
+          "title": "Demo database ready",
+          "detail": "Your local demo workspace is ready.",
+          "phase": "ready"
+        }
+      ],
+      "visibleProgress": [
+        {
+          "ms": 44,
+          "text": " | Preparing local demo database | 0% | Opening IndexedDB…"
+        },
+        {
+          "ms": 203,
+          "text": " | Starting local demo database | 3% | Loading PGlite and connecting to IndexedDB…"
+        },
+        {
+          "ms": 348,
+          "text": " | Preparing base demo records | 12% | Creating the canonical sample schema when needed…"
+        },
+        {
+          "ms": 4133,
+          "text": " | Checking database compatibility | 28% | Applying safe local schema migrations…"
+        },
+        {
+          "ms": 6137,
+          "text": " | Loading showcase data | 45% | Preparing the deterministic enterprise demo pack…"
+        },
+        {
+          "ms": 6920,
+          "text": " | Loading warehouse fixtures | 53% | Preparing inventory and picking examples…"
+        },
+        {
+          "ms": 7090,
+          "text": " | Loading manufacturing fixtures | 61% | Preparing work orders and production examples…"
+        },
+        {
+          "ms": 7243,
+          "text": " | Loading quality fixtures | 68% | Preparing inspection and quality examples…"
+        },
+        {
+          "ms": 7363,
+          "text": " | Loading sales fixtures | 75% | Preparing the sales front workspace…"
+        },
+        {
+          "ms": 7464,
+          "text": " | Loading delivery fixtures | 82% | Preparing delivery and fulfillment examples…"
+        },
+        {
+          "ms": 7565,
+          "text": " | Loading return fixtures | 87% | Preparing sales return examples…"
+        },
+        {
+          "ms": 7660,
+          "text": " | Loading debit fixtures | 91% | Preparing debit-note examples…"
+        },
+        {
+          "ms": 7743,
+          "text": " | Loading pricing fixtures | 95% | Preparing pricing and credit examples…"
+        },
+        {
+          "ms": 7909,
+          "text": " | Reading demo workspace | 98% | Preparing the sign-in screen…"
+        },
+        {
+          "ms": 10384,
+          "text": " | Demo database ready | 100% | Your local demo workspace is ready."
+        }
+      ],
+      "dbResources": [
+        [
+          "/assets/erp-demo-runtime-impl-Bv3tkKMH.js",
+          201,
+          27,
+          3313564,
+          3313864
+        ],
+        [
+          "/assets/initdb-D0MRRSih.wasm",
+          348,
+          15,
+          395059,
+          395359
+        ],
+        [
+          "/assets/pglite-DpXrfFIn.wasm",
+          348,
+          100,
+          10087563,
+          10087863
+        ],
+        [
+          "/assets/pglite-CY5zdaUl.data",
+          348,
+          45,
+          6293225,
+          6293525
+        ],
+        [
+          "/db/erp-system-schema.sql",
+          2770,
+          17,
+          692264,
+          0
+        ],
+        [
+          "/db/erp-system-demo-txn.sql",
+          2789,
+          5,
+          19622,
+          0
+        ],
+        [
+          "/db/erp-system-demo-drafts.sql",
+          6026,
+          4,
+          3393,
+          0
+        ],
+        [
+          "/db/erp-system-showcase-v1.json",
+          6137,
+          6,
+          753,
+          0
+        ],
+        [
+          "/db/erp-system-showcase-v1.sql",
+          6235,
+          4,
+          55676,
+          0
+        ],
+        [
+          "/db/erp-system-demo-company-receipts.sql",
+          6826,
+          4,
+          1482,
+          0
+        ],
+        [
+          "/db/erp-system-demo-picks.sql",
+          6992,
+          3,
+          2553,
+          0
+        ],
+        [
+          "/db/erp-system-demo-manufacturing.sql",
+          7090,
+          7,
+          5129,
+          0
+        ],
+        [
+          "/db/erp-system-demo-quality.sql",
+          7243,
+          4,
+          5258,
+          0
+        ],
+        [
+          "/db/erp-system-demo-sales-front.sql",
+          7362,
+          3,
+          1837,
+          0
+        ],
+        [
+          "/db/erp-system-demo-sales-delivery.sql",
+          7464,
+          3,
+          1964,
+          0
+        ],
+        [
+          "/db/erp-system-demo-sales-return.sql",
+          7565,
+          6,
+          1882,
+          0
+        ],
+        [
+          "/db/erp-system-demo-sales-debit.sql",
+          7660,
+          3,
+          493,
+          0
+        ],
+        [
+          "/db/erp-system-demo-sales-pricing.sql",
+          7743,
+          3,
+          1296,
+          0
+        ],
+        [
+          "/db/erp-system-demo-sales-credit.sql",
+          7828,
+          3,
+          323,
+          0
+        ]
+      ],
+      "loaderShot": "ux-shots/before/375/a-cold-loader.png",
+      "readyShot": "ux-shots/before/375/a-cold-ready.png"
+    },
+    "d-warm": {
+      "firstPaintMs": 68,
+      "firstContentfulPaintMs": 68,
+      "usableMs": 5874,
+      "progress": [
+        {
+          "ms": 73,
+          "progress": 0,
+          "title": "Preparing local demo database",
+          "detail": "Opening IndexedDB and the bundled ERP runtime…",
+          "phase": "loading"
+        },
+        {
+          "ms": 73,
+          "progress": 3,
+          "title": "Starting local demo database",
+          "detail": "Loading PGlite and connecting to IndexedDB…",
+          "phase": "loading"
+        },
+        {
+          "ms": 239,
+          "progress": 8,
+          "title": "Opening local demo database",
+          "detail": "Creating the persistent browser connection…",
+          "phase": "loading"
+        },
+        {
+          "ms": 243,
+          "progress": 12,
+          "title": "Preparing base demo records",
+          "detail": "Creating the canonical sample schema when needed…",
+          "phase": "loading"
+        },
+        {
+          "ms": 1154,
+          "progress": 28,
+          "title": "Checking database compatibility",
+          "detail": "Applying safe local schema migrations…",
+          "phase": "loading"
+        },
+        {
+          "ms": 1772,
+          "progress": 45,
+          "title": "Loading showcase data",
+          "detail": "Preparing the deterministic enterprise demo pack…",
+          "phase": "loading"
+        },
+        {
+          "ms": 2017,
+          "progress": 53,
+          "title": "Loading warehouse fixtures",
+          "detail": "Preparing inventory and picking examples…",
+          "phase": "loading"
+        },
+        {
+          "ms": 2088,
+          "progress": 61,
+          "title": "Loading manufacturing fixtures",
+          "detail": "Preparing work orders and production examples…",
+          "phase": "loading"
+        },
+        {
+          "ms": 2177,
+          "progress": 68,
+          "title": "Loading quality fixtures",
+          "detail": "Preparing inspection and quality examples…",
+          "phase": "loading"
+        },
+        {
+          "ms": 2254,
+          "progress": 75,
+          "title": "Loading sales fixtures",
+          "detail": "Preparing the sales front workspace…",
+          "phase": "loading"
+        },
+        {
+          "ms": 2327,
+          "progress": 82,
+          "title": "Loading delivery fixtures",
+          "detail": "Preparing delivery and fulfillment examples…",
+          "phase": "loading"
+        },
+        {
+          "ms": 2434,
+          "progress": 87,
+          "title": "Loading return fixtures",
+          "detail": "Preparing sales return examples…",
+          "phase": "loading"
+        },
+        {
+          "ms": 2511,
+          "progress": 91,
+          "title": "Loading debit fixtures",
+          "detail": "Preparing debit-note examples…",
+          "phase": "loading"
+        },
+        {
+          "ms": 2630,
+          "progress": 95,
+          "title": "Loading pricing fixtures",
+          "detail": "Preparing pricing and credit examples…",
+          "phase": "loading"
+        },
+        {
+          "ms": 2823,
+          "progress": 98,
+          "title": "Reading demo workspace",
+          "detail": "Preparing the sign-in screen…",
+          "phase": "loading"
+        },
+        {
+          "ms": 5488,
+          "progress": 100,
+          "title": "Demo database ready",
+          "detail": "Your local demo workspace is ready.",
+          "phase": "ready"
+        }
+      ],
+      "visibleProgress": [
+        {
+          "ms": 20,
+          "text": " | Preparing local demo database | 0% | Opening IndexedDB…"
+        },
+        {
+          "ms": 158,
+          "text": " | Starting local demo database | 3% | Loading PGlite and connecting to IndexedDB…"
+        },
+        {
+          "ms": 244,
+          "text": " | Preparing base demo records | 12% | Creating the canonical sample schema when needed…"
+        },
+        {
+          "ms": 1154,
+          "text": " | Checking database compatibility | 28% | Applying safe local schema migrations…"
+        },
+        {
+          "ms": 1773,
+          "text": " | Loading showcase data | 45% | Preparing the deterministic enterprise demo pack…"
+        },
+        {
+          "ms": 2018,
+          "text": " | Loading warehouse fixtures | 53% | Preparing inventory and picking examples…"
+        },
+        {
+          "ms": 2089,
+          "text": " | Loading manufacturing fixtures | 61% | Preparing work orders and production examples…"
+        },
+        {
+          "ms": 2178,
+          "text": " | Loading quality fixtures | 68% | Preparing inspection and quality examples…"
+        },
+        {
+          "ms": 2255,
+          "text": " | Loading sales fixtures | 75% | Preparing the sales front workspace…"
+        },
+        {
+          "ms": 2328,
+          "text": " | Loading delivery fixtures | 82% | Preparing delivery and fulfillment examples…"
+        },
+        {
+          "ms": 2435,
+          "text": " | Loading return fixtures | 87% | Preparing sales return examples…"
+        },
+        {
+          "ms": 2512,
+          "text": " | Loading debit fixtures | 91% | Preparing debit-note examples…"
+        },
+        {
+          "ms": 2631,
+          "text": " | Loading pricing fixtures | 95% | Preparing pricing and credit examples…"
+        },
+        {
+          "ms": 2824,
+          "text": " | Reading demo workspace | 98% | Preparing the sign-in screen…"
+        },
+        {
+          "ms": 5489,
+          "text": " | Demo database ready | 100% | Your local demo workspace is ready."
+        }
+      ],
+      "dbResources": [
+        [
+          "/assets/erp-demo-runtime-impl-Bv3tkKMH.js",
+          157,
+          10,
+          3313564,
+          0
+        ],
+        [
+          "/assets/initdb-D0MRRSih.wasm",
+          244,
+          8,
+          395059,
+          0
+        ],
+        [
+          "/assets/pglite-DpXrfFIn.wasm",
+          244,
+          64,
+          10087563,
+          0
+        ],
+        [
+          "/assets/pglite-CY5zdaUl.data",
+          244,
+          20,
+          6293225,
+          0
+        ],
+        [
+          "/db/erp-system-showcase-v1.json",
+          1773,
+          4,
+          753,
+          0
+        ],
+        [
+          "/db/erp-system-demo-company-receipts.sql",
+          1876,
+          3,
+          1482,
+          0
+        ],
+        [
+          "/db/erp-system-demo-manufacturing.sql",
+          2089,
+          3,
+          5129,
+          0
+        ],
+        [
+          "/db/erp-system-demo-quality.sql",
+          2178,
+          3,
+          5258,
+          0
+        ],
+        [
+          "/db/erp-system-demo-sales-front.sql",
+          2255,
+          3,
+          1837,
+          0
+        ],
+        [
+          "/db/erp-system-demo-sales-delivery.sql",
+          2328,
+          3,
+          1964,
+          0
+        ],
+        [
+          "/db/erp-system-demo-sales-return.sql",
+          2435,
+          4,
+          1882,
+          0
+        ],
+        [
+          "/db/erp-system-demo-sales-debit.sql",
+          2512,
+          4,
+          493,
+          0
+        ],
+        [
+          "/db/erp-system-demo-sales-pricing.sql",
+          2631,
+          4,
+          1296,
+          0
+        ],
+        [
+          "/db/erp-system-demo-sales-credit.sql",
+          2725,
+          5,
+          323,
+          0
+        ]
+      ],
+      "loaderShot": "ux-shots/before/375/d-warm-loader.png",
+      "readyShot": "ux-shots/before/375/d-warm-ready.png"
+    }
+  },
+  "failures": [
+    {
+      "journey": "e-sales",
+      "message": "Missing option in #newQuoteCustomer for UX Audit Trading",
+      "screenshot": "ux-shots/before/375/e-sales-blocked.png",
+      "ui": {
+        "width": 375,
+        "rootOverflow": 0,
+        "appOverflow": 0,
+        "smallTargetCount": 23,
+        "smallTargets": [
+          [
+            "Skip to content",
+            127,
+            36
+          ],
+          [
+            "Sales",
+            30,
+            18
+          ],
+          [
+            "Quotations",
+            66,
+            18
+          ],
+          [
+            "Sales Dashboard",
+            146,
+            31
+          ],
+          [
+            "Sales Enquiries",
+            136,
+            31
+          ],
+          [
+            "Quotations",
+            117,
+            31
+          ],
+          [
+            "Sales Orders",
+            121,
+            31
+          ],
+          [
+            "Delivery Orders",
+            139,
+            31
+          ],
+          [
+            "Sales Invoices",
+            129,
+            31
+          ],
+          [
+            "Sales Returns / RMA",
+            166,
+            31
+          ],
+          [
+            "Customer Credit Notes",
+            183,
+            31
+          ],
+          [
+            "Customer Debit Notes",
+            180,
+            31
+          ],
+          [
+            "Sales Approvals",
+            139,
+            31
+          ],
+          [
+            "Credit Control",
+            129,
+            31
+          ],
+          [
+            "Price Lists",
+            105,
+            31
+          ],
+          [
+            "Discounts",
+            104,
+            31
+          ],
+          [
+            "Sales Commission",
+            154,
+            31
+          ],
+          [
+            "Sales Reports",
+            126,
+            31
+          ],
+          [
+            "Remove line",
+            32,
+            32
+          ],
+          [
+            "Stock",
+            48,
+            28
+          ],
+          [
+            "Non-stock",
+            74,
+            28
+          ],
+          [
+            "Add stock item",
+            305,
+            36
+          ],
+          [
+            "Add non-stock line",
+            305,
+            36
+          ]
+        ],
+        "unnamed": [
+          "#avatarBtn"
+        ],
+        "truncated": [],
+        "heading": [],
+        "text": "Acme Singapore\n›\nSales\n›\nQuotations\n›\nNew quotation\nSales Dashboard\nSales Enquiries\nQuotations\nSales Orders\nDelivery Orders\nSales Invoices\nSales Returns / RMA\nCustomer Credit Notes\nCustomer Debit Notes\nSales Approvals\nCr"
+      }
+    },
+    {
+      "journey": "f-purchasing",
+      "message": "locator.waitFor: Timeout 12000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('#wCreate').first() to be visible\u001b[22m\n",
+      "screenshot": "ux-shots/before/375/f-purchasing-blocked.png",
+      "ui": {
+        "width": 375,
+        "rootOverflow": 0,
+        "appOverflow": 0,
+        "smallTargetCount": 22,
+        "smallTargets": [
+          [
+            "Skip to content",
+            127,
+            36
+          ],
+          [
+            "Dashboard",
+            111,
+            31
+          ],
+          [
+            "Suppliers",
+            101,
+            31
+          ],
+          [
+            "Purchase Requisitions",
+            178,
+            31
+          ],
+          [
+            "Requests for Quotation",
+            186,
+            31
+          ],
+          [
+            "Supplier Quotations",
+            166,
+            31
+          ],
+          [
+            "Purchase Orders",
+            151,
+            31
+          ],
+          [
+            "Goods Receipts",
+            138,
+            31
+          ],
+          [
+            "Supplier Invoices",
+            148,
+            31
+          ],
+          [
+            "Purchase Returns",
+            151,
+            31
+          ],
+          [
+            "Supplier Credit Notes",
+            174,
+            31
+          ],
+          [
+            "Supplier Debit Notes",
+            170,
+            31
+          ],
+          [
+            "Purchase Approvals",
+            164,
+            31
+          ],
+          [
+            "Supplier Price Lists",
+            159,
+            31
+          ],
+          [
+            "Landed Cost",
+            120,
+            31
+          ],
+          [
+            "Vendor Performance",
+            171,
+            31
+          ],
+          [
+            "Purchasing Reports",
+            163,
+            31
+          ],
+          [
+            "#wAddLow",
+            151,
+            30
+          ],
+          [
+            "#wAdd",
+            96,
+            30
+          ],
+          [
+            "iconbtn wDel",
+            28,
+            28
+          ],
+          [
+            "#wBack",
+            75,
+            30
+          ],
+          [
+            "#wNext",
+            115,
+            38
+          ]
+        ],
+        "unnamed": [
+          "#avatarBtn",
+          "iconbtn wDel"
+        ],
+        "truncated": [],
+        "heading": [
+          "New Purchase Order"
+        ],
+        "text": "Acme Singapore\n›\nPurchasing\n›\nPurchase Orders\n›\nNew\nDashboard\nSuppliers\nPurchase Requisitions\nRequests for Quotation\nSupplier Quotations\nPurchase Orders\nGoods Receipts\nSupplier Invoices\nPurchase Returns\nSupplier Credit N"
+      }
+    },
+    {
+      "journey": "i-language",
+      "message": "page.waitForFunction: Timeout 12000ms exceeded.",
+      "screenshot": "ux-shots/before/375/i-language-blocked.png",
+      "ui": {
+        "width": 375,
+        "rootOverflow": 0,
+        "appOverflow": 0,
+        "smallTargetCount": 13,
+        "smallTargets": [
+          [
+            "Skip to content",
+            127,
+            36
+          ],
+          [
+            "Human Resources",
+            107,
+            18
+          ],
+          [
+            "Directory",
+            54,
+            18
+          ],
+          [
+            "Directory",
+            105,
+            31
+          ],
+          [
+            "Leave Approval",
+            137,
+            31
+          ],
+          [
+            "Leave Workflow",
+            140,
+            31
+          ],
+          [
+            "HR Calendar",
+            120,
+            31
+          ],
+          [
+            "Staff Calendar",
+            130,
+            31
+          ],
+          [
+            "Edit profile",
+            127,
+            38
+          ],
+          [
+            "Review leave",
+            140,
+            38
+          ],
+          [
+            "Create account",
+            139,
+            30
+          ],
+          [
+            "End employment",
+            151,
+            30
+          ],
+          [
+            "English",
+            194,
+            35
+          ]
+        ],
+        "unnamed": [
+          "#avatarBtn"
+        ],
+        "truncated": [],
+        "heading": [
+          "Employee profile",
+          "Lena Park"
+        ],
+        "text": "Acme Singapore\n›\nHuman Resources\n›\nDirectory\n›\nEMP-1088\nDirectory\nLeave Approval\nLeave Workflow\nHR Calendar\nStaff Calendar\nEmployee profile\nActive\nEdit profile\nReview leave\nReview current employment, contact and leave fa"
+      }
+    },
+    {
+      "journey": "j-pomelo",
+      "message": "page.goto: net::ERR_FAILED at http://127.0.0.1:4300/?pomelo_mock=1#dashboard\nCall log:\n\u001b[2m  - navigating to \"http://127.0.0.1:4300/?pomelo_mock=1#dashboard\", waiting until \"commit\"\u001b[22m\n",
+      "screenshot": "ux-shots/before/375/j-pomelo-blocked.png",
+      "ui": null
+    }
+  ]
+}

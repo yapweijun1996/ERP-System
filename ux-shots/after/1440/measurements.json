@@ -1,0 +1,7860 @@
+{
+  "viewport": {
+    "width": 1440,
+    "height": 900
+  },
+  "errors": [],
+  "steps": {
+    "b0-language": {
+      "ms": 42,
+      "shot": "ux-shots/after/1440/b0-language.png",
+      "targets": {},
+      "width": 1440,
+      "rootOverflow": 0,
+      "appOverflow": 0,
+      "smallTargetCount": 2,
+      "smallTargets": [
+        [
+          "Skip to content",
+          127,
+          36
+        ],
+        [
+          "#wizardShowcase",
+          614,
+          38
+        ]
+      ],
+      "unnamed": [],
+      "truncated": [],
+      "heading": [
+        "Choose your language"
+      ],
+      "text": ""
+    },
+    "b1-organization": {
+      "ms": 93,
+      "shot": "ux-shots/after/1440/b1-organization.png",
+      "targets": {},
+      "width": 1440,
+      "rootOverflow": 0,
+      "appOverflow": 0,
+      "smallTargetCount": 2,
+      "smallTargets": [
+        [
+          "Skip to content",
+          127,
+          36
+        ],
+        [
+          "#wizardShowcase",
+          614,
+          38
+        ]
+      ],
+      "unnamed": [],
+      "truncated": [],
+      "heading": [
+        "Name your organization"
+      ],
+      "text": ""
+    },
+    "b2-company": {
+      "ms": 93,
+      "shot": "ux-shots/after/1440/b2-company.png",
+      "targets": {},
+      "width": 1440,
+      "rootOverflow": 0,
+      "appOverflow": 0,
+      "smallTargetCount": 4,
+      "smallTargets": [
+        [
+          "Skip to content",
+          127,
+          36
+        ],
+        [
+          "Singapore",
+          83,
+          26
+        ],
+        [
+          "Malaysia",
+          71,
+          26
+        ],
+        [
+          "#wizardShowcase",
+          614,
+          38
+        ]
+      ],
+      "unnamed": [],
+      "truncated": [],
+      "heading": [
+        "Add your first company"
+      ],
+      "text": ""
+    },
+    "b3-administrator": {
+      "ms": 98,
+      "shot": "ux-shots/after/1440/b3-administrator.png",
+      "targets": {},
+      "width": 1440,
+      "rootOverflow": 0,
+      "appOverflow": 0,
+      "smallTargetCount": 5,
+      "smallTargets": [
+        [
+          "Skip to content",
+          127,
+          36
+        ],
+        [
+          "#wizGeneratePassword",
+          208,
+          38
+        ],
+        [
+          "#wizCopyCredentials",
+          142,
+          38
+        ],
+        [
+          "#wizDownloadCredentials",
+          176,
+          38
+        ],
+        [
+          "#wizardShowcase",
+          614,
+          38
+        ]
+      ],
+      "unnamed": [],
+      "truncated": [],
+      "heading": [
+        "Create the first admin user"
+      ],
+      "text": ""
+    },
+    "b4-modules": {
+      "ms": 199,
+      "shot": "ux-shots/after/1440/b4-modules.png",
+      "targets": {},
+      "width": 1440,
+      "rootOverflow": 0,
+      "appOverflow": 0,
+      "smallTargetCount": 2,
+      "smallTargets": [
+        [
+          "Skip to content",
+          127,
+          36
+        ],
+        [
+          "#wizardShowcase",
+          614,
+          38
+        ]
+      ],
+      "unnamed": [],
+      "truncated": [],
+      "heading": [
+        "Activate company modules"
+      ],
+      "text": ""
+    },
+    "b5-ai": {
+      "ms": 128,
+      "shot": "ux-shots/after/1440/b5-ai.png",
+      "targets": {},
+      "width": 1440,
+      "rootOverflow": 0,
+      "appOverflow": 0,
+      "smallTargetCount": 3,
+      "smallTargets": [
+        [
+          "Skip to content",
+          127,
+          36
+        ],
+        [
+          "#wizTestProvider",
+          136,
+          38
+        ],
+        [
+          "#wizardShowcase",
+          614,
+          38
+        ]
+      ],
+      "unnamed": [],
+      "truncated": [],
+      "heading": [
+        "Connect an AI provider (optional)"
+      ],
+      "text": ""
+    },
+    "b6-review": {
+      "ms": 189,
+      "shot": "ux-shots/after/1440/b6-review.png",
+      "targets": {},
+      "width": 1440,
+      "rootOverflow": 0,
+      "appOverflow": 0,
+      "smallTargetCount": 2,
+      "smallTargets": [
+        [
+          "Skip to content",
+          127,
+          36
+        ],
+        [
+          "#wizardShowcase",
+          614,
+          38
+        ]
+      ],
+      "unnamed": [],
+      "truncated": [],
+      "heading": [
+        "Review and finish"
+      ],
+      "text": ""
+    },
+    "b7-finish": {
+      "ms": 628,
+      "shot": "ux-shots/after/1440/b7-finish.png",
+      "targets": {},
+      "width": 1440,
+      "rootOverflow": 0,
+      "appOverflow": 0,
+      "smallTargetCount": 2,
+      "smallTargets": [
+        [
+          "Skip to content",
+          127,
+          36
+        ],
+        [
+          "#demoResetBtn",
+          372,
+          38
+        ]
+      ],
+      "unnamed": [],
+      "truncated": [],
+      "heading": [
+        "Sign in"
+      ],
+      "text": ""
+    },
+    "c-showcase": {
+      "ms": 1402,
+      "shot": "ux-shots/after/1440/c-showcase.png",
+      "targets": {},
+      "width": 1440,
+      "rootOverflow": 0,
+      "appOverflow": 0,
+      "smallTargetCount": 31,
+      "smallTargets": [
+        [
+          "Skip to content",
+          127,
+          36
+        ],
+        [
+          "Home",
+          223,
+          34
+        ],
+        [
+          "Sales",
+          223,
+          34
+        ],
+        [
+          "Purchasing",
+          223,
+          34
+        ],
+        [
+          "CRM",
+          223,
+          34
+        ],
+        [
+          "Inventory",
+          223,
+          34
+        ],
+        [
+          "Warehouse",
+          223,
+          34
+        ],
+        [
+          "Manufacturing",
+          223,
+          34
+        ],
+        [
+          "Quality",
+          223,
+          34
+        ],
+        [
+          "My Work",
+          223,
+          34
+        ],
+        [
+          "Finance",
+          223,
+          34
+        ],
+        [
+          "Human Resources",
+          223,
+          34
+        ],
+        [
+          "Payroll",
+          223,
+          34
+        ],
+        [
+          "Projects",
+          223,
+          34
+        ],
+        [
+          "Service",
+          223,
+          34
+        ],
+        [
+          "Fixed Assets",
+          223,
+          34
+        ],
+        [
+          "Approvals",
+          223,
+          34
+        ],
+        [
+          "Reporting / BI",
+          223,
+          34
+        ],
+        [
+          "Admin",
+          223,
+          34
+        ],
+        [
+          "Integration",
+          223,
+          34
+        ],
+        [
+          "Settings",
+          223,
+          34
+        ],
+        [
+          "#globalSearch",
+          355,
+          36
+        ],
+        [
+          "#ctxCompany",
+          137,
+          36
+        ],
+        [
+          "#ctxPeriod",
+          112,
+          36
+        ],
+        [
+          "#qcBtn",
+          34,
+          34
+        ],
+        [
+          "#bellBtn",
+          34,
+          34
+        ],
+        [
+          "#calendarBtn",
+          34,
+          34
+        ],
+        [
+          "#langBtn",
+          34,
+          34
+        ]
+      ],
+      "unnamed": [],
+      "truncated": [],
+      "heading": [
+        "Good morning, Avery"
+      ],
+      "text": "Acme Singapore\n›\nHome\nGood morning, Avery\nOPEN ORDER VALUE\nS$2,844.90\nCASH POSITION\n−S$20,880.00\nMTD REVENUE\nS$160.00\nSingapore HQ · FY2026 · P06 · here’s what needs you today.\nNEEDS YOUR ATTENTION\n4 ITEMS\nApprovals awai"
+    },
+    "d-dashboard": {
+      "ms": 39,
+      "shot": "ux-shots/after/1440/d-dashboard.png",
+      "targets": {},
+      "width": 1440,
+      "rootOverflow": 0,
+      "appOverflow": 0,
+      "smallTargetCount": 31,
+      "smallTargets": [
+        [
+          "Skip to content",
+          127,
+          36
+        ],
+        [
+          "Home",
+          223,
+          34
+        ],
+        [
+          "Sales",
+          223,
+          34
+        ],
+        [
+          "Purchasing",
+          223,
+          34
+        ],
+        [
+          "CRM",
+          223,
+          34
+        ],
+        [
+          "Inventory",
+          223,
+          34
+        ],
+        [
+          "Warehouse",
+          223,
+          34
+        ],
+        [
+          "Manufacturing",
+          223,
+          34
+        ],
+        [
+          "Quality",
+          223,
+          34
+        ],
+        [
+          "My Work",
+          223,
+          34
+        ],
+        [
+          "Finance",
+          223,
+          34
+        ],
+        [
+          "Human Resources",
+          223,
+          34
+        ],
+        [
+          "Payroll",
+          223,
+          34
+        ],
+        [
+          "Projects",
+          223,
+          34
+        ],
+        [
+          "Service",
+          223,
+          34
+        ],
+        [
+          "Fixed Assets",
+          223,
+          34
+        ],
+        [
+          "Approvals",
+          223,
+          34
+        ],
+        [
+          "Reporting / BI",
+          223,
+          34
+        ],
+        [
+          "Admin",
+          223,
+          34
+        ],
+        [
+          "Integration",
+          223,
+          34
+        ],
+        [
+          "Settings",
+          223,
+          34
+        ],
+        [
+          "#globalSearch",
+          355,
+          36
+        ],
+        [
+          "#ctxCompany",
+          137,
+          36
+        ],
+        [
+          "#ctxPeriod",
+          112,
+          36
+        ],
+        [
+          "#qcBtn",
+          34,
+          34
+        ],
+        [
+          "#bellBtn",
+          34,
+          34
+        ],
+        [
+          "#calendarBtn",
+          34,
+          34
+        ],
+        [
+          "#langBtn",
+          34,
+          34
+        ]
+      ],
+      "unnamed": [],
+      "truncated": [],
+      "heading": [
+        "Good morning, Avery"
+      ],
+      "text": "Acme Singapore\n›\nHome\nGood morning, Avery\nOPEN ORDER VALUE\nS$2,844.90\nCASH POSITION\n−S$20,880.00\nMTD REVENUE\nS$160.00\nSingapore HQ · FY2026 · P06 · here’s what needs you today.\nNEEDS YOUR ATTENTION\n4 ITEMS\nApprovals awai"
+    },
+    "e1-enquiries": {
+      "ms": 2025,
+      "shot": "ux-shots/after/1440/e1-enquiries.png",
+      "targets": {
+        "Sales Enquiries": [
+          141,
+          31
+        ]
+      },
+      "width": 1440,
+      "rootOverflow": 0,
+      "appOverflow": 0,
+      "smallTargetCount": 51,
+      "smallTargets": [
+        [
+          "Skip to content",
+          127,
+          36
+        ],
+        [
+          "Home",
+          223,
+          34
+        ],
+        [
+          "Sales",
+          223,
+          34
+        ],
+        [
+          "Purchasing",
+          223,
+          34
+        ],
+        [
+          "CRM",
+          223,
+          34
+        ],
+        [
+          "Inventory",
+          223,
+          34
+        ],
+        [
+          "Warehouse",
+          223,
+          34
+        ],
+        [
+          "Manufacturing",
+          223,
+          34
+        ],
+        [
+          "Quality",
+          223,
+          34
+        ],
+        [
+          "My Work",
+          223,
+          34
+        ],
+        [
+          "Finance",
+          223,
+          34
+        ],
+        [
+          "Human Resources",
+          223,
+          34
+        ],
+        [
+          "Payroll",
+          223,
+          34
+        ],
+        [
+          "Projects",
+          223,
+          34
+        ],
+        [
+          "Service",
+          223,
+          34
+        ],
+        [
+          "Fixed Assets",
+          223,
+          34
+        ],
+        [
+          "Approvals",
+          223,
+          34
+        ],
+        [
+          "Reporting / BI",
+          223,
+          34
+        ],
+        [
+          "Admin",
+          223,
+          34
+        ],
+        [
+          "Integration",
+          223,
+          34
+        ],
+        [
+          "Settings",
+          223,
+          34
+        ],
+        [
+          "#globalSearch",
+          355,
+          36
+        ],
+        [
+          "#ctxCompany",
+          137,
+          36
+        ],
+        [
+          "#ctxPeriod",
+          112,
+          36
+        ],
+        [
+          "#qcBtn",
+          34,
+          34
+        ],
+        [
+          "#bellBtn",
+          34,
+          34
+        ],
+        [
+          "#calendarBtn",
+          34,
+          34
+        ],
+        [
+          "#langBtn",
+          34,
+          34
+        ]
+      ],
+      "unnamed": [],
+      "truncated": [],
+      "heading": [
+        "Enquiries"
+      ],
+      "text": "Acme Singapore\n›\nSales\n›\nEnquiries\nSales Dashboard\nSales Enquiries\nQuotations\nSales Orders\nDelivery Orders\nSales Invoices\nSales Returns / RMA\nCustomer Credit Notes\nCustomer Debit Notes\nSales Approvals\nCredit Control\nPric"
+    },
+    "e2-enquiry-dialog": {
+      "ms": 154,
+      "shot": "ux-shots/after/1440/e2-enquiry-dialog.png",
+      "targets": {
+        "Sales Enquiries": [
+          141,
+          31
+        ],
+        "Cancel": [
+          34,
+          34
+        ]
+      },
+      "width": 1440,
+      "rootOverflow": 0,
+      "appOverflow": 0,
+      "smallTargetCount": 54,
+      "smallTargets": [
+        [
+          "Skip to content",
+          127,
+          36
+        ],
+        [
+          "Home",
+          223,
+          34
+        ],
+        [
+          "Sales",
+          223,
+          34
+        ],
+        [
+          "Purchasing",
+          223,
+          34
+        ],
+        [
+          "CRM",
+          223,
+          34
+        ],
+        [
+          "Inventory",
+          223,
+          34
+        ],
+        [
+          "Warehouse",
+          223,
+          34
+        ],
+        [
+          "Manufacturing",
+          223,
+          34
+        ],
+        [
+          "Quality",
+          223,
+          34
+        ],
+        [
+          "My Work",
+          223,
+          34
+        ],
+        [
+          "Finance",
+          223,
+          34
+        ],
+        [
+          "Human Resources",
+          223,
+          34
+        ],
+        [
+          "Payroll",
+          223,
+          34
+        ],
+        [
+          "Projects",
+          223,
+          34
+        ],
+        [
+          "Service",
+          223,
+          34
+        ],
+        [
+          "Fixed Assets",
+          223,
+          34
+        ],
+        [
+          "Approvals",
+          223,
+          34
+        ],
+        [
+          "Reporting / BI",
+          223,
+          34
+        ],
+        [
+          "Admin",
+          223,
+          34
+        ],
+        [
+          "Integration",
+          223,
+          34
+        ],
+        [
+          "Settings",
+          223,
+          34
+        ],
+        [
+          "#globalSearch",
+          355,
+          36
+        ],
+        [
+          "#ctxCompany",
+          137,
+          36
+        ],
+        [
+          "#ctxPeriod",
+          112,
+          36
+        ],
+        [
+          "#qcBtn",
+          34,
+          34
+        ],
+        [
+          "#bellBtn",
+          34,
+          34
+        ],
+        [
+          "#calendarBtn",
+          34,
+          34
+        ],
+        [
+          "#langBtn",
+          34,
+          34
+        ]
+      ],
+      "unnamed": [],
+      "truncated": [],
+      "heading": [
+        "Enquiries",
+        "New enquiry"
+      ],
+      "text": "New enquiry\nEnquiry number\n·\nNumber assigned on create\nCustomer\n*\nCreate new customer\n\nSelect a customer to continue.\n\nSubject\n*\n0 / 100\nDate\n*\nChannel\nDirect\nEmail\nPhone\nWeb\nEstimated value\nSGD\n\nOptional, enter the expe"
+    },
+    "e3-new-customer": {
+      "ms": 67,
+      "shot": "ux-shots/after/1440/e3-new-customer.png",
+      "targets": {
+        "Sales Enquiries": [
+          141,
+          31
+        ],
+        "Close": [
+          34,
+          34
+        ]
+      },
+      "width": 1440,
+      "rootOverflow": 0,
+      "appOverflow": 0,
+      "smallTargetCount": 54,
+      "smallTargets": [
+        [
+          "Skip to content",
+          127,
+          36
+        ],
+        [
+          "Home",
+          223,
+          34
+        ],
+        [
+          "Sales",
+          223,
+          34
+        ],
+        [
+          "Purchasing",
+          223,
+          34
+        ],
+        [
+          "CRM",
+          223,
+          34
+        ],
+        [
+          "Inventory",
+          223,
+          34
+        ],
+        [
+          "Warehouse",
+          223,
+          34
+        ],
+        [
+          "Manufacturing",
+          223,
+          34
+        ],
+        [
+          "Quality",
+          223,
+          34
+        ],
+        [
+          "My Work",
+          223,
+          34
+        ],
+        [
+          "Finance",
+          223,
+          34
+        ],
+        [
+          "Human Resources",
+          223,
+          34
+        ],
+        [
+          "Payroll",
+          223,
+          34
+        ],
+        [
+          "Projects",
+          223,
+          34
+        ],
+        [
+          "Service",
+          223,
+          34
+        ],
+        [
+          "Fixed Assets",
+          223,
+          34
+        ],
+        [
+          "Approvals",
+          223,
+          34
+        ],
+        [
+          "Reporting / BI",
+          223,
+          34
+        ],
+        [
+          "Admin",
+          223,
+          34
+        ],
+        [
+          "Integration",
+          223,
+          34
+        ],
+        [
+          "Settings",
+          223,
+          34
+        ],
+        [
+          "#globalSearch",
+          355,
+          36
+        ],
+        [
+          "#ctxCompany",
+          137,
+          36
+        ],
+        [
+          "#ctxPeriod",
+          112,
+          36
+        ],
+        [
+          "#qcBtn",
+          34,
+          34
+        ],
+        [
+          "#bellBtn",
+          34,
+          34
+        ],
+        [
+          "#calendarBtn",
+          34,
+          34
+        ],
+        [
+          "#langBtn",
+          34,
+          34
+        ]
+      ],
+      "unnamed": [],
+      "truncated": [],
+      "heading": [
+        "Enquiries"
+      ],
+      "text": "Create new customer\nCUSTOMER NAME *\nCUSTOMER CODE\nOptional. Leave blank to generate automatically.\nINDUSTRY\nCancel\nCreate"
+    },
+    "e4-customer-created": {
+      "ms": 1606,
+      "shot": "ux-shots/after/1440/e4-customer-created.png",
+      "targets": {
+        "Sales Enquiries": [
+          141,
+          31
+        ],
+        "Cancel": [
+          34,
+          34
+        ]
+      },
+      "width": 1440,
+      "rootOverflow": 0,
+      "appOverflow": 0,
+      "smallTargetCount": 54,
+      "smallTargets": [
+        [
+          "Skip to content",
+          127,
+          36
+        ],
+        [
+          "Home",
+          223,
+          34
+        ],
+        [
+          "Sales",
+          223,
+          34
+        ],
+        [
+          "Purchasing",
+          223,
+          34
+        ],
+        [
+          "CRM",
+          223,
+          34
+        ],
+        [
+          "Inventory",
+          223,
+          34
+        ],
+        [
+          "Warehouse",
+          223,
+          34
+        ],
+        [
+          "Manufacturing",
+          223,
+          34
+        ],
+        [
+          "Quality",
+          223,
+          34
+        ],
+        [
+          "My Work",
+          223,
+          34
+        ],
+        [
+          "Finance",
+          223,
+          34
+        ],
+        [
+          "Human Resources",
+          223,
+          34
+        ],
+        [
+          "Payroll",
+          223,
+          34
+        ],
+        [
+          "Projects",
+          223,
+          34
+        ],
+        [
+          "Service",
+          223,
+          34
+        ],
+        [
+          "Fixed Assets",
+          223,
+          34
+        ],
+        [
+          "Approvals",
+          223,
+          34
+        ],
+        [
+          "Reporting / BI",
+          223,
+          34
+        ],
+        [
+          "Admin",
+          223,
+          34
+        ],
+        [
+          "Integration",
+          223,
+          34
+        ],
+        [
+          "Settings",
+          223,
+          34
+        ],
+        [
+          "#globalSearch",
+          355,
+          36
+        ],
+        [
+          "#ctxCompany",
+          137,
+          36
+        ],
+        [
+          "#ctxPeriod",
+          112,
+          36
+        ],
+        [
+          "#qcBtn",
+          34,
+          34
+        ],
+        [
+          "#bellBtn",
+          34,
+          34
+        ],
+        [
+          "#calendarBtn",
+          34,
+          34
+        ],
+        [
+          "#langBtn",
+          34,
+          34
+        ]
+      ],
+      "unnamed": [],
+      "truncated": [],
+      "heading": [
+        "Enquiries",
+        "New enquiry"
+      ],
+      "text": "New enquiry\nEnquiry number\n·\nNumber assigned on create\nCustomer\n*\nCreate new customer\nSubject\n*\n0 / 100\nDate\n*\nChannel\nDirect\nEmail\nPhone\nWeb\nEstimated value\nSGD\n\nOptional, enter the expected transaction amount\n\nOwner\n\nY"
+    },
+    "e5-quotation": {
+      "ms": 1801,
+      "shot": "ux-shots/after/1440/e5-quotation.png",
+      "targets": {
+        "Quotations": [
+          117,
+          31
+        ]
+      },
+      "width": 1440,
+      "rootOverflow": 0,
+      "appOverflow": 0,
+      "smallTargetCount": 52,
+      "smallTargets": [
+        [
+          "Skip to content",
+          127,
+          36
+        ],
+        [
+          "Home",
+          223,
+          34
+        ],
+        [
+          "Sales",
+          223,
+          34
+        ],
+        [
+          "Purchasing",
+          223,
+          34
+        ],
+        [
+          "CRM",
+          223,
+          34
+        ],
+        [
+          "Inventory",
+          223,
+          34
+        ],
+        [
+          "Warehouse",
+          223,
+          34
+        ],
+        [
+          "Manufacturing",
+          223,
+          34
+        ],
+        [
+          "Quality",
+          223,
+          34
+        ],
+        [
+          "My Work",
+          223,
+          34
+        ],
+        [
+          "Finance",
+          223,
+          34
+        ],
+        [
+          "Human Resources",
+          223,
+          34
+        ],
+        [
+          "Payroll",
+          223,
+          34
+        ],
+        [
+          "Projects",
+          223,
+          34
+        ],
+        [
+          "Service",
+          223,
+          34
+        ],
+        [
+          "Fixed Assets",
+          223,
+          34
+        ],
+        [
+          "Approvals",
+          223,
+          34
+        ],
+        [
+          "Reporting / BI",
+          223,
+          34
+        ],
+        [
+          "Admin",
+          223,
+          34
+        ],
+        [
+          "Integration",
+          223,
+          34
+        ],
+        [
+          "Settings",
+          223,
+          34
+        ],
+        [
+          "#globalSearch",
+          355,
+          36
+        ],
+        [
+          "#ctxCompany",
+          137,
+          36
+        ],
+        [
+          "#ctxPeriod",
+          112,
+          36
+        ],
+        [
+          "#qcBtn",
+          34,
+          34
+        ],
+        [
+          "#bellBtn",
+          34,
+          34
+        ],
+        [
+          "#calendarBtn",
+          34,
+          34
+        ],
+        [
+          "#langBtn",
+          34,
+          34
+        ]
+      ],
+      "unnamed": [],
+      "truncated": [],
+      "heading": [
+        "Quotations"
+      ],
+      "text": "Acme Singapore\n›\nSales\n›\nQuotations\nSales Dashboard\nSales Enquiries\nQuotations\nSales Orders\nDelivery Orders\nSales Invoices\nSales Returns / RMA\nCustomer Credit Notes\nCustomer Debit Notes\nSales Approvals\nCredit Control\nPri"
+    },
+    "e6-new-quote": {
+      "ms": 1084,
+      "shot": "ux-shots/after/1440/e6-new-quote.png",
+      "targets": {
+        "Quotations": [
+          117,
+          31
+        ]
+      },
+      "width": 1440,
+      "rootOverflow": 0,
+      "appOverflow": 0,
+      "smallTargetCount": 54,
+      "smallTargets": [
+        [
+          "Skip to content",
+          127,
+          36
+        ],
+        [
+          "Home",
+          223,
+          34
+        ],
+        [
+          "Sales",
+          223,
+          34
+        ],
+        [
+          "Purchasing",
+          223,
+          34
+        ],
+        [
+          "CRM",
+          223,
+          34
+        ],
+        [
+          "Inventory",
+          223,
+          34
+        ],
+        [
+          "Warehouse",
+          223,
+          34
+        ],
+        [
+          "Manufacturing",
+          223,
+          34
+        ],
+        [
+          "Quality",
+          223,
+          34
+        ],
+        [
+          "My Work",
+          223,
+          34
+        ],
+        [
+          "Finance",
+          223,
+          34
+        ],
+        [
+          "Human Resources",
+          223,
+          34
+        ],
+        [
+          "Payroll",
+          223,
+          34
+        ],
+        [
+          "Projects",
+          223,
+          34
+        ],
+        [
+          "Service",
+          223,
+          34
+        ],
+        [
+          "Fixed Assets",
+          223,
+          34
+        ],
+        [
+          "Approvals",
+          223,
+          34
+        ],
+        [
+          "Reporting / BI",
+          223,
+          34
+        ],
+        [
+          "Admin",
+          223,
+          34
+        ],
+        [
+          "Integration",
+          223,
+          34
+        ],
+        [
+          "Settings",
+          223,
+          34
+        ],
+        [
+          "#globalSearch",
+          355,
+          36
+        ],
+        [
+          "#ctxCompany",
+          137,
+          36
+        ],
+        [
+          "#ctxPeriod",
+          112,
+          36
+        ],
+        [
+          "#qcBtn",
+          34,
+          34
+        ],
+        [
+          "#bellBtn",
+          34,
+          34
+        ],
+        [
+          "#calendarBtn",
+          34,
+          34
+        ],
+        [
+          "#langBtn",
+          34,
+          34
+        ]
+      ],
+      "unnamed": [],
+      "truncated": [],
+      "heading": [],
+      "text": "Acme Singapore\n›\nSales\n›\nQuotations\n›\nNew quotation\nSales Dashboard\nSales Enquiries\nQuotations\nSales Orders\nDelivery Orders\nSales Invoices\nSales Returns / RMA\nCustomer Credit Notes\nCustomer Debit Notes\nSales Approvals\nCr"
+    },
+    "e6a-customer-search": {
+      "ms": 917,
+      "shot": "ux-shots/after/1440/e6a-customer-search.png",
+      "targets": {
+        "Quotations": [
+          117,
+          31
+        ]
+      },
+      "width": 1440,
+      "rootOverflow": 0,
+      "appOverflow": 0,
+      "smallTargetCount": 54,
+      "smallTargets": [
+        [
+          "Skip to content",
+          127,
+          36
+        ],
+        [
+          "Home",
+          223,
+          34
+        ],
+        [
+          "Sales",
+          223,
+          34
+        ],
+        [
+          "Purchasing",
+          223,
+          34
+        ],
+        [
+          "CRM",
+          223,
+          34
+        ],
+        [
+          "Inventory",
+          223,
+          34
+        ],
+        [
+          "Warehouse",
+          223,
+          34
+        ],
+        [
+          "Manufacturing",
+          223,
+          34
+        ],
+        [
+          "Quality",
+          223,
+          34
+        ],
+        [
+          "My Work",
+          223,
+          34
+        ],
+        [
+          "Finance",
+          223,
+          34
+        ],
+        [
+          "Human Resources",
+          223,
+          34
+        ],
+        [
+          "Payroll",
+          223,
+          34
+        ],
+        [
+          "Projects",
+          223,
+          34
+        ],
+        [
+          "Service",
+          223,
+          34
+        ],
+        [
+          "Fixed Assets",
+          223,
+          34
+        ],
+        [
+          "Approvals",
+          223,
+          34
+        ],
+        [
+          "Reporting / BI",
+          223,
+          34
+        ],
+        [
+          "Admin",
+          223,
+          34
+        ],
+        [
+          "Integration",
+          223,
+          34
+        ],
+        [
+          "Settings",
+          223,
+          34
+        ],
+        [
+          "#globalSearch",
+          355,
+          36
+        ],
+        [
+          "#ctxCompany",
+          137,
+          36
+        ],
+        [
+          "#ctxPeriod",
+          112,
+          36
+        ],
+        [
+          "#qcBtn",
+          34,
+          34
+        ],
+        [
+          "#bellBtn",
+          34,
+          34
+        ],
+        [
+          "#calendarBtn",
+          34,
+          34
+        ],
+        [
+          "#langBtn",
+          34,
+          34
+        ]
+      ],
+      "unnamed": [],
+      "truncated": [],
+      "heading": [],
+      "text": "Acme Singapore\n›\nSales\n›\nQuotations\n›\nNew quotation\nSales Dashboard\nSales Enquiries\nQuotations\nSales Orders\nDelivery Orders\nSales Invoices\nSales Returns / RMA\nCustomer Credit Notes\nCustomer Debit Notes\nSales Approvals\nCr"
+    },
+    "e7-quote-created": {
+      "ms": 3114,
+      "shot": "ux-shots/after/1440/e7-quote-created.png",
+      "targets": {
+        "Quotations": [
+          117,
+          31
+        ]
+      },
+      "width": 1440,
+      "rootOverflow": 0,
+      "appOverflow": 0,
+      "smallTargetCount": 49,
+      "smallTargets": [
+        [
+          "Skip to content",
+          127,
+          36
+        ],
+        [
+          "Home",
+          223,
+          34
+        ],
+        [
+          "Sales",
+          223,
+          34
+        ],
+        [
+          "Purchasing",
+          223,
+          34
+        ],
+        [
+          "CRM",
+          223,
+          34
+        ],
+        [
+          "Inventory",
+          223,
+          34
+        ],
+        [
+          "Warehouse",
+          223,
+          34
+        ],
+        [
+          "Manufacturing",
+          223,
+          34
+        ],
+        [
+          "Quality",
+          223,
+          34
+        ],
+        [
+          "My Work",
+          223,
+          34
+        ],
+        [
+          "Finance",
+          223,
+          34
+        ],
+        [
+          "Human Resources",
+          223,
+          34
+        ],
+        [
+          "Payroll",
+          223,
+          34
+        ],
+        [
+          "Projects",
+          223,
+          34
+        ],
+        [
+          "Service",
+          223,
+          34
+        ],
+        [
+          "Fixed Assets",
+          223,
+          34
+        ],
+        [
+          "Approvals",
+          223,
+          34
+        ],
+        [
+          "Reporting / BI",
+          223,
+          34
+        ],
+        [
+          "Admin",
+          223,
+          34
+        ],
+        [
+          "Integration",
+          223,
+          34
+        ],
+        [
+          "Settings",
+          223,
+          34
+        ],
+        [
+          "#globalSearch",
+          355,
+          36
+        ],
+        [
+          "#ctxCompany",
+          137,
+          36
+        ],
+        [
+          "#ctxPeriod",
+          112,
+          36
+        ],
+        [
+          "#qcBtn",
+          34,
+          34
+        ],
+        [
+          "#bellBtn",
+          34,
+          34
+        ],
+        [
+          "#calendarBtn",
+          34,
+          34
+        ],
+        [
+          "#langBtn",
+          34,
+          34
+        ]
+      ],
+      "unnamed": [],
+      "truncated": [],
+      "heading": [
+        "Quotation details\nQ-8022362"
+      ],
+      "text": "Acme Singapore\n›\nSales\n›\nQuotations\n›\nQ-8022362\nSales Dashboard\nSales Enquiries\nQuotations\nSales Orders\nDelivery Orders\nSales Invoices\nSales Returns / RMA\nCustomer Credit Notes\nCustomer Debit Notes\nSales Approvals\nCredit"
+    },
+    "e8-quote-issued": {
+      "ms": 2599,
+      "shot": "ux-shots/after/1440/e8-quote-issued.png",
+      "targets": {
+        "Quotations": [
+          117,
+          31
+        ]
+      },
+      "width": 1440,
+      "rootOverflow": 0,
+      "appOverflow": 0,
+      "smallTargetCount": 49,
+      "smallTargets": [
+        [
+          "Skip to content",
+          127,
+          36
+        ],
+        [
+          "Home",
+          223,
+          34
+        ],
+        [
+          "Sales",
+          223,
+          34
+        ],
+        [
+          "Purchasing",
+          223,
+          34
+        ],
+        [
+          "CRM",
+          223,
+          34
+        ],
+        [
+          "Inventory",
+          223,
+          34
+        ],
+        [
+          "Warehouse",
+          223,
+          34
+        ],
+        [
+          "Manufacturing",
+          223,
+          34
+        ],
+        [
+          "Quality",
+          223,
+          34
+        ],
+        [
+          "My Work",
+          223,
+          34
+        ],
+        [
+          "Finance",
+          223,
+          34
+        ],
+        [
+          "Human Resources",
+          223,
+          34
+        ],
+        [
+          "Payroll",
+          223,
+          34
+        ],
+        [
+          "Projects",
+          223,
+          34
+        ],
+        [
+          "Service",
+          223,
+          34
+        ],
+        [
+          "Fixed Assets",
+          223,
+          34
+        ],
+        [
+          "Approvals",
+          223,
+          34
+        ],
+        [
+          "Reporting / BI",
+          223,
+          34
+        ],
+        [
+          "Admin",
+          223,
+          34
+        ],
+        [
+          "Integration",
+          223,
+          34
+        ],
+        [
+          "Settings",
+          223,
+          34
+        ],
+        [
+          "#globalSearch",
+          355,
+          36
+        ],
+        [
+          "#ctxCompany",
+          137,
+          36
+        ],
+        [
+          "#ctxPeriod",
+          112,
+          36
+        ],
+        [
+          "#qcBtn",
+          34,
+          34
+        ],
+        [
+          "#bellBtn",
+          34,
+          34
+        ],
+        [
+          "#calendarBtn",
+          34,
+          34
+        ],
+        [
+          "#langBtn",
+          34,
+          34
+        ]
+      ],
+      "unnamed": [],
+      "truncated": [],
+      "heading": [
+        "Quotation details\nQ-8022362"
+      ],
+      "text": "Acme Singapore\n›\nSales\n›\nQuotations\n›\nQ-8022362\nSales Dashboard\nSales Enquiries\nQuotations\nSales Orders\nDelivery Orders\nSales Invoices\nSales Returns / RMA\nCustomer Credit Notes\nCustomer Debit Notes\nSales Approvals\nCredit"
+    },
+    "e9-quote-accepted": {
+      "ms": 2788,
+      "shot": "ux-shots/after/1440/e9-quote-accepted.png",
+      "targets": {
+        "Quotations": [
+          117,
+          31
+        ]
+      },
+      "width": 1440,
+      "rootOverflow": 0,
+      "appOverflow": 0,
+      "smallTargetCount": 49,
+      "smallTargets": [
+        [
+          "Skip to content",
+          127,
+          36
+        ],
+        [
+          "Home",
+          223,
+          34
+        ],
+        [
+          "Sales",
+          223,
+          34
+        ],
+        [
+          "Purchasing",
+          223,
+          34
+        ],
+        [
+          "CRM",
+          223,
+          34
+        ],
+        [
+          "Inventory",
+          223,
+          34
+        ],
+        [
+          "Warehouse",
+          223,
+          34
+        ],
+        [
+          "Manufacturing",
+          223,
+          34
+        ],
+        [
+          "Quality",
+          223,
+          34
+        ],
+        [
+          "My Work",
+          223,
+          34
+        ],
+        [
+          "Finance",
+          223,
+          34
+        ],
+        [
+          "Human Resources",
+          223,
+          34
+        ],
+        [
+          "Payroll",
+          223,
+          34
+        ],
+        [
+          "Projects",
+          223,
+          34
+        ],
+        [
+          "Service",
+          223,
+          34
+        ],
+        [
+          "Fixed Assets",
+          223,
+          34
+        ],
+        [
+          "Approvals",
+          223,
+          34
+        ],
+        [
+          "Reporting / BI",
+          223,
+          34
+        ],
+        [
+          "Admin",
+          223,
+          34
+        ],
+        [
+          "Integration",
+          223,
+          34
+        ],
+        [
+          "Settings",
+          223,
+          34
+        ],
+        [
+          "#globalSearch",
+          355,
+          36
+        ],
+        [
+          "#ctxCompany",
+          137,
+          36
+        ],
+        [
+          "#ctxPeriod",
+          112,
+          36
+        ],
+        [
+          "#qcBtn",
+          34,
+          34
+        ],
+        [
+          "#bellBtn",
+          34,
+          34
+        ],
+        [
+          "#calendarBtn",
+          34,
+          34
+        ],
+        [
+          "#langBtn",
+          34,
+          34
+        ]
+      ],
+      "unnamed": [],
+      "truncated": [],
+      "heading": [
+        "Quotation details\nQ-8022362"
+      ],
+      "text": "Acme Singapore\n›\nSales\n›\nQuotations\n›\nQ-8022362\nSales Dashboard\nSales Enquiries\nQuotations\nSales Orders\nDelivery Orders\nSales Invoices\nSales Returns / RMA\nCustomer Credit Notes\nCustomer Debit Notes\nSales Approvals\nCredit"
+    },
+    "e10-order-draft": {
+      "ms": 3600,
+      "shot": "ux-shots/after/1440/e10-order-draft.png",
+      "targets": {
+        "Sales Orders": [
+          125,
+          31
+        ]
+      },
+      "width": 1440,
+      "rootOverflow": 0,
+      "appOverflow": 0,
+      "smallTargetCount": 54,
+      "smallTargets": [
+        [
+          "Skip to content",
+          127,
+          36
+        ],
+        [
+          "Home",
+          223,
+          34
+        ],
+        [
+          "Sales",
+          223,
+          34
+        ],
+        [
+          "Purchasing",
+          223,
+          34
+        ],
+        [
+          "CRM",
+          223,
+          34
+        ],
+        [
+          "Inventory",
+          223,
+          34
+        ],
+        [
+          "Warehouse",
+          223,
+          34
+        ],
+        [
+          "Manufacturing",
+          223,
+          34
+        ],
+        [
+          "Quality",
+          223,
+          34
+        ],
+        [
+          "My Work",
+          223,
+          34
+        ],
+        [
+          "Finance",
+          223,
+          34
+        ],
+        [
+          "Human Resources",
+          223,
+          34
+        ],
+        [
+          "Payroll",
+          223,
+          34
+        ],
+        [
+          "Projects",
+          223,
+          34
+        ],
+        [
+          "Service",
+          223,
+          34
+        ],
+        [
+          "Fixed Assets",
+          223,
+          34
+        ],
+        [
+          "Approvals",
+          223,
+          34
+        ],
+        [
+          "Reporting / BI",
+          223,
+          34
+        ],
+        [
+          "Admin",
+          223,
+          34
+        ],
+        [
+          "Integration",
+          223,
+          34
+        ],
+        [
+          "Settings",
+          223,
+          34
+        ],
+        [
+          "#globalSearch",
+          355,
+          36
+        ],
+        [
+          "#ctxCompany",
+          137,
+          36
+        ],
+        [
+          "#ctxPeriod",
+          112,
+          36
+        ],
+        [
+          "#qcBtn",
+          34,
+          34
+        ],
+        [
+          "#bellBtn",
+          34,
+          34
+        ],
+        [
+          "#calendarBtn",
+          34,
+          34
+        ],
+        [
+          "#langBtn",
+          34,
+          34
+        ]
+      ],
+      "unnamed": [],
+      "truncated": [],
+      "heading": [
+        "Sales Order\nSO-8034428"
+      ],
+      "text": "Acme Singapore\n›\nSales\n›\nSales Orders\n›\nSO-8034428\nSales Dashboard\nSales Enquiries\nQuotations\nSales Orders\nDelivery Orders\nSales Invoices\nSales Returns / RMA\nCustomer Credit Notes\nCustomer Debit Notes\nSales Approvals\nCre"
+    },
+    "e10a-order-review": {
+      "ms": 1528,
+      "shot": "ux-shots/after/1440/e10a-order-review.png",
+      "targets": {
+        "Sales Approvals": [
+          145,
+          31
+        ],
+        "Close": [
+          34,
+          34
+        ]
+      },
+      "width": 1440,
+      "rootOverflow": 0,
+      "appOverflow": 0,
+      "smallTargetCount": 57,
+      "smallTargets": [
+        [
+          "Skip to content",
+          127,
+          36
+        ],
+        [
+          "Home",
+          223,
+          34
+        ],
+        [
+          "Sales",
+          223,
+          34
+        ],
+        [
+          "Purchasing",
+          223,
+          34
+        ],
+        [
+          "CRM",
+          223,
+          34
+        ],
+        [
+          "Inventory",
+          223,
+          34
+        ],
+        [
+          "Warehouse",
+          223,
+          34
+        ],
+        [
+          "Manufacturing",
+          223,
+          34
+        ],
+        [
+          "Quality",
+          223,
+          34
+        ],
+        [
+          "My Work",
+          223,
+          34
+        ],
+        [
+          "Finance",
+          223,
+          34
+        ],
+        [
+          "Human Resources",
+          223,
+          34
+        ],
+        [
+          "Payroll",
+          223,
+          34
+        ],
+        [
+          "Projects",
+          223,
+          34
+        ],
+        [
+          "Service",
+          223,
+          34
+        ],
+        [
+          "Fixed Assets",
+          223,
+          34
+        ],
+        [
+          "Approvals",
+          223,
+          34
+        ],
+        [
+          "Reporting / BI",
+          223,
+          34
+        ],
+        [
+          "Admin",
+          223,
+          34
+        ],
+        [
+          "Integration",
+          223,
+          34
+        ],
+        [
+          "Settings",
+          223,
+          34
+        ],
+        [
+          "#globalSearch",
+          355,
+          36
+        ],
+        [
+          "#ctxCompany",
+          137,
+          36
+        ],
+        [
+          "#ctxPeriod",
+          112,
+          36
+        ],
+        [
+          "#qcBtn",
+          34,
+          34
+        ],
+        [
+          "#bellBtn",
+          34,
+          34
+        ],
+        [
+          "#calendarBtn",
+          34,
+          34
+        ],
+        [
+          "#langBtn",
+          34,
+          34
+        ]
+      ],
+      "unnamed": [],
+      "truncated": [],
+      "heading": [
+        "Sales Order Approvals"
+      ],
+      "text": "Review · SO-8034428\nCUSTOMER\nUX Audit Trading\nORDER DATE\n2026-12-09\nORDER STATUS\npending_approval\nDECISION\nPending\nApproval trigger: Accepted quotation Q-8022362 requires order approval.\nProduct\nQuantity\nUnit price\nTax c"
+    },
+    "e10b-order-approval": {
+      "ms": 177,
+      "shot": "ux-shots/after/1440/e10b-order-approval.png",
+      "targets": {
+        "Sales Approvals": [
+          145,
+          31
+        ],
+        "Close": [
+          34,
+          34
+        ]
+      },
+      "width": 1440,
+      "rootOverflow": 0,
+      "appOverflow": 0,
+      "smallTargetCount": 56,
+      "smallTargets": [
+        [
+          "Skip to content",
+          127,
+          36
+        ],
+        [
+          "Home",
+          223,
+          34
+        ],
+        [
+          "Sales",
+          223,
+          34
+        ],
+        [
+          "Purchasing",
+          223,
+          34
+        ],
+        [
+          "CRM",
+          223,
+          34
+        ],
+        [
+          "Inventory",
+          223,
+          34
+        ],
+        [
+          "Warehouse",
+          223,
+          34
+        ],
+        [
+          "Manufacturing",
+          223,
+          34
+        ],
+        [
+          "Quality",
+          223,
+          34
+        ],
+        [
+          "My Work",
+          223,
+          34
+        ],
+        [
+          "Finance",
+          223,
+          34
+        ],
+        [
+          "Human Resources",
+          223,
+          34
+        ],
+        [
+          "Payroll",
+          223,
+          34
+        ],
+        [
+          "Projects",
+          223,
+          34
+        ],
+        [
+          "Service",
+          223,
+          34
+        ],
+        [
+          "Fixed Assets",
+          223,
+          34
+        ],
+        [
+          "Approvals",
+          223,
+          34
+        ],
+        [
+          "Reporting / BI",
+          223,
+          34
+        ],
+        [
+          "Admin",
+          223,
+          34
+        ],
+        [
+          "Integration",
+          223,
+          34
+        ],
+        [
+          "Settings",
+          223,
+          34
+        ],
+        [
+          "#globalSearch",
+          355,
+          36
+        ],
+        [
+          "#ctxCompany",
+          137,
+          36
+        ],
+        [
+          "#ctxPeriod",
+          112,
+          36
+        ],
+        [
+          "#qcBtn",
+          34,
+          34
+        ],
+        [
+          "#bellBtn",
+          34,
+          34
+        ],
+        [
+          "#calendarBtn",
+          34,
+          34
+        ],
+        [
+          "#langBtn",
+          34,
+          34
+        ]
+      ],
+      "unnamed": [],
+      "truncated": [],
+      "heading": [
+        "Sales Order Approvals"
+      ],
+      "text": "Approve sales order?\n\nRecord why this order may proceed to fulfilment.\n\nDECISION NOTE\nCancel\nConfirm decision"
+    },
+    "e10c-order-approved": {
+      "ms": 3417,
+      "shot": "ux-shots/after/1440/e10c-order-approved.png",
+      "targets": {
+        "Sales Orders": [
+          125,
+          31
+        ]
+      },
+      "width": 1440,
+      "rootOverflow": 0,
+      "appOverflow": 0,
+      "smallTargetCount": 54,
+      "smallTargets": [
+        [
+          "Skip to content",
+          127,
+          36
+        ],
+        [
+          "Home",
+          223,
+          34
+        ],
+        [
+          "Sales",
+          223,
+          34
+        ],
+        [
+          "Purchasing",
+          223,
+          34
+        ],
+        [
+          "CRM",
+          223,
+          34
+        ],
+        [
+          "Inventory",
+          223,
+          34
+        ],
+        [
+          "Warehouse",
+          223,
+          34
+        ],
+        [
+          "Manufacturing",
+          223,
+          34
+        ],
+        [
+          "Quality",
+          223,
+          34
+        ],
+        [
+          "My Work",
+          223,
+          34
+        ],
+        [
+          "Finance",
+          223,
+          34
+        ],
+        [
+          "Human Resources",
+          223,
+          34
+        ],
+        [
+          "Payroll",
+          223,
+          34
+        ],
+        [
+          "Projects",
+          223,
+          34
+        ],
+        [
+          "Service",
+          223,
+          34
+        ],
+        [
+          "Fixed Assets",
+          223,
+          34
+        ],
+        [
+          "Approvals",
+          223,
+          34
+        ],
+        [
+          "Reporting / BI",
+          223,
+          34
+        ],
+        [
+          "Admin",
+          223,
+          34
+        ],
+        [
+          "Integration",
+          223,
+          34
+        ],
+        [
+          "Settings",
+          223,
+          34
+        ],
+        [
+          "#globalSearch",
+          355,
+          36
+        ],
+        [
+          "#ctxCompany",
+          137,
+          36
+        ],
+        [
+          "#ctxPeriod",
+          112,
+          36
+        ],
+        [
+          "#qcBtn",
+          34,
+          34
+        ],
+        [
+          "#bellBtn",
+          34,
+          34
+        ],
+        [
+          "#calendarBtn",
+          34,
+          34
+        ],
+        [
+          "#langBtn",
+          34,
+          34
+        ]
+      ],
+      "unnamed": [],
+      "truncated": [],
+      "heading": [
+        "Sales Order\nSO-8034428"
+      ],
+      "text": "Acme Singapore\n›\nSales\n›\nSales Orders\n›\nSO-8034428\nSales Dashboard\nSales Enquiries\nQuotations\nSales Orders\nDelivery Orders\nSales Invoices\nSales Returns / RMA\nCustomer Credit Notes\nCustomer Debit Notes\nSales Approvals\nCre"
+    },
+    "e11-order-confirmed": {
+      "ms": 6843,
+      "shot": "ux-shots/after/1440/e11-order-confirmed.png",
+      "targets": {
+        "Sales Orders": [
+          125,
+          31
+        ]
+      },
+      "width": 1440,
+      "rootOverflow": 0,
+      "appOverflow": 0,
+      "smallTargetCount": 55,
+      "smallTargets": [
+        [
+          "Skip to content",
+          127,
+          36
+        ],
+        [
+          "Home",
+          223,
+          34
+        ],
+        [
+          "Sales",
+          223,
+          34
+        ],
+        [
+          "Purchasing",
+          223,
+          34
+        ],
+        [
+          "CRM",
+          223,
+          34
+        ],
+        [
+          "Inventory",
+          223,
+          34
+        ],
+        [
+          "Warehouse",
+          223,
+          34
+        ],
+        [
+          "Manufacturing",
+          223,
+          34
+        ],
+        [
+          "Quality",
+          223,
+          34
+        ],
+        [
+          "My Work",
+          223,
+          34
+        ],
+        [
+          "Finance",
+          223,
+          34
+        ],
+        [
+          "Human Resources",
+          223,
+          34
+        ],
+        [
+          "Payroll",
+          223,
+          34
+        ],
+        [
+          "Projects",
+          223,
+          34
+        ],
+        [
+          "Service",
+          223,
+          34
+        ],
+        [
+          "Fixed Assets",
+          223,
+          34
+        ],
+        [
+          "Approvals",
+          223,
+          34
+        ],
+        [
+          "Reporting / BI",
+          223,
+          34
+        ],
+        [
+          "Admin",
+          223,
+          34
+        ],
+        [
+          "Integration",
+          223,
+          34
+        ],
+        [
+          "Settings",
+          223,
+          34
+        ],
+        [
+          "#globalSearch",
+          355,
+          36
+        ],
+        [
+          "#ctxCompany",
+          137,
+          36
+        ],
+        [
+          "#ctxPeriod",
+          112,
+          36
+        ],
+        [
+          "#qcBtn",
+          34,
+          34
+        ],
+        [
+          "#bellBtn",
+          34,
+          34
+        ],
+        [
+          "#calendarBtn",
+          34,
+          34
+        ],
+        [
+          "#langBtn",
+          34,
+          34
+        ]
+      ],
+      "unnamed": [],
+      "truncated": [],
+      "heading": [
+        "Sales Order\nSO-8034428"
+      ],
+      "text": "Acme Singapore\n›\nSales\n›\nSales Orders\n›\nSO-8034428\nSales Dashboard\nSales Enquiries\nQuotations\nSales Orders\nDelivery Orders\nSales Invoices\nSales Returns / RMA\nCustomer Credit Notes\nCustomer Debit Notes\nSales Approvals\nCre"
+    },
+    "e13-delivery": {
+      "ms": 3127,
+      "shot": "ux-shots/after/1440/e13-delivery.png",
+      "targets": {
+        "Delivery Orders": [
+          145,
+          31
+        ]
+      },
+      "width": 1440,
+      "rootOverflow": 0,
+      "appOverflow": 0,
+      "smallTargetCount": 49,
+      "smallTargets": [
+        [
+          "Skip to content",
+          127,
+          36
+        ],
+        [
+          "Home",
+          223,
+          34
+        ],
+        [
+          "Sales",
+          223,
+          34
+        ],
+        [
+          "Purchasing",
+          223,
+          34
+        ],
+        [
+          "CRM",
+          223,
+          34
+        ],
+        [
+          "Inventory",
+          223,
+          34
+        ],
+        [
+          "Warehouse",
+          223,
+          34
+        ],
+        [
+          "Manufacturing",
+          223,
+          34
+        ],
+        [
+          "Quality",
+          223,
+          34
+        ],
+        [
+          "My Work",
+          223,
+          34
+        ],
+        [
+          "Finance",
+          223,
+          34
+        ],
+        [
+          "Human Resources",
+          223,
+          34
+        ],
+        [
+          "Payroll",
+          223,
+          34
+        ],
+        [
+          "Projects",
+          223,
+          34
+        ],
+        [
+          "Service",
+          223,
+          34
+        ],
+        [
+          "Fixed Assets",
+          223,
+          34
+        ],
+        [
+          "Approvals",
+          223,
+          34
+        ],
+        [
+          "Reporting / BI",
+          223,
+          34
+        ],
+        [
+          "Admin",
+          223,
+          34
+        ],
+        [
+          "Integration",
+          223,
+          34
+        ],
+        [
+          "Settings",
+          223,
+          34
+        ],
+        [
+          "#globalSearch",
+          355,
+          36
+        ],
+        [
+          "#ctxCompany",
+          137,
+          36
+        ],
+        [
+          "#ctxPeriod",
+          112,
+          36
+        ],
+        [
+          "#qcBtn",
+          34,
+          34
+        ],
+        [
+          "#bellBtn",
+          34,
+          34
+        ],
+        [
+          "#calendarBtn",
+          34,
+          34
+        ],
+        [
+          "#langBtn",
+          34,
+          34
+        ]
+      ],
+      "unnamed": [],
+      "truncated": [],
+      "heading": [
+        "Delivery order\nDO-SO-8034428"
+      ],
+      "text": "Acme Singapore\n›\nSales\n›\nDelivery orders\n›\nDO-SO-8034428\nSales Dashboard\nSales Enquiries\nQuotations\nSales Orders\nDelivery Orders\nSales Invoices\nSales Returns / RMA\nCustomer Credit Notes\nCustomer Debit Notes\nSales Approva"
+    },
+    "e14-invoice": {
+      "ms": 2806,
+      "shot": "ux-shots/after/1440/e14-invoice.png",
+      "targets": {
+        "Sales Invoices": [
+          134,
+          31
+        ]
+      },
+      "width": 1440,
+      "rootOverflow": 0,
+      "appOverflow": 0,
+      "smallTargetCount": 49,
+      "smallTargets": [
+        [
+          "Skip to content",
+          127,
+          36
+        ],
+        [
+          "Home",
+          223,
+          34
+        ],
+        [
+          "Sales",
+          223,
+          34
+        ],
+        [
+          "Purchasing",
+          223,
+          34
+        ],
+        [
+          "CRM",
+          223,
+          34
+        ],
+        [
+          "Inventory",
+          223,
+          34
+        ],
+        [
+          "Warehouse",
+          223,
+          34
+        ],
+        [
+          "Manufacturing",
+          223,
+          34
+        ],
+        [
+          "Quality",
+          223,
+          34
+        ],
+        [
+          "My Work",
+          223,
+          34
+        ],
+        [
+          "Finance",
+          223,
+          34
+        ],
+        [
+          "Human Resources",
+          223,
+          34
+        ],
+        [
+          "Payroll",
+          223,
+          34
+        ],
+        [
+          "Projects",
+          223,
+          34
+        ],
+        [
+          "Service",
+          223,
+          34
+        ],
+        [
+          "Fixed Assets",
+          223,
+          34
+        ],
+        [
+          "Approvals",
+          223,
+          34
+        ],
+        [
+          "Reporting / BI",
+          223,
+          34
+        ],
+        [
+          "Admin",
+          223,
+          34
+        ],
+        [
+          "Integration",
+          223,
+          34
+        ],
+        [
+          "Settings",
+          223,
+          34
+        ],
+        [
+          "#globalSearch",
+          355,
+          36
+        ],
+        [
+          "#ctxCompany",
+          137,
+          36
+        ],
+        [
+          "#ctxPeriod",
+          112,
+          36
+        ],
+        [
+          "#qcBtn",
+          34,
+          34
+        ],
+        [
+          "#bellBtn",
+          34,
+          34
+        ],
+        [
+          "#calendarBtn",
+          34,
+          34
+        ],
+        [
+          "#langBtn",
+          34,
+          34
+        ]
+      ],
+      "unnamed": [],
+      "truncated": [],
+      "heading": [
+        "Sales Invoice\nINV-SO-8034428"
+      ],
+      "text": "Acme Singapore\n›\nSales\n›\nInvoices\n›\nINV-SO-8034428\nSales Dashboard\nSales Enquiries\nQuotations\nSales Orders\nDelivery Orders\nSales Invoices\nSales Returns / RMA\nCustomer Credit Notes\nCustomer Debit Notes\nSales Approvals\nCre"
+    },
+    "e15-invoice-pdf-control": {
+      "ms": 1527,
+      "shot": "ux-shots/after/1440/e15-invoice-pdf-control.png",
+      "targets": {
+        "Sales Invoices": [
+          134,
+          31
+        ]
+      },
+      "width": 1440,
+      "rootOverflow": 0,
+      "appOverflow": 0,
+      "smallTargetCount": 49,
+      "smallTargets": [
+        [
+          "Skip to content",
+          127,
+          36
+        ],
+        [
+          "Home",
+          223,
+          34
+        ],
+        [
+          "Sales",
+          223,
+          34
+        ],
+        [
+          "Purchasing",
+          223,
+          34
+        ],
+        [
+          "CRM",
+          223,
+          34
+        ],
+        [
+          "Inventory",
+          223,
+          34
+        ],
+        [
+          "Warehouse",
+          223,
+          34
+        ],
+        [
+          "Manufacturing",
+          223,
+          34
+        ],
+        [
+          "Quality",
+          223,
+          34
+        ],
+        [
+          "My Work",
+          223,
+          34
+        ],
+        [
+          "Finance",
+          223,
+          34
+        ],
+        [
+          "Human Resources",
+          223,
+          34
+        ],
+        [
+          "Payroll",
+          223,
+          34
+        ],
+        [
+          "Projects",
+          223,
+          34
+        ],
+        [
+          "Service",
+          223,
+          34
+        ],
+        [
+          "Fixed Assets",
+          223,
+          34
+        ],
+        [
+          "Approvals",
+          223,
+          34
+        ],
+        [
+          "Reporting / BI",
+          223,
+          34
+        ],
+        [
+          "Admin",
+          223,
+          34
+        ],
+        [
+          "Integration",
+          223,
+          34
+        ],
+        [
+          "Settings",
+          223,
+          34
+        ],
+        [
+          "#globalSearch",
+          355,
+          36
+        ],
+        [
+          "#ctxCompany",
+          137,
+          36
+        ],
+        [
+          "#ctxPeriod",
+          112,
+          36
+        ],
+        [
+          "#qcBtn",
+          34,
+          34
+        ],
+        [
+          "#bellBtn",
+          34,
+          34
+        ],
+        [
+          "#calendarBtn",
+          34,
+          34
+        ],
+        [
+          "#langBtn",
+          34,
+          34
+        ]
+      ],
+      "unnamed": [],
+      "truncated": [],
+      "heading": [
+        "Sales Invoice\nINV-SO-8034428"
+      ],
+      "text": "Acme Singapore\n›\nSales\n›\nInvoices\n›\nINV-SO-8034428\nSales Dashboard\nSales Enquiries\nQuotations\nSales Orders\nDelivery Orders\nSales Invoices\nSales Returns / RMA\nCustomer Credit Notes\nCustomer Debit Notes\nSales Approvals\nCre"
+    },
+    "f1-orders": {
+      "ms": 6689,
+      "shot": "ux-shots/after/1440/f1-orders.png",
+      "targets": {
+        "Purchase Orders": [
+          151,
+          31
+        ]
+      },
+      "width": 1440,
+      "rootOverflow": 0,
+      "appOverflow": 0,
+      "smallTargetCount": 52,
+      "smallTargets": [
+        [
+          "Skip to content",
+          127,
+          36
+        ],
+        [
+          "Home",
+          223,
+          34
+        ],
+        [
+          "Sales",
+          223,
+          34
+        ],
+        [
+          "Purchasing",
+          223,
+          34
+        ],
+        [
+          "CRM",
+          223,
+          34
+        ],
+        [
+          "Inventory",
+          223,
+          34
+        ],
+        [
+          "Warehouse",
+          223,
+          34
+        ],
+        [
+          "Manufacturing",
+          223,
+          34
+        ],
+        [
+          "Quality",
+          223,
+          34
+        ],
+        [
+          "My Work",
+          223,
+          34
+        ],
+        [
+          "Finance",
+          223,
+          34
+        ],
+        [
+          "Human Resources",
+          223,
+          34
+        ],
+        [
+          "Payroll",
+          223,
+          34
+        ],
+        [
+          "Projects",
+          223,
+          34
+        ],
+        [
+          "Service",
+          223,
+          34
+        ],
+        [
+          "Fixed Assets",
+          223,
+          34
+        ],
+        [
+          "Approvals",
+          223,
+          34
+        ],
+        [
+          "Reporting / BI",
+          223,
+          34
+        ],
+        [
+          "Admin",
+          223,
+          34
+        ],
+        [
+          "Integration",
+          223,
+          34
+        ],
+        [
+          "Settings",
+          223,
+          34
+        ],
+        [
+          "#globalSearch",
+          355,
+          36
+        ],
+        [
+          "#ctxCompany",
+          137,
+          36
+        ],
+        [
+          "#ctxPeriod",
+          112,
+          36
+        ],
+        [
+          "#qcBtn",
+          34,
+          34
+        ],
+        [
+          "#bellBtn",
+          34,
+          34
+        ],
+        [
+          "#calendarBtn",
+          34,
+          34
+        ],
+        [
+          "#langBtn",
+          34,
+          34
+        ]
+      ],
+      "unnamed": [],
+      "truncated": [],
+      "heading": [
+        "Purchase Orders"
+      ],
+      "text": "Acme Singapore\n›\nPurchasing\n›\nPurchase Orders\nDashboard\nSuppliers\nPurchase Requisitions\nRequests for Quotation\nSupplier Quotations\nPurchase Orders\nGoods Receipts\nSupplier Invoices\nPurchase Returns\nSupplier Credit Notes\nS"
+    },
+    "f2-new-po": {
+      "ms": 8417,
+      "shot": "ux-shots/after/1440/f2-new-po.png",
+      "targets": {
+        "Purchase Orders": [
+          151,
+          31
+        ]
+      },
+      "width": 1440,
+      "rootOverflow": 0,
+      "appOverflow": 0,
+      "smallTargetCount": 47,
+      "smallTargets": [
+        [
+          "Skip to content",
+          127,
+          36
+        ],
+        [
+          "Home",
+          223,
+          34
+        ],
+        [
+          "Sales",
+          223,
+          34
+        ],
+        [
+          "Purchasing",
+          223,
+          34
+        ],
+        [
+          "CRM",
+          223,
+          34
+        ],
+        [
+          "Inventory",
+          223,
+          34
+        ],
+        [
+          "Warehouse",
+          223,
+          34
+        ],
+        [
+          "Manufacturing",
+          223,
+          34
+        ],
+        [
+          "Quality",
+          223,
+          34
+        ],
+        [
+          "My Work",
+          223,
+          34
+        ],
+        [
+          "Finance",
+          223,
+          34
+        ],
+        [
+          "Human Resources",
+          223,
+          34
+        ],
+        [
+          "Payroll",
+          223,
+          34
+        ],
+        [
+          "Projects",
+          223,
+          34
+        ],
+        [
+          "Service",
+          223,
+          34
+        ],
+        [
+          "Fixed Assets",
+          223,
+          34
+        ],
+        [
+          "Approvals",
+          223,
+          34
+        ],
+        [
+          "Reporting / BI",
+          223,
+          34
+        ],
+        [
+          "Admin",
+          223,
+          34
+        ],
+        [
+          "Integration",
+          223,
+          34
+        ],
+        [
+          "Settings",
+          223,
+          34
+        ],
+        [
+          "#globalSearch",
+          355,
+          36
+        ],
+        [
+          "#ctxCompany",
+          137,
+          36
+        ],
+        [
+          "#ctxPeriod",
+          112,
+          36
+        ],
+        [
+          "#qcBtn",
+          34,
+          34
+        ],
+        [
+          "#bellBtn",
+          34,
+          34
+        ],
+        [
+          "#calendarBtn",
+          34,
+          34
+        ],
+        [
+          "#langBtn",
+          34,
+          34
+        ]
+      ],
+      "unnamed": [],
+      "truncated": [],
+      "heading": [
+        "New Purchase Order"
+      ],
+      "text": "Acme Singapore\n›\nPurchasing\n›\nPurchase Orders\n›\nNew\nDashboard\nSuppliers\nPurchase Requisitions\nRequests for Quotation\nSupplier Quotations\nPurchase Orders\nGoods Receipts\nSupplier Invoices\nPurchase Returns\nSupplier Credit N"
+    },
+    "f3-po-lines": {
+      "ms": 124,
+      "shot": "ux-shots/after/1440/f3-po-lines.png",
+      "targets": {
+        "Purchase Orders": [
+          151,
+          31
+        ]
+      },
+      "width": 1440,
+      "rootOverflow": 0,
+      "appOverflow": 0,
+      "smallTargetCount": 49,
+      "smallTargets": [
+        [
+          "Skip to content",
+          127,
+          36
+        ],
+        [
+          "Home",
+          223,
+          34
+        ],
+        [
+          "Sales",
+          223,
+          34
+        ],
+        [
+          "Purchasing",
+          223,
+          34
+        ],
+        [
+          "CRM",
+          223,
+          34
+        ],
+        [
+          "Inventory",
+          223,
+          34
+        ],
+        [
+          "Warehouse",
+          223,
+          34
+        ],
+        [
+          "Manufacturing",
+          223,
+          34
+        ],
+        [
+          "Quality",
+          223,
+          34
+        ],
+        [
+          "My Work",
+          223,
+          34
+        ],
+        [
+          "Finance",
+          223,
+          34
+        ],
+        [
+          "Human Resources",
+          223,
+          34
+        ],
+        [
+          "Payroll",
+          223,
+          34
+        ],
+        [
+          "Projects",
+          223,
+          34
+        ],
+        [
+          "Service",
+          223,
+          34
+        ],
+        [
+          "Fixed Assets",
+          223,
+          34
+        ],
+        [
+          "Approvals",
+          223,
+          34
+        ],
+        [
+          "Reporting / BI",
+          223,
+          34
+        ],
+        [
+          "Admin",
+          223,
+          34
+        ],
+        [
+          "Integration",
+          223,
+          34
+        ],
+        [
+          "Settings",
+          223,
+          34
+        ],
+        [
+          "#globalSearch",
+          355,
+          36
+        ],
+        [
+          "#ctxCompany",
+          137,
+          36
+        ],
+        [
+          "#ctxPeriod",
+          112,
+          36
+        ],
+        [
+          "#qcBtn",
+          34,
+          34
+        ],
+        [
+          "#bellBtn",
+          34,
+          34
+        ],
+        [
+          "#calendarBtn",
+          34,
+          34
+        ],
+        [
+          "#langBtn",
+          34,
+          34
+        ]
+      ],
+      "unnamed": [],
+      "truncated": [],
+      "heading": [
+        "New Purchase Order"
+      ],
+      "text": "Acme Singapore\n›\nPurchasing\n›\nPurchase Orders\n›\nNew\nDashboard\nSuppliers\nPurchase Requisitions\nRequests for Quotation\nSupplier Quotations\nPurchase Orders\nGoods Receipts\nSupplier Invoices\nPurchase Returns\nSupplier Credit N"
+    },
+    "f4-po-review": {
+      "ms": 99,
+      "shot": "ux-shots/after/1440/f4-po-review.png",
+      "targets": {
+        "Purchase Orders": [
+          151,
+          31
+        ]
+      },
+      "width": 1440,
+      "rootOverflow": 0,
+      "appOverflow": 0,
+      "smallTargetCount": 48,
+      "smallTargets": [
+        [
+          "Skip to content",
+          127,
+          36
+        ],
+        [
+          "Home",
+          223,
+          34
+        ],
+        [
+          "Sales",
+          223,
+          34
+        ],
+        [
+          "Purchasing",
+          223,
+          34
+        ],
+        [
+          "CRM",
+          223,
+          34
+        ],
+        [
+          "Inventory",
+          223,
+          34
+        ],
+        [
+          "Warehouse",
+          223,
+          34
+        ],
+        [
+          "Manufacturing",
+          223,
+          34
+        ],
+        [
+          "Quality",
+          223,
+          34
+        ],
+        [
+          "My Work",
+          223,
+          34
+        ],
+        [
+          "Finance",
+          223,
+          34
+        ],
+        [
+          "Human Resources",
+          223,
+          34
+        ],
+        [
+          "Payroll",
+          223,
+          34
+        ],
+        [
+          "Projects",
+          223,
+          34
+        ],
+        [
+          "Service",
+          223,
+          34
+        ],
+        [
+          "Fixed Assets",
+          223,
+          34
+        ],
+        [
+          "Approvals",
+          223,
+          34
+        ],
+        [
+          "Reporting / BI",
+          223,
+          34
+        ],
+        [
+          "Admin",
+          223,
+          34
+        ],
+        [
+          "Integration",
+          223,
+          34
+        ],
+        [
+          "Settings",
+          223,
+          34
+        ],
+        [
+          "#globalSearch",
+          355,
+          36
+        ],
+        [
+          "#ctxCompany",
+          137,
+          36
+        ],
+        [
+          "#ctxPeriod",
+          112,
+          36
+        ],
+        [
+          "#qcBtn",
+          34,
+          34
+        ],
+        [
+          "#bellBtn",
+          34,
+          34
+        ],
+        [
+          "#calendarBtn",
+          34,
+          34
+        ],
+        [
+          "#langBtn",
+          34,
+          34
+        ]
+      ],
+      "unnamed": [],
+      "truncated": [],
+      "heading": [
+        "New Purchase Order"
+      ],
+      "text": "Acme Singapore\n›\nPurchasing\n›\nPurchase Orders\n›\nNew\nDashboard\nSuppliers\nPurchase Requisitions\nRequests for Quotation\nSupplier Quotations\nPurchase Orders\nGoods Receipts\nSupplier Invoices\nPurchase Returns\nSupplier Credit N"
+    },
+    "f5-po-created": {
+      "ms": 8919,
+      "shot": "ux-shots/after/1440/f5-po-created.png",
+      "targets": {
+        "Purchase Orders": [
+          151,
+          31
+        ]
+      },
+      "width": 1440,
+      "rootOverflow": 0,
+      "appOverflow": 0,
+      "smallTargetCount": 52,
+      "smallTargets": [
+        [
+          "Skip to content",
+          127,
+          36
+        ],
+        [
+          "Home",
+          223,
+          34
+        ],
+        [
+          "Sales",
+          223,
+          34
+        ],
+        [
+          "Purchasing",
+          223,
+          34
+        ],
+        [
+          "CRM",
+          223,
+          34
+        ],
+        [
+          "Inventory",
+          223,
+          34
+        ],
+        [
+          "Warehouse",
+          223,
+          34
+        ],
+        [
+          "Manufacturing",
+          223,
+          34
+        ],
+        [
+          "Quality",
+          223,
+          34
+        ],
+        [
+          "My Work",
+          223,
+          34
+        ],
+        [
+          "Finance",
+          223,
+          34
+        ],
+        [
+          "Human Resources",
+          223,
+          34
+        ],
+        [
+          "Payroll",
+          223,
+          34
+        ],
+        [
+          "Projects",
+          223,
+          34
+        ],
+        [
+          "Service",
+          223,
+          34
+        ],
+        [
+          "Fixed Assets",
+          223,
+          34
+        ],
+        [
+          "Approvals",
+          223,
+          34
+        ],
+        [
+          "Reporting / BI",
+          223,
+          34
+        ],
+        [
+          "Admin",
+          223,
+          34
+        ],
+        [
+          "Integration",
+          223,
+          34
+        ],
+        [
+          "Settings",
+          223,
+          34
+        ],
+        [
+          "#globalSearch",
+          355,
+          36
+        ],
+        [
+          "#ctxCompany",
+          137,
+          36
+        ],
+        [
+          "#ctxPeriod",
+          112,
+          36
+        ],
+        [
+          "#qcBtn",
+          34,
+          34
+        ],
+        [
+          "#bellBtn",
+          34,
+          34
+        ],
+        [
+          "#calendarBtn",
+          34,
+          34
+        ],
+        [
+          "#langBtn",
+          34,
+          34
+        ]
+      ],
+      "unnamed": [],
+      "truncated": [],
+      "heading": [
+        "Purchase Orders"
+      ],
+      "text": "Acme Singapore\n›\nPurchasing\n›\nPurchase Orders\nDashboard\nSuppliers\nPurchase Requisitions\nRequests for Quotation\nSupplier Quotations\nPurchase Orders\nGoods Receipts\nSupplier Invoices\nPurchase Returns\nSupplier Credit Notes\nS"
+    },
+    "f6-po-approvals": {
+      "ms": 9802,
+      "shot": "ux-shots/after/1440/f6-po-approvals.png",
+      "targets": {
+        "Purchase Approvals": [
+          171,
+          31
+        ]
+      },
+      "width": 1440,
+      "rootOverflow": 0,
+      "appOverflow": 0,
+      "smallTargetCount": 51,
+      "smallTargets": [
+        [
+          "Skip to content",
+          127,
+          36
+        ],
+        [
+          "Home",
+          223,
+          34
+        ],
+        [
+          "Sales",
+          223,
+          34
+        ],
+        [
+          "Purchasing",
+          223,
+          34
+        ],
+        [
+          "CRM",
+          223,
+          34
+        ],
+        [
+          "Inventory",
+          223,
+          34
+        ],
+        [
+          "Warehouse",
+          223,
+          34
+        ],
+        [
+          "Manufacturing",
+          223,
+          34
+        ],
+        [
+          "Quality",
+          223,
+          34
+        ],
+        [
+          "My Work",
+          223,
+          34
+        ],
+        [
+          "Finance",
+          223,
+          34
+        ],
+        [
+          "Human Resources",
+          223,
+          34
+        ],
+        [
+          "Payroll",
+          223,
+          34
+        ],
+        [
+          "Projects",
+          223,
+          34
+        ],
+        [
+          "Service",
+          223,
+          34
+        ],
+        [
+          "Fixed Assets",
+          223,
+          34
+        ],
+        [
+          "Approvals",
+          223,
+          34
+        ],
+        [
+          "Reporting / BI",
+          223,
+          34
+        ],
+        [
+          "Admin",
+          223,
+          34
+        ],
+        [
+          "Integration",
+          223,
+          34
+        ],
+        [
+          "Settings",
+          223,
+          34
+        ],
+        [
+          "#globalSearch",
+          355,
+          36
+        ],
+        [
+          "#ctxCompany",
+          137,
+          36
+        ],
+        [
+          "#ctxPeriod",
+          112,
+          36
+        ],
+        [
+          "#qcBtn",
+          34,
+          34
+        ],
+        [
+          "#bellBtn",
+          34,
+          34
+        ],
+        [
+          "#calendarBtn",
+          34,
+          34
+        ],
+        [
+          "#langBtn",
+          34,
+          34
+        ]
+      ],
+      "unnamed": [],
+      "truncated": [],
+      "heading": [
+        "Purchase Order Approvals"
+      ],
+      "text": "Acme Singapore\n›\nPurchasing\n›\nPurchase Order Approvals\nDashboard\nSuppliers\nPurchase Requisitions\nRequests for Quotation\nSupplier Quotations\nPurchase Orders\nGoods Receipts\nSupplier Invoices\nPurchase Returns\nSupplier Credi"
+    },
+    "f7-po-detail": {
+      "ms": 7679,
+      "shot": "ux-shots/after/1440/f7-po-detail.png",
+      "targets": {
+        "Purchase Approvals": [
+          171,
+          31
+        ]
+      },
+      "width": 1440,
+      "rootOverflow": 0,
+      "appOverflow": 0,
+      "smallTargetCount": 49,
+      "smallTargets": [
+        [
+          "Skip to content",
+          127,
+          36
+        ],
+        [
+          "Home",
+          223,
+          34
+        ],
+        [
+          "Sales",
+          223,
+          34
+        ],
+        [
+          "Purchasing",
+          223,
+          34
+        ],
+        [
+          "CRM",
+          223,
+          34
+        ],
+        [
+          "Inventory",
+          223,
+          34
+        ],
+        [
+          "Warehouse",
+          223,
+          34
+        ],
+        [
+          "Manufacturing",
+          223,
+          34
+        ],
+        [
+          "Quality",
+          223,
+          34
+        ],
+        [
+          "My Work",
+          223,
+          34
+        ],
+        [
+          "Finance",
+          223,
+          34
+        ],
+        [
+          "Human Resources",
+          223,
+          34
+        ],
+        [
+          "Payroll",
+          223,
+          34
+        ],
+        [
+          "Projects",
+          223,
+          34
+        ],
+        [
+          "Service",
+          223,
+          34
+        ],
+        [
+          "Fixed Assets",
+          223,
+          34
+        ],
+        [
+          "Approvals",
+          223,
+          34
+        ],
+        [
+          "Reporting / BI",
+          223,
+          34
+        ],
+        [
+          "Admin",
+          223,
+          34
+        ],
+        [
+          "Integration",
+          223,
+          34
+        ],
+        [
+          "Settings",
+          223,
+          34
+        ],
+        [
+          "#globalSearch",
+          355,
+          36
+        ],
+        [
+          "#ctxCompany",
+          137,
+          36
+        ],
+        [
+          "#ctxPeriod",
+          112,
+          36
+        ],
+        [
+          "#qcBtn",
+          34,
+          34
+        ],
+        [
+          "#bellBtn",
+          34,
+          34
+        ],
+        [
+          "#calendarBtn",
+          34,
+          34
+        ],
+        [
+          "#langBtn",
+          34,
+          34
+        ]
+      ],
+      "unnamed": [],
+      "truncated": [],
+      "heading": [
+        "Purchase order approval",
+        "Gamma Supplies Pte Ltd"
+      ],
+      "text": "Acme Singapore\n›\nPurchase Order Approvals\n›\nPO-20260630-E254F5E5\nDashboard\nSuppliers\nPurchase Requisitions\nRequests for Quotation\nSupplier Quotations\nPurchase Orders\nGoods Receipts\nSupplier Invoices\nPurchase Returns\nSupp"
+    },
+    "f8-po-approve": {
+      "ms": 191,
+      "shot": "ux-shots/after/1440/f8-po-approve.png",
+      "targets": {
+        "Purchase Approvals": [
+          171,
+          31
+        ],
+        "Close": [
+          34,
+          34
+        ]
+      },
+      "width": 1440,
+      "rootOverflow": 0,
+      "appOverflow": 0,
+      "smallTargetCount": 52,
+      "smallTargets": [
+        [
+          "Skip to content",
+          127,
+          36
+        ],
+        [
+          "Home",
+          223,
+          34
+        ],
+        [
+          "Sales",
+          223,
+          34
+        ],
+        [
+          "Purchasing",
+          223,
+          34
+        ],
+        [
+          "CRM",
+          223,
+          34
+        ],
+        [
+          "Inventory",
+          223,
+          34
+        ],
+        [
+          "Warehouse",
+          223,
+          34
+        ],
+        [
+          "Manufacturing",
+          223,
+          34
+        ],
+        [
+          "Quality",
+          223,
+          34
+        ],
+        [
+          "My Work",
+          223,
+          34
+        ],
+        [
+          "Finance",
+          223,
+          34
+        ],
+        [
+          "Human Resources",
+          223,
+          34
+        ],
+        [
+          "Payroll",
+          223,
+          34
+        ],
+        [
+          "Projects",
+          223,
+          34
+        ],
+        [
+          "Service",
+          223,
+          34
+        ],
+        [
+          "Fixed Assets",
+          223,
+          34
+        ],
+        [
+          "Approvals",
+          223,
+          34
+        ],
+        [
+          "Reporting / BI",
+          223,
+          34
+        ],
+        [
+          "Admin",
+          223,
+          34
+        ],
+        [
+          "Integration",
+          223,
+          34
+        ],
+        [
+          "Settings",
+          223,
+          34
+        ],
+        [
+          "#globalSearch",
+          355,
+          36
+        ],
+        [
+          "#ctxCompany",
+          137,
+          36
+        ],
+        [
+          "#ctxPeriod",
+          112,
+          36
+        ],
+        [
+          "#qcBtn",
+          34,
+          34
+        ],
+        [
+          "#bellBtn",
+          34,
+          34
+        ],
+        [
+          "#calendarBtn",
+          34,
+          34
+        ],
+        [
+          "#langBtn",
+          34,
+          34
+        ]
+      ],
+      "unnamed": [],
+      "truncated": [],
+      "heading": [
+        "Purchase order approval",
+        "Gamma Supplies Pte Ltd"
+      ],
+      "text": "Approve purchase order?\n\nRecord why this purchase order may proceed to receiving.\n\nDECISION NOTE\nCancel\nConfirm decision"
+    },
+    "f9-po-approved": {
+      "ms": 11072,
+      "shot": "ux-shots/after/1440/f9-po-approved.png",
+      "targets": {
+        "Purchase Approvals": [
+          171,
+          31
+        ]
+      },
+      "width": 1440,
+      "rootOverflow": 0,
+      "appOverflow": 0,
+      "smallTargetCount": 48,
+      "smallTargets": [
+        [
+          "Skip to content",
+          127,
+          36
+        ],
+        [
+          "Home",
+          223,
+          34
+        ],
+        [
+          "Sales",
+          223,
+          34
+        ],
+        [
+          "Purchasing",
+          223,
+          34
+        ],
+        [
+          "CRM",
+          223,
+          34
+        ],
+        [
+          "Inventory",
+          223,
+          34
+        ],
+        [
+          "Warehouse",
+          223,
+          34
+        ],
+        [
+          "Manufacturing",
+          223,
+          34
+        ],
+        [
+          "Quality",
+          223,
+          34
+        ],
+        [
+          "My Work",
+          223,
+          34
+        ],
+        [
+          "Finance",
+          223,
+          34
+        ],
+        [
+          "Human Resources",
+          223,
+          34
+        ],
+        [
+          "Payroll",
+          223,
+          34
+        ],
+        [
+          "Projects",
+          223,
+          34
+        ],
+        [
+          "Service",
+          223,
+          34
+        ],
+        [
+          "Fixed Assets",
+          223,
+          34
+        ],
+        [
+          "Approvals",
+          223,
+          34
+        ],
+        [
+          "Reporting / BI",
+          223,
+          34
+        ],
+        [
+          "Admin",
+          223,
+          34
+        ],
+        [
+          "Integration",
+          223,
+          34
+        ],
+        [
+          "Settings",
+          223,
+          34
+        ],
+        [
+          "#globalSearch",
+          355,
+          36
+        ],
+        [
+          "#ctxCompany",
+          137,
+          36
+        ],
+        [
+          "#ctxPeriod",
+          112,
+          36
+        ],
+        [
+          "#qcBtn",
+          34,
+          34
+        ],
+        [
+          "#bellBtn",
+          34,
+          34
+        ],
+        [
+          "#calendarBtn",
+          34,
+          34
+        ],
+        [
+          "#langBtn",
+          34,
+          34
+        ]
+      ],
+      "unnamed": [],
+      "truncated": [],
+      "heading": [
+        "Purchase order approval",
+        "Gamma Supplies Pte Ltd"
+      ],
+      "text": "Acme Singapore\n›\nPurchase Order Approvals\n›\nPO-20260630-E254F5E5\nDashboard\nSuppliers\nPurchase Requisitions\nRequests for Quotation\nSupplier Quotations\nPurchase Orders\nGoods Receipts\nSupplier Invoices\nPurchase Returns\nSupp"
+    },
+    "f10-receive": {
+      "ms": 69,
+      "shot": "ux-shots/after/1440/f10-receive.png",
+      "targets": {
+        "Purchase Approvals": [
+          171,
+          31
+        ],
+        "Close": [
+          34,
+          34
+        ]
+      },
+      "width": 1440,
+      "rootOverflow": 0,
+      "appOverflow": 0,
+      "smallTargetCount": 51,
+      "smallTargets": [
+        [
+          "Skip to content",
+          127,
+          36
+        ],
+        [
+          "Home",
+          223,
+          34
+        ],
+        [
+          "Sales",
+          223,
+          34
+        ],
+        [
+          "Purchasing",
+          223,
+          34
+        ],
+        [
+          "CRM",
+          223,
+          34
+        ],
+        [
+          "Inventory",
+          223,
+          34
+        ],
+        [
+          "Warehouse",
+          223,
+          34
+        ],
+        [
+          "Manufacturing",
+          223,
+          34
+        ],
+        [
+          "Quality",
+          223,
+          34
+        ],
+        [
+          "My Work",
+          223,
+          34
+        ],
+        [
+          "Finance",
+          223,
+          34
+        ],
+        [
+          "Human Resources",
+          223,
+          34
+        ],
+        [
+          "Payroll",
+          223,
+          34
+        ],
+        [
+          "Projects",
+          223,
+          34
+        ],
+        [
+          "Service",
+          223,
+          34
+        ],
+        [
+          "Fixed Assets",
+          223,
+          34
+        ],
+        [
+          "Approvals",
+          223,
+          34
+        ],
+        [
+          "Reporting / BI",
+          223,
+          34
+        ],
+        [
+          "Admin",
+          223,
+          34
+        ],
+        [
+          "Integration",
+          223,
+          34
+        ],
+        [
+          "Settings",
+          223,
+          34
+        ],
+        [
+          "#globalSearch",
+          355,
+          36
+        ],
+        [
+          "#ctxCompany",
+          137,
+          36
+        ],
+        [
+          "#ctxPeriod",
+          112,
+          36
+        ],
+        [
+          "#qcBtn",
+          34,
+          34
+        ],
+        [
+          "#bellBtn",
+          34,
+          34
+        ],
+        [
+          "#calendarBtn",
+          34,
+          34
+        ],
+        [
+          "#langBtn",
+          34,
+          34
+        ]
+      ],
+      "unnamed": [],
+      "truncated": [],
+      "heading": [
+        "Purchase order approval",
+        "Gamma Supplies Pte Ltd"
+      ],
+      "text": "Receive approved purchase order\n\nReview the warehouse, receipt date and full purchase-order quantities before posting inventory.\n\nThe current receiving command posts every order line once. Partial receiving and QC dispos"
+    },
+    "f11-received": {
+      "ms": 10477,
+      "shot": "ux-shots/after/1440/f11-received.png",
+      "targets": {
+        "Purchase Approvals": [
+          171,
+          31
+        ]
+      },
+      "width": 1440,
+      "rootOverflow": 0,
+      "appOverflow": 0,
+      "smallTargetCount": 47,
+      "smallTargets": [
+        [
+          "Skip to content",
+          127,
+          36
+        ],
+        [
+          "Home",
+          223,
+          34
+        ],
+        [
+          "Sales",
+          223,
+          34
+        ],
+        [
+          "Purchasing",
+          223,
+          34
+        ],
+        [
+          "CRM",
+          223,
+          34
+        ],
+        [
+          "Inventory",
+          223,
+          34
+        ],
+        [
+          "Warehouse",
+          223,
+          34
+        ],
+        [
+          "Manufacturing",
+          223,
+          34
+        ],
+        [
+          "Quality",
+          223,
+          34
+        ],
+        [
+          "My Work",
+          223,
+          34
+        ],
+        [
+          "Finance",
+          223,
+          34
+        ],
+        [
+          "Human Resources",
+          223,
+          34
+        ],
+        [
+          "Payroll",
+          223,
+          34
+        ],
+        [
+          "Projects",
+          223,
+          34
+        ],
+        [
+          "Service",
+          223,
+          34
+        ],
+        [
+          "Fixed Assets",
+          223,
+          34
+        ],
+        [
+          "Approvals",
+          223,
+          34
+        ],
+        [
+          "Reporting / BI",
+          223,
+          34
+        ],
+        [
+          "Admin",
+          223,
+          34
+        ],
+        [
+          "Integration",
+          223,
+          34
+        ],
+        [
+          "Settings",
+          223,
+          34
+        ],
+        [
+          "#globalSearch",
+          355,
+          36
+        ],
+        [
+          "#ctxCompany",
+          137,
+          36
+        ],
+        [
+          "#ctxPeriod",
+          112,
+          36
+        ],
+        [
+          "#qcBtn",
+          34,
+          34
+        ],
+        [
+          "#bellBtn",
+          34,
+          34
+        ],
+        [
+          "#calendarBtn",
+          34,
+          34
+        ],
+        [
+          "#langBtn",
+          34,
+          34
+        ]
+      ],
+      "unnamed": [],
+      "truncated": [],
+      "heading": [
+        "Purchase order approval",
+        "Gamma Supplies Pte Ltd"
+      ],
+      "text": "Acme Singapore\n›\nPurchase Order Approvals\n›\nPO-20260630-E254F5E5\nDashboard\nSuppliers\nPurchase Requisitions\nRequests for Quotation\nSupplier Quotations\nPurchase Orders\nGoods Receipts\nSupplier Invoices\nPurchase Returns\nSupp"
+    },
+    "g-profit-loss": {
+      "ms": 1713,
+      "shot": "ux-shots/after/1440/g-profit-loss.png",
+      "targets": {
+        "Profit & Loss": [
+          125,
+          31
+        ],
+        "Run report": [
+          113,
+          30
+        ],
+        "Export XLSX": [
+          120,
+          30
+        ],
+        "Export PDF": [
+          113,
+          30
+        ]
+      },
+      "width": 1440,
+      "rootOverflow": 0,
+      "appOverflow": 0,
+      "smallTargetCount": 46,
+      "smallTargets": [
+        [
+          "Skip to content",
+          127,
+          36
+        ],
+        [
+          "Home",
+          223,
+          34
+        ],
+        [
+          "Sales",
+          223,
+          34
+        ],
+        [
+          "Purchasing",
+          223,
+          34
+        ],
+        [
+          "CRM",
+          223,
+          34
+        ],
+        [
+          "Inventory",
+          223,
+          34
+        ],
+        [
+          "Warehouse",
+          223,
+          34
+        ],
+        [
+          "Manufacturing",
+          223,
+          34
+        ],
+        [
+          "Quality",
+          223,
+          34
+        ],
+        [
+          "My Work",
+          223,
+          34
+        ],
+        [
+          "Finance",
+          223,
+          34
+        ],
+        [
+          "Human Resources",
+          223,
+          34
+        ],
+        [
+          "Payroll",
+          223,
+          34
+        ],
+        [
+          "Projects",
+          223,
+          34
+        ],
+        [
+          "Service",
+          223,
+          34
+        ],
+        [
+          "Fixed Assets",
+          223,
+          34
+        ],
+        [
+          "Approvals",
+          223,
+          34
+        ],
+        [
+          "Reporting / BI",
+          223,
+          34
+        ],
+        [
+          "Admin",
+          223,
+          34
+        ],
+        [
+          "Integration",
+          223,
+          34
+        ],
+        [
+          "Settings",
+          223,
+          34
+        ],
+        [
+          "#globalSearch",
+          355,
+          36
+        ],
+        [
+          "#ctxCompany",
+          137,
+          36
+        ],
+        [
+          "#ctxPeriod",
+          112,
+          36
+        ],
+        [
+          "#qcBtn",
+          34,
+          34
+        ],
+        [
+          "#bellBtn",
+          34,
+          34
+        ],
+        [
+          "#calendarBtn",
+          34,
+          34
+        ],
+        [
+          "#langBtn",
+          34,
+          34
+        ]
+      ],
+      "unnamed": [],
+      "truncated": [],
+      "heading": [
+        "Profit & Loss"
+      ],
+      "text": "Acme Singapore\n›\nFinance\n›\nProfit & Loss\nGeneral Ledger\nAccount Ledger\nJournal Entries\nPayment Vouchers\nBank Reconciliation\nProfit & Loss\nAR Aging\nProfit & Loss\nBudget manager\nAccrual · Posted entries only · canonical Ge"
+    },
+    "h1-directory": {
+      "ms": 2318,
+      "shot": "ux-shots/after/1440/h1-directory.png",
+      "targets": {
+        "Directory": [
+          105,
+          31
+        ]
+      },
+      "width": 1440,
+      "rootOverflow": 0,
+      "appOverflow": 0,
+      "smallTargetCount": 53,
+      "smallTargets": [
+        [
+          "Skip to content",
+          127,
+          36
+        ],
+        [
+          "Home",
+          223,
+          34
+        ],
+        [
+          "Sales",
+          223,
+          34
+        ],
+        [
+          "Purchasing",
+          223,
+          34
+        ],
+        [
+          "CRM",
+          223,
+          34
+        ],
+        [
+          "Inventory",
+          223,
+          34
+        ],
+        [
+          "Warehouse",
+          223,
+          34
+        ],
+        [
+          "Manufacturing",
+          223,
+          34
+        ],
+        [
+          "Quality",
+          223,
+          34
+        ],
+        [
+          "My Work",
+          223,
+          34
+        ],
+        [
+          "Finance",
+          223,
+          34
+        ],
+        [
+          "Human Resources",
+          223,
+          34
+        ],
+        [
+          "Payroll",
+          223,
+          34
+        ],
+        [
+          "Projects",
+          223,
+          34
+        ],
+        [
+          "Service",
+          223,
+          34
+        ],
+        [
+          "Fixed Assets",
+          223,
+          34
+        ],
+        [
+          "Approvals",
+          223,
+          34
+        ],
+        [
+          "Reporting / BI",
+          223,
+          34
+        ],
+        [
+          "Admin",
+          223,
+          34
+        ],
+        [
+          "Integration",
+          223,
+          34
+        ],
+        [
+          "Settings",
+          223,
+          34
+        ],
+        [
+          "#globalSearch",
+          355,
+          36
+        ],
+        [
+          "#ctxCompany",
+          137,
+          36
+        ],
+        [
+          "#ctxPeriod",
+          112,
+          36
+        ],
+        [
+          "#qcBtn",
+          34,
+          34
+        ],
+        [
+          "#bellBtn",
+          34,
+          34
+        ],
+        [
+          "#calendarBtn",
+          34,
+          34
+        ],
+        [
+          "#langBtn",
+          34,
+          34
+        ]
+      ],
+      "unnamed": [],
+      "truncated": [],
+      "heading": [
+        "People"
+      ],
+      "text": "Acme Singapore\n›\nHuman Resources\n›\nPeople\nDirectory\nLeave Approval\nLeave Workflow\nHR Calendar\nStaff Calendar\nPeople\n59\nAdd employee\nHEADCOUNT\n59\nON LEAVE TODAY\n1\nPENDING LEAVE\n5\nAll\nOperations\nWarehouse\nFinance\nProductio"
+    },
+    "h2-staff-detail": {
+      "ms": 2280,
+      "shot": "ux-shots/after/1440/h2-staff-detail.png",
+      "targets": {
+        "Directory": [
+          105,
+          31
+        ]
+      },
+      "width": 1440,
+      "rootOverflow": 0,
+      "appOverflow": 0,
+      "smallTargetCount": 41,
+      "smallTargets": [
+        [
+          "Skip to content",
+          127,
+          36
+        ],
+        [
+          "Home",
+          223,
+          34
+        ],
+        [
+          "Sales",
+          223,
+          34
+        ],
+        [
+          "Purchasing",
+          223,
+          34
+        ],
+        [
+          "CRM",
+          223,
+          34
+        ],
+        [
+          "Inventory",
+          223,
+          34
+        ],
+        [
+          "Warehouse",
+          223,
+          34
+        ],
+        [
+          "Manufacturing",
+          223,
+          34
+        ],
+        [
+          "Quality",
+          223,
+          34
+        ],
+        [
+          "My Work",
+          223,
+          34
+        ],
+        [
+          "Finance",
+          223,
+          34
+        ],
+        [
+          "Human Resources",
+          223,
+          34
+        ],
+        [
+          "Payroll",
+          223,
+          34
+        ],
+        [
+          "Projects",
+          223,
+          34
+        ],
+        [
+          "Service",
+          223,
+          34
+        ],
+        [
+          "Fixed Assets",
+          223,
+          34
+        ],
+        [
+          "Approvals",
+          223,
+          34
+        ],
+        [
+          "Reporting / BI",
+          223,
+          34
+        ],
+        [
+          "Admin",
+          223,
+          34
+        ],
+        [
+          "Integration",
+          223,
+          34
+        ],
+        [
+          "Settings",
+          223,
+          34
+        ],
+        [
+          "#globalSearch",
+          355,
+          36
+        ],
+        [
+          "#ctxCompany",
+          137,
+          36
+        ],
+        [
+          "#ctxPeriod",
+          112,
+          36
+        ],
+        [
+          "#qcBtn",
+          34,
+          34
+        ],
+        [
+          "#bellBtn",
+          34,
+          34
+        ],
+        [
+          "#calendarBtn",
+          34,
+          34
+        ],
+        [
+          "#langBtn",
+          34,
+          34
+        ]
+      ],
+      "unnamed": [],
+      "truncated": [],
+      "heading": [
+        "Employee profile",
+        "Lena Park"
+      ],
+      "text": "Acme Singapore\n›\nHuman Resources\n›\nDirectory\n›\nEMP-1088\nDirectory\nLeave Approval\nLeave Workflow\nHR Calendar\nStaff Calendar\nEmployee profile\nActive\nEdit profile\nReview leave\nReview current employment, contact and leave fa"
+    },
+    "h3-edit-staff": {
+      "ms": 50,
+      "shot": "ux-shots/after/1440/h3-edit-staff.png",
+      "targets": {
+        "Directory": [
+          105,
+          31
+        ],
+        "Close": [
+          34,
+          34
+        ]
+      },
+      "width": 1440,
+      "rootOverflow": 0,
+      "appOverflow": 0,
+      "smallTargetCount": 42,
+      "smallTargets": [
+        [
+          "Skip to content",
+          127,
+          36
+        ],
+        [
+          "Home",
+          223,
+          34
+        ],
+        [
+          "Sales",
+          223,
+          34
+        ],
+        [
+          "Purchasing",
+          223,
+          34
+        ],
+        [
+          "CRM",
+          223,
+          34
+        ],
+        [
+          "Inventory",
+          223,
+          34
+        ],
+        [
+          "Warehouse",
+          223,
+          34
+        ],
+        [
+          "Manufacturing",
+          223,
+          34
+        ],
+        [
+          "Quality",
+          223,
+          34
+        ],
+        [
+          "My Work",
+          223,
+          34
+        ],
+        [
+          "Finance",
+          223,
+          34
+        ],
+        [
+          "Human Resources",
+          223,
+          34
+        ],
+        [
+          "Payroll",
+          223,
+          34
+        ],
+        [
+          "Projects",
+          223,
+          34
+        ],
+        [
+          "Service",
+          223,
+          34
+        ],
+        [
+          "Fixed Assets",
+          223,
+          34
+        ],
+        [
+          "Approvals",
+          223,
+          34
+        ],
+        [
+          "Reporting / BI",
+          223,
+          34
+        ],
+        [
+          "Admin",
+          223,
+          34
+        ],
+        [
+          "Integration",
+          223,
+          34
+        ],
+        [
+          "Settings",
+          223,
+          34
+        ],
+        [
+          "#globalSearch",
+          355,
+          36
+        ],
+        [
+          "#ctxCompany",
+          137,
+          36
+        ],
+        [
+          "#ctxPeriod",
+          112,
+          36
+        ],
+        [
+          "#qcBtn",
+          34,
+          34
+        ],
+        [
+          "#bellBtn",
+          34,
+          34
+        ],
+        [
+          "#calendarBtn",
+          34,
+          34
+        ],
+        [
+          "#langBtn",
+          34,
+          34
+        ]
+      ],
+      "unnamed": [],
+      "truncated": [],
+      "heading": [
+        "Employee profile",
+        "Lena Park"
+      ],
+      "text": "Edit employee profile\n\nUpdate the employee master record. Login account credentials are managed separately.\n\nEMPLOYEE NUMBER\n*\nSYSTEM-GENERATED — CANNOT BE CHANGED\nFULL NAME\n*\nEMAIL\n*\nPHONE\nDEPARTMENT\n*\nJOB TITLE\n*\nEMPLO"
+    },
+    "h4-staff-saved": {
+      "ms": 3150,
+      "shot": "ux-shots/after/1440/h4-staff-saved.png",
+      "targets": {
+        "Directory": [
+          105,
+          31
+        ]
+      },
+      "width": 1440,
+      "rootOverflow": 0,
+      "appOverflow": 0,
+      "smallTargetCount": 41,
+      "smallTargets": [
+        [
+          "Skip to content",
+          127,
+          36
+        ],
+        [
+          "Home",
+          223,
+          34
+        ],
+        [
+          "Sales",
+          223,
+          34
+        ],
+        [
+          "Purchasing",
+          223,
+          34
+        ],
+        [
+          "CRM",
+          223,
+          34
+        ],
+        [
+          "Inventory",
+          223,
+          34
+        ],
+        [
+          "Warehouse",
+          223,
+          34
+        ],
+        [
+          "Manufacturing",
+          223,
+          34
+        ],
+        [
+          "Quality",
+          223,
+          34
+        ],
+        [
+          "My Work",
+          223,
+          34
+        ],
+        [
+          "Finance",
+          223,
+          34
+        ],
+        [
+          "Human Resources",
+          223,
+          34
+        ],
+        [
+          "Payroll",
+          223,
+          34
+        ],
+        [
+          "Projects",
+          223,
+          34
+        ],
+        [
+          "Service",
+          223,
+          34
+        ],
+        [
+          "Fixed Assets",
+          223,
+          34
+        ],
+        [
+          "Approvals",
+          223,
+          34
+        ],
+        [
+          "Reporting / BI",
+          223,
+          34
+        ],
+        [
+          "Admin",
+          223,
+          34
+        ],
+        [
+          "Integration",
+          223,
+          34
+        ],
+        [
+          "Settings",
+          223,
+          34
+        ],
+        [
+          "#globalSearch",
+          355,
+          36
+        ],
+        [
+          "#ctxCompany",
+          137,
+          36
+        ],
+        [
+          "#ctxPeriod",
+          112,
+          36
+        ],
+        [
+          "#qcBtn",
+          34,
+          34
+        ],
+        [
+          "#bellBtn",
+          34,
+          34
+        ],
+        [
+          "#calendarBtn",
+          34,
+          34
+        ],
+        [
+          "#langBtn",
+          34,
+          34
+        ]
+      ],
+      "unnamed": [],
+      "truncated": [],
+      "heading": [
+        "Employee profile",
+        "Lena Park"
+      ],
+      "text": "Acme Singapore\n›\nHuman Resources\n›\nDirectory\n›\nEMP-1088\nDirectory\nLeave Approval\nLeave Workflow\nHR Calendar\nStaff Calendar\nEmployee profile\nActive\nEdit profile\nReview leave\nReview current employment, contact and leave fa"
+    },
+    "i1-language-menu": {
+      "ms": 40,
+      "shot": "ux-shots/after/1440/i1-language-menu.png",
+      "targets": {
+        "Directory": [
+          105,
+          31
+        ]
+      },
+      "width": 1440,
+      "rootOverflow": 0,
+      "appOverflow": 0,
+      "smallTargetCount": 42,
+      "smallTargets": [
+        [
+          "Skip to content",
+          127,
+          36
+        ],
+        [
+          "Home",
+          223,
+          34
+        ],
+        [
+          "Sales",
+          223,
+          34
+        ],
+        [
+          "Purchasing",
+          223,
+          34
+        ],
+        [
+          "CRM",
+          223,
+          34
+        ],
+        [
+          "Inventory",
+          223,
+          34
+        ],
+        [
+          "Warehouse",
+          223,
+          34
+        ],
+        [
+          "Manufacturing",
+          223,
+          34
+        ],
+        [
+          "Quality",
+          223,
+          34
+        ],
+        [
+          "My Work",
+          223,
+          34
+        ],
+        [
+          "Finance",
+          223,
+          34
+        ],
+        [
+          "Human Resources",
+          223,
+          34
+        ],
+        [
+          "Payroll",
+          223,
+          34
+        ],
+        [
+          "Projects",
+          223,
+          34
+        ],
+        [
+          "Service",
+          223,
+          34
+        ],
+        [
+          "Fixed Assets",
+          223,
+          34
+        ],
+        [
+          "Approvals",
+          223,
+          34
+        ],
+        [
+          "Reporting / BI",
+          223,
+          34
+        ],
+        [
+          "Admin",
+          223,
+          34
+        ],
+        [
+          "Integration",
+          223,
+          34
+        ],
+        [
+          "Settings",
+          223,
+          34
+        ],
+        [
+          "#globalSearch",
+          355,
+          36
+        ],
+        [
+          "#ctxCompany",
+          137,
+          36
+        ],
+        [
+          "#ctxPeriod",
+          112,
+          36
+        ],
+        [
+          "#qcBtn",
+          34,
+          34
+        ],
+        [
+          "#bellBtn",
+          34,
+          34
+        ],
+        [
+          "#calendarBtn",
+          34,
+          34
+        ],
+        [
+          "#langBtn",
+          34,
+          34
+        ]
+      ],
+      "unnamed": [],
+      "truncated": [],
+      "heading": [
+        "Employee profile",
+        "Lena Park"
+      ],
+      "text": "Acme Singapore\n›\nHuman Resources\n›\nDirectory\n›\nEMP-1088\nDirectory\nLeave Approval\nLeave Workflow\nHR Calendar\nStaff Calendar\nEmployee profile\nActive\nEdit profile\nReview leave\nReview current employment, contact and leave fa"
+    },
+    "i2-chinese": {
+      "ms": 3743,
+      "shot": "ux-shots/after/1440/i2-chinese.png",
+      "targets": {
+        "通讯录": [
+          83,
+          31
+        ]
+      },
+      "width": 1440,
+      "rootOverflow": 0,
+      "appOverflow": 0,
+      "smallTargetCount": 41,
+      "smallTargets": [
+        [
+          "跳至内容",
+          84,
+          36
+        ],
+        [
+          "主页",
+          223,
+          34
+        ],
+        [
+          "销售",
+          223,
+          34
+        ],
+        [
+          "采购",
+          223,
+          34
+        ],
+        [
+          "客户关系",
+          223,
+          34
+        ],
+        [
+          "库存",
+          223,
+          34
+        ],
+        [
+          "仓库",
+          223,
+          34
+        ],
+        [
+          "制造",
+          223,
+          34
+        ],
+        [
+          "质量",
+          223,
+          34
+        ],
+        [
+          "我的工作",
+          223,
+          34
+        ],
+        [
+          "财务",
+          223,
+          34
+        ],
+        [
+          "人力资源",
+          223,
+          34
+        ],
+        [
+          "薪酬",
+          223,
+          34
+        ],
+        [
+          "项目",
+          223,
+          34
+        ],
+        [
+          "服务",
+          223,
+          34
+        ],
+        [
+          "固定资产",
+          223,
+          34
+        ],
+        [
+          "审批",
+          223,
+          34
+        ],
+        [
+          "报表 / BI",
+          223,
+          34
+        ],
+        [
+          "管理",
+          223,
+          34
+        ],
+        [
+          "集成",
+          223,
+          34
+        ],
+        [
+          "设置",
+          223,
+          34
+        ],
+        [
+          "#globalSearch",
+          388,
+          36
+        ],
+        [
+          "#ctxCompany",
+          137,
+          36
+        ],
+        [
+          "#ctxPeriod",
+          112,
+          36
+        ],
+        [
+          "#qcBtn",
+          34,
+          34
+        ],
+        [
+          "#bellBtn",
+          34,
+          34
+        ],
+        [
+          "#calendarBtn",
+          34,
+          34
+        ],
+        [
+          "#langBtn",
+          34,
+          34
+        ]
+      ],
+      "unnamed": [],
+      "truncated": [],
+      "heading": [
+        "员工档案",
+        "Lena Park"
+      ],
+      "text": "Acme Singapore\n›\n人力资源\n›\n通讯录\n›\nEMP-1088\n通讯录\n请假审批\n请假审批流程\n人力日历\n员工日历\n员工档案\n在职\n编辑档案\n审批请假\n查看所选员工当前的雇佣、联系方式和请假资料。\nLena Park\nEMP-1088\n\n客户经理 · 销售\n\n部门\nSales\n雇佣类型\n合同\n入职日期\n2023-05-20\n汇报对象\nFarah Wong\n个人与联系方式\n邮箱\nlena.park@acme.co\n电话\n+6"
+    },
+    "j1-pomelo-sign-in": {
+      "ms": 23,
+      "shot": "ux-shots/after/1440/j1-pomelo-sign-in.png",
+      "targets": {},
+      "width": 1440,
+      "rootOverflow": 0,
+      "appOverflow": 0,
+      "smallTargetCount": 32,
+      "smallTargets": [
+        [
+          "Skip to content",
+          127,
+          36
+        ],
+        [
+          "Home",
+          223,
+          34
+        ],
+        [
+          "Sales",
+          223,
+          34
+        ],
+        [
+          "Purchasing",
+          223,
+          34
+        ],
+        [
+          "CRM",
+          223,
+          34
+        ],
+        [
+          "Inventory",
+          223,
+          34
+        ],
+        [
+          "Warehouse",
+          223,
+          34
+        ],
+        [
+          "Manufacturing",
+          223,
+          34
+        ],
+        [
+          "Quality",
+          223,
+          34
+        ],
+        [
+          "My Work",
+          223,
+          34
+        ],
+        [
+          "Finance",
+          223,
+          34
+        ],
+        [
+          "Human Resources",
+          223,
+          34
+        ],
+        [
+          "Payroll",
+          223,
+          34
+        ],
+        [
+          "Projects",
+          223,
+          34
+        ],
+        [
+          "Service",
+          223,
+          34
+        ],
+        [
+          "Fixed Assets",
+          223,
+          34
+        ],
+        [
+          "Approvals",
+          223,
+          34
+        ],
+        [
+          "Reporting / BI",
+          223,
+          34
+        ],
+        [
+          "Admin",
+          223,
+          34
+        ],
+        [
+          "Integration",
+          223,
+          34
+        ],
+        [
+          "Settings",
+          223,
+          34
+        ],
+        [
+          "#globalSearch",
+          404,
+          36
+        ],
+        [
+          "#ctxCompany",
+          137,
+          36
+        ],
+        [
+          "#ctxPeriod",
+          112,
+          36
+        ],
+        [
+          "#qcBtn",
+          34,
+          34
+        ],
+        [
+          "#bellBtn",
+          34,
+          34
+        ],
+        [
+          "#calendarBtn",
+          34,
+          34
+        ],
+        [
+          "#langBtn",
+          34,
+          34
+        ]
+      ],
+      "unnamed": [],
+      "truncated": [],
+      "heading": [
+        "Good morning, Avery"
+      ],
+      "text": "Acme Singapore\n›\nHome\nGood morning, Avery\nOPEN ORDER VALUE\nS$2,844.90\nCASH POSITION\n−S$20,880.00\nMTD REVENUE\nS$170.00\nSingapore HQ · FY2026 · P06 · here’s what needs you today.\nNEEDS YOUR ATTENTION\n4 ITEMS\nApprovals awai"
+    },
+    "j2-pomelo-linked": {
+      "ms": 152,
+      "shot": "ux-shots/after/1440/j2-pomelo-linked.png",
+      "targets": {},
+      "width": 1440,
+      "rootOverflow": 0,
+      "appOverflow": 0,
+      "smallTargetCount": 32,
+      "smallTargets": [
+        [
+          "Skip to content",
+          127,
+          36
+        ],
+        [
+          "Home",
+          223,
+          34
+        ],
+        [
+          "Sales",
+          223,
+          34
+        ],
+        [
+          "Purchasing",
+          223,
+          34
+        ],
+        [
+          "CRM",
+          223,
+          34
+        ],
+        [
+          "Inventory",
+          223,
+          34
+        ],
+        [
+          "Warehouse",
+          223,
+          34
+        ],
+        [
+          "Manufacturing",
+          223,
+          34
+        ],
+        [
+          "Quality",
+          223,
+          34
+        ],
+        [
+          "My Work",
+          223,
+          34
+        ],
+        [
+          "Finance",
+          223,
+          34
+        ],
+        [
+          "Human Resources",
+          223,
+          34
+        ],
+        [
+          "Payroll",
+          223,
+          34
+        ],
+        [
+          "Projects",
+          223,
+          34
+        ],
+        [
+          "Service",
+          223,
+          34
+        ],
+        [
+          "Fixed Assets",
+          223,
+          34
+        ],
+        [
+          "Approvals",
+          223,
+          34
+        ],
+        [
+          "Reporting / BI",
+          223,
+          34
+        ],
+        [
+          "Admin",
+          223,
+          34
+        ],
+        [
+          "Integration",
+          223,
+          34
+        ],
+        [
+          "Settings",
+          223,
+          34
+        ],
+        [
+          "#globalSearch",
+          374,
+          36
+        ],
+        [
+          "#ctxCompany",
+          137,
+          36
+        ],
+        [
+          "#ctxPeriod",
+          112,
+          36
+        ],
+        [
+          "#qcBtn",
+          34,
+          34
+        ],
+        [
+          "#bellBtn",
+          34,
+          34
+        ],
+        [
+          "#calendarBtn",
+          34,
+          34
+        ],
+        [
+          "#langBtn",
+          34,
+          34
+        ]
+      ],
+      "unnamed": [],
+      "truncated": [],
+      "heading": [
+        "Good morning, Avery"
+      ],
+      "text": "Acme Singapore\n›\nHome\nGood morning, Avery\nOPEN ORDER VALUE\nS$2,844.90\nCASH POSITION\n−S$20,880.00\nMTD REVENUE\nS$170.00\nSingapore HQ · FY2026 · P06 · here’s what needs you today.\nNEEDS YOUR ATTENTION\n4 ITEMS\nApprovals awai"
+    },
+    "j3-pomelo-menu": {
+      "ms": 159,
+      "shot": "ux-shots/after/1440/j3-pomelo-menu.png",
+      "targets": {},
+      "width": 1440,
+      "rootOverflow": 0,
+      "appOverflow": 0,
+      "smallTargetCount": 34,
+      "smallTargets": [
+        [
+          "Skip to content",
+          127,
+          36
+        ],
+        [
+          "Home",
+          223,
+          34
+        ],
+        [
+          "Sales",
+          223,
+          34
+        ],
+        [
+          "Purchasing",
+          223,
+          34
+        ],
+        [
+          "CRM",
+          223,
+          34
+        ],
+        [
+          "Inventory",
+          223,
+          34
+        ],
+        [
+          "Warehouse",
+          223,
+          34
+        ],
+        [
+          "Manufacturing",
+          223,
+          34
+        ],
+        [
+          "Quality",
+          223,
+          34
+        ],
+        [
+          "My Work",
+          223,
+          34
+        ],
+        [
+          "Finance",
+          223,
+          34
+        ],
+        [
+          "Human Resources",
+          223,
+          34
+        ],
+        [
+          "Payroll",
+          223,
+          34
+        ],
+        [
+          "Projects",
+          223,
+          34
+        ],
+        [
+          "Service",
+          223,
+          34
+        ],
+        [
+          "Fixed Assets",
+          223,
+          34
+        ],
+        [
+          "Approvals",
+          223,
+          34
+        ],
+        [
+          "Reporting / BI",
+          223,
+          34
+        ],
+        [
+          "Admin",
+          223,
+          34
+        ],
+        [
+          "Integration",
+          223,
+          34
+        ],
+        [
+          "Settings",
+          223,
+          34
+        ],
+        [
+          "#globalSearch",
+          313,
+          36
+        ],
+        [
+          "#ctxCompany",
+          137,
+          36
+        ],
+        [
+          "#ctxPeriod",
+          112,
+          36
+        ],
+        [
+          "#qcBtn",
+          34,
+          34
+        ],
+        [
+          "#bellBtn",
+          34,
+          34
+        ],
+        [
+          "#calendarBtn",
+          34,
+          34
+        ],
+        [
+          "#langBtn",
+          34,
+          34
+        ]
+      ],
+      "unnamed": [],
+      "truncated": [
+        "Kuala Lumpur & Singapore Trading Operations"
+      ],
+      "heading": [
+        "Good morning, Avery"
+      ],
+      "text": "Acme Singapore\n›\nHome\nGood morning, Avery\nOPEN ORDER VALUE\nS$2,844.90\nCASH POSITION\n−S$20,880.00\nMTD REVENUE\nS$170.00\nSingapore HQ · FY2026 · P06 · here’s what needs you today.\nNEEDS YOUR ATTENTION\n4 ITEMS\nApprovals awai"
+    },
+    "j4-feedback": {
+      "ms": 914,
+      "shot": "ux-shots/after/1440/j4-feedback.png",
+      "targets": {
+        "Close": [
+          34,
+          34
+        ]
+      },
+      "width": 1440,
+      "rootOverflow": 0,
+      "appOverflow": 0,
+      "smallTargetCount": 35,
+      "smallTargets": [
+        [
+          "Skip to content",
+          127,
+          36
+        ],
+        [
+          "Home",
+          223,
+          34
+        ],
+        [
+          "Sales",
+          223,
+          34
+        ],
+        [
+          "Purchasing",
+          223,
+          34
+        ],
+        [
+          "CRM",
+          223,
+          34
+        ],
+        [
+          "Inventory",
+          223,
+          34
+        ],
+        [
+          "Warehouse",
+          223,
+          34
+        ],
+        [
+          "Manufacturing",
+          223,
+          34
+        ],
+        [
+          "Quality",
+          223,
+          34
+        ],
+        [
+          "My Work",
+          223,
+          34
+        ],
+        [
+          "Finance",
+          223,
+          34
+        ],
+        [
+          "Human Resources",
+          223,
+          34
+        ],
+        [
+          "Payroll",
+          223,
+          34
+        ],
+        [
+          "Projects",
+          223,
+          34
+        ],
+        [
+          "Service",
+          223,
+          34
+        ],
+        [
+          "Fixed Assets",
+          223,
+          34
+        ],
+        [
+          "Approvals",
+          223,
+          34
+        ],
+        [
+          "Reporting / BI",
+          223,
+          34
+        ],
+        [
+          "Admin",
+          223,
+          34
+        ],
+        [
+          "Integration",
+          223,
+          34
+        ],
+        [
+          "Settings",
+          223,
+          34
+        ],
+        [
+          "#globalSearch",
+          313,
+          36
+        ],
+        [
+          "#ctxCompany",
+          137,
+          36
+        ],
+        [
+          "#ctxPeriod",
+          112,
+          36
+        ],
+        [
+          "#qcBtn",
+          34,
+          34
+        ],
+        [
+          "#bellBtn",
+          34,
+          34
+        ],
+        [
+          "#calendarBtn",
+          34,
+          34
+        ],
+        [
+          "#langBtn",
+          34,
+          34
+        ]
+      ],
+      "unnamed": [],
+      "truncated": [
+        "Kuala Lumpur & Singapore Trading Operations"
+      ],
+      "heading": [
+        "Good morning, Avery"
+      ],
+      "text": "Send feedback\nType\nBug\nFeedback\nQuestion\nSubject\nDescription\nPage URL (optional)\nScreenshots (optional)\nUp to 3 PNG, JPEG, or WebP images, 512 KB each. Reattach screenshots after reloading.\n\nYour report goes to Pomelo. R"
+    },
+    "j5-feedback-draft": {
+      "ms": 0,
+      "shot": "ux-shots/after/1440/j5-feedback-draft.png",
+      "targets": {
+        "Close": [
+          34,
+          34
+        ]
+      },
+      "width": 1440,
+      "rootOverflow": 0,
+      "appOverflow": 0,
+      "smallTargetCount": 35,
+      "smallTargets": [
+        [
+          "Skip to content",
+          127,
+          36
+        ],
+        [
+          "Home",
+          223,
+          34
+        ],
+        [
+          "Sales",
+          223,
+          34
+        ],
+        [
+          "Purchasing",
+          223,
+          34
+        ],
+        [
+          "CRM",
+          223,
+          34
+        ],
+        [
+          "Inventory",
+          223,
+          34
+        ],
+        [
+          "Warehouse",
+          223,
+          34
+        ],
+        [
+          "Manufacturing",
+          223,
+          34
+        ],
+        [
+          "Quality",
+          223,
+          34
+        ],
+        [
+          "My Work",
+          223,
+          34
+        ],
+        [
+          "Finance",
+          223,
+          34
+        ],
+        [
+          "Human Resources",
+          223,
+          34
+        ],
+        [
+          "Payroll",
+          223,
+          34
+        ],
+        [
+          "Projects",
+          223,
+          34
+        ],
+        [
+          "Service",
+          223,
+          34
+        ],
+        [
+          "Fixed Assets",
+          223,
+          34
+        ],
+        [
+          "Approvals",
+          223,
+          34
+        ],
+        [
+          "Reporting / BI",
+          223,
+          34
+        ],
+        [
+          "Admin",
+          223,
+          34
+        ],
+        [
+          "Integration",
+          223,
+          34
+        ],
+        [
+          "Settings",
+          223,
+          34
+        ],
+        [
+          "#globalSearch",
+          313,
+          36
+        ],
+        [
+          "#ctxCompany",
+          137,
+          36
+        ],
+        [
+          "#ctxPeriod",
+          112,
+          36
+        ],
+        [
+          "#qcBtn",
+          34,
+          34
+        ],
+        [
+          "#bellBtn",
+          34,
+          34
+        ],
+        [
+          "#calendarBtn",
+          34,
+          34
+        ],
+        [
+          "#langBtn",
+          34,
+          34
+        ]
+      ],
+      "unnamed": [],
+      "truncated": [
+        "Kuala Lumpur & Singapore Trading Operations"
+      ],
+      "heading": [
+        "Good morning, Avery"
+      ],
+      "text": "Send feedback\nType\nBug\nFeedback\nQuestion\nSubject\nDescription\nPage URL (optional)\nScreenshots (optional)\nUp to 3 PNG, JPEG, or WebP images, 512 KB each. Reattach screenshots after reloading.\n\nYour report goes to Pomelo. R"
+    }
+  },
+  "boot": {
+    "a-cold": {
+      "build": "747341d3f4d802e4e14ca4a9167774b5044c8c69",
+      "firstPaintMs": 112,
+      "firstContentfulPaintMs": 352,
+      "usableMs": 18226,
+      "loaderFinishedMs": 18112,
+      "progress": [
+        {
+          "ms": 361,
+          "progress": 0,
+          "title": "Preparing local demo database",
+          "detail": "Opening IndexedDB and the bundled ERP runtime…",
+          "phase": "loading"
+        },
+        {
+          "ms": 362,
+          "progress": 3,
+          "title": "Starting local demo database",
+          "detail": "Loading PGlite and connecting to IndexedDB…",
+          "phase": "loading"
+        },
+        {
+          "ms": 1046,
+          "progress": 8,
+          "title": "Opening local demo database",
+          "detail": "Creating the persistent browser connection…",
+          "phase": "loading"
+        },
+        {
+          "ms": 1062,
+          "progress": 12,
+          "title": "Preparing base demo records",
+          "detail": "Creating the canonical sample schema when needed…",
+          "phase": "loading"
+        },
+        {
+          "ms": 13452,
+          "progress": 45,
+          "title": "Loading showcase data",
+          "detail": "Preparing the deterministic enterprise demo pack…",
+          "phase": "loading"
+        },
+        {
+          "ms": 15101,
+          "progress": 53,
+          "title": "Loading warehouse fixtures",
+          "detail": "Preparing inventory and picking examples…",
+          "phase": "loading"
+        },
+        {
+          "ms": 15479,
+          "progress": 61,
+          "title": "Loading manufacturing fixtures",
+          "detail": "Preparing work orders and production examples…",
+          "phase": "loading"
+        },
+        {
+          "ms": 15792,
+          "progress": 68,
+          "title": "Loading quality fixtures",
+          "detail": "Preparing inspection and quality examples…",
+          "phase": "loading"
+        },
+        {
+          "ms": 16355,
+          "progress": 75,
+          "title": "Loading sales fixtures",
+          "detail": "Preparing the sales front workspace…",
+          "phase": "loading"
+        },
+        {
+          "ms": 16598,
+          "progress": 82,
+          "title": "Loading delivery fixtures",
+          "detail": "Preparing delivery and fulfillment examples…",
+          "phase": "loading"
+        },
+        {
+          "ms": 16947,
+          "progress": 87,
+          "title": "Loading return fixtures",
+          "detail": "Preparing sales return examples…",
+          "phase": "loading"
+        },
+        {
+          "ms": 17142,
+          "progress": 91,
+          "title": "Loading debit fixtures",
+          "detail": "Preparing debit-note examples…",
+          "phase": "loading"
+        },
+        {
+          "ms": 17288,
+          "progress": 95,
+          "title": "Loading pricing fixtures",
+          "detail": "Preparing pricing and credit examples…",
+          "phase": "loading"
+        },
+        {
+          "ms": 17676,
+          "progress": 98,
+          "title": "Reading demo workspace",
+          "detail": "Preparing the sign-in screen…",
+          "phase": "loading"
+        },
+        {
+          "ms": 17968,
+          "progress": 100,
+          "title": "Demo database ready",
+          "detail": "Your local demo workspace is ready.",
+          "phase": "ready"
+        }
+      ],
+      "visibleProgress": [
+        {
+          "ms": 113,
+          "text": " | Preparing local demo database | 0% | Opening IndexedDB…"
+        },
+        {
+          "ms": 665,
+          "text": " | Starting local demo database | 3% | Loading PGlite and connecting to IndexedDB…"
+        },
+        {
+          "ms": 1063,
+          "text": " | Preparing base demo records | 12% | Creating the canonical sample schema when needed…"
+        },
+        {
+          "ms": 13454,
+          "text": " | Loading showcase data | 45% | Preparing the deterministic enterprise demo pack…"
+        },
+        {
+          "ms": 15108,
+          "text": " | Loading warehouse fixtures | 53% | Preparing inventory and picking examples…"
+        },
+        {
+          "ms": 15479,
+          "text": " | Loading manufacturing fixtures | 61% | Preparing work orders and production examples…"
+        },
+        {
+          "ms": 15793,
+          "text": " | Loading quality fixtures | 68% | Preparing inspection and quality examples…"
+        },
+        {
+          "ms": 16356,
+          "text": " | Loading sales fixtures | 75% | Preparing the sales front workspace…"
+        },
+        {
+          "ms": 16599,
+          "text": " | Loading delivery fixtures | 82% | Preparing delivery and fulfillment examples…"
+        },
+        {
+          "ms": 16948,
+          "text": " | Loading return fixtures | 87% | Preparing sales return examples…"
+        },
+        {
+          "ms": 17143,
+          "text": " | Loading debit fixtures | 91% | Preparing debit-note examples…"
+        },
+        {
+          "ms": 17288,
+          "text": " | Loading pricing fixtures | 95% | Preparing pricing and credit examples…"
+        },
+        {
+          "ms": 17677,
+          "text": " | Reading demo workspace | 98% | Preparing the sign-in screen…"
+        },
+        {
+          "ms": 17968,
+          "text": " | Demo database ready | 100% | Your local demo workspace is ready."
+        },
+        {
+          "ms": 18112,
+          "text": "Loader removed"
+        }
+      ],
+      "dbResources": [
+        [
+          "/assets/erp-demo-runtime-impl-Bv3tkKMH.js",
+          661,
+          121,
+          3313564,
+          3313864
+        ],
+        [
+          "/assets/initdb-D0MRRSih.wasm",
+          1063,
+          21,
+          395059,
+          395359
+        ],
+        [
+          "/assets/pglite-DpXrfFIn.wasm",
+          1063,
+          205,
+          10087563,
+          10087863
+        ],
+        [
+          "/assets/pglite-CY5zdaUl.data",
+          1063,
+          176,
+          6293225,
+          6293525
+        ],
+        [
+          "/db/erp-system-schema.sql",
+          6764,
+          33,
+          692264,
+          0
+        ],
+        [
+          "/db/erp-system-demo-txn.sql",
+          6767,
+          13,
+          19622,
+          0
+        ],
+        [
+          "/db/erp-system-demo-drafts.sql",
+          13213,
+          8,
+          3393,
+          0
+        ],
+        [
+          "/db/erp-system-showcase-v1.json",
+          13454,
+          15,
+          753,
+          0
+        ],
+        [
+          "/db/erp-system-showcase-v1.sql",
+          13656,
+          5,
+          55676,
+          0
+        ],
+        [
+          "/db/erp-system-demo-company-receipts.sql",
+          14882,
+          9,
+          1482,
+          0
+        ],
+        [
+          "/db/erp-system-demo-picks.sql",
+          15221,
+          23,
+          2553,
+          0
+        ],
+        [
+          "/db/erp-system-demo-manufacturing.sql",
+          15479,
+          8,
+          5129,
+          0
+        ],
+        [
+          "/db/erp-system-demo-quality.sql",
+          15793,
+          16,
+          5258,
+          0
+        ],
+        [
+          "/db/erp-system-demo-sales-front.sql",
+          16356,
+          6,
+          1837,
+          0
+        ],
+        [
+          "/db/erp-system-demo-sales-delivery.sql",
+          16599,
+          4,
+          1964,
+          0
+        ],
+        [
+          "/db/erp-system-demo-sales-return.sql",
+          16948,
+          3,
+          1882,
+          0
+        ],
+        [
+          "/db/erp-system-demo-sales-debit.sql",
+          17143,
+          2,
+          493,
+          0
+        ],
+        [
+          "/db/erp-system-demo-sales-pricing.sql",
+          17288,
+          10,
+          1296,
+          0
+        ],
+        [
+          "/db/erp-system-demo-sales-credit.sql",
+          17491,
+          8,
+          323,
+          0
+        ]
+      ],
+      "loaderShot": "ux-shots/after/1440/a-cold-loader.png",
+      "readyShot": "ux-shots/after/1440/a-cold-ready.png"
+    },
+    "d-warm": {
+      "build": "747341d3f4d802e4e14ca4a9167774b5044c8c69",
+      "firstPaintMs": 396,
+      "firstContentfulPaintMs": 396,
+      "usableMs": 14942,
+      "loaderFinishedMs": 14873,
+      "progress": [
+        {
+          "ms": 414,
+          "progress": 0,
+          "title": "Preparing local demo database",
+          "detail": "Opening IndexedDB and the bundled ERP runtime…",
+          "phase": "loading"
+        },
+        {
+          "ms": 414,
+          "progress": 3,
+          "title": "Starting local demo database",
+          "detail": "Loading PGlite and connecting to IndexedDB…",
+          "phase": "loading"
+        },
+        {
+          "ms": 1012,
+          "progress": 8,
+          "title": "Opening local demo database",
+          "detail": "Creating the persistent browser connection…",
+          "phase": "loading"
+        },
+        {
+          "ms": 1032,
+          "progress": 12,
+          "title": "Preparing base demo records",
+          "detail": "Creating the canonical sample schema when needed…",
+          "phase": "loading"
+        },
+        {
+          "ms": 8092,
+          "progress": 28,
+          "title": "Checking database compatibility",
+          "detail": "Applying safe local schema migrations…",
+          "phase": "loading"
+        },
+        {
+          "ms": 9999,
+          "progress": 45,
+          "title": "Loading showcase data",
+          "detail": "Preparing the deterministic enterprise demo pack…",
+          "phase": "loading"
+        },
+        {
+          "ms": 10523,
+          "progress": 53,
+          "title": "Loading warehouse fixtures",
+          "detail": "Preparing inventory and picking examples…",
+          "phase": "loading"
+        },
+        {
+          "ms": 10800,
+          "progress": 61,
+          "title": "Loading manufacturing fixtures",
+          "detail": "Preparing work orders and production examples…",
+          "phase": "loading"
+        },
+        {
+          "ms": 11082,
+          "progress": 68,
+          "title": "Loading quality fixtures",
+          "detail": "Preparing inspection and quality examples…",
+          "phase": "loading"
+        },
+        {
+          "ms": 11427,
+          "progress": 75,
+          "title": "Loading sales fixtures",
+          "detail": "Preparing the sales front workspace…",
+          "phase": "loading"
+        },
+        {
+          "ms": 11859,
+          "progress": 82,
+          "title": "Loading delivery fixtures",
+          "detail": "Preparing delivery and fulfillment examples…",
+          "phase": "loading"
+        },
+        {
+          "ms": 12120,
+          "progress": 87,
+          "title": "Loading return fixtures",
+          "detail": "Preparing sales return examples…",
+          "phase": "loading"
+        },
+        {
+          "ms": 12415,
+          "progress": 91,
+          "title": "Loading debit fixtures",
+          "detail": "Preparing debit-note examples…",
+          "phase": "loading"
+        },
+        {
+          "ms": 12735,
+          "progress": 95,
+          "title": "Loading pricing fixtures",
+          "detail": "Preparing pricing and credit examples…",
+          "phase": "loading"
+        },
+        {
+          "ms": 13303,
+          "progress": 98,
+          "title": "Reading demo workspace",
+          "detail": "Preparing the sign-in screen…",
+          "phase": "loading"
+        },
+        {
+          "ms": 13778,
+          "progress": 100,
+          "title": "Demo database ready",
+          "detail": "Your local demo workspace is ready.",
+          "phase": "ready"
+        }
+      ],
+      "visibleProgress": [
+        {
+          "ms": 94,
+          "text": " | Preparing local demo database | 0% | Opening IndexedDB…"
+        },
+        {
+          "ms": 682,
+          "text": " | Starting local demo database | 3% | Loading PGlite and connecting to IndexedDB…"
+        },
+        {
+          "ms": 1033,
+          "text": " | Preparing base demo records | 12% | Creating the canonical sample schema when needed…"
+        },
+        {
+          "ms": 8093,
+          "text": " | Checking database compatibility | 28% | Applying safe local schema migrations…"
+        },
+        {
+          "ms": 10000,
+          "text": " | Loading showcase data | 45% | Preparing the deterministic enterprise demo pack…"
+        },
+        {
+          "ms": 10523,
+          "text": " | Loading warehouse fixtures | 53% | Preparing inventory and picking examples…"
+        },
+        {
+          "ms": 10801,
+          "text": " | Loading manufacturing fixtures | 61% | Preparing work orders and production examples…"
+        },
+        {
+          "ms": 11083,
+          "text": " | Loading quality fixtures | 68% | Preparing inspection and quality examples…"
+        },
+        {
+          "ms": 11432,
+          "text": " | Loading sales fixtures | 75% | Preparing the sales front workspace…"
+        },
+        {
+          "ms": 11872,
+          "text": " | Loading delivery fixtures | 82% | Preparing delivery and fulfillment examples…"
+        },
+        {
+          "ms": 12121,
+          "text": " | Loading return fixtures | 87% | Preparing sales return examples…"
+        },
+        {
+          "ms": 12416,
+          "text": " | Loading debit fixtures | 91% | Preparing debit-note examples…"
+        },
+        {
+          "ms": 12740,
+          "text": " | Loading pricing fixtures | 95% | Preparing pricing and credit examples…"
+        },
+        {
+          "ms": 13312,
+          "text": " | Reading demo workspace | 98% | Preparing the sign-in screen…"
+        },
+        {
+          "ms": 13779,
+          "text": " | Demo database ready | 100% | Your local demo workspace is ready."
+        },
+        {
+          "ms": 14873,
+          "text": "Loader removed"
+        }
+      ],
+      "dbResources": [
+        [
+          "/assets/erp-demo-runtime-impl-Bv3tkKMH.js",
+          681,
+          18,
+          3313564,
+          0
+        ],
+        [
+          "/assets/pglite-DpXrfFIn.wasm",
+          1033,
+          192,
+          10087563,
+          0
+        ],
+        [
+          "/assets/initdb-D0MRRSih.wasm",
+          1033,
+          49,
+          395059,
+          0
+        ],
+        [
+          "/assets/pglite-CY5zdaUl.data",
+          1033,
+          95,
+          6293225,
+          0
+        ],
+        [
+          "/db/erp-system-showcase-v1.json",
+          10000,
+          29,
+          753,
+          0
+        ],
+        [
+          "/db/erp-system-demo-company-receipts.sql",
+          10222,
+          14,
+          1482,
+          0
+        ],
+        [
+          "/db/erp-system-demo-manufacturing.sql",
+          10801,
+          15,
+          5129,
+          0
+        ],
+        [
+          "/db/erp-system-demo-quality.sql",
+          11083,
+          15,
+          5258,
+          0
+        ],
+        [
+          "/db/erp-system-demo-sales-front.sql",
+          11428,
+          16,
+          1837,
+          0
+        ],
+        [
+          "/db/erp-system-demo-sales-delivery.sql",
+          11860,
+          17,
+          1964,
+          0
+        ],
+        [
+          "/db/erp-system-demo-sales-return.sql",
+          12121,
+          30,
+          1882,
+          0
+        ],
+        [
+          "/db/erp-system-demo-sales-debit.sql",
+          12416,
+          9,
+          493,
+          0
+        ],
+        [
+          "/db/erp-system-demo-sales-pricing.sql",
+          12740,
+          47,
+          1296,
+          0
+        ],
+        [
+          "/db/erp-system-demo-sales-credit.sql",
+          12998,
+          9,
+          323,
+          0
+        ]
+      ],
+      "loaderShot": "ux-shots/after/1440/d-warm-loader.png",
+      "readyShot": "ux-shots/after/1440/d-warm-ready.png"
+    }
+  },
+  "failures": [],
+  "invoicePdfDownloadObserved": false
+}

@@ -1,0 +1,40 @@
+{
+  "mobile": {
+    "contrast": {
+      "foreground": "rgb(0, 113, 227)",
+      "background": "rgb(255, 255, 255)",
+      "ratio": 4.7
+    },
+    "languageMenuX": 1.160003662109375,
+    "i2-chinese": {
+      "ms": 348,
+      "shot": "ux-shots/before/375/i2-chinese.png"
+    },
+    "j1-pomelo-sign-in": {
+      "ms": 2,
+      "shot": "ux-shots/before/375/j1-pomelo-sign-in.png"
+    },
+    "j2-pomelo-linked": {
+      "ms": 83,
+      "shot": "ux-shots/before/375/j2-pomelo-linked.png"
+    },
+    "j3-pomelo-menu": {
+      "ms": 30,
+      "shot": "ux-shots/before/375/j3-pomelo-menu.png"
+    },
+    "accountLabel": [
+      92,
+      241
+    ],
+    "j4-feedback": {
+      "ms": 267,
+      "shot": "ux-shots/before/375/j4-feedback.png"
+    }
+  },
+  "malaysia": {
+    "company": "Acme Malaysia",
+    "taxRegime": "SST",
+    "currency": "MYR",
+    "preview": "ORDER SUMMARY\nGoods subtotal\nRM6.00\nTax (9% GST)\nRM0.54\nPO total\nRM6.54"
+  }
+}

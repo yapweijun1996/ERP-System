@@ -1,0 +1,964 @@
+[
+  {
+    "revision": "before",
+    "width": 1440,
+    "warm": false,
+    "stages": [
+      {
+        "ms": 432,
+        "progress": 0,
+        "title": "Preparing local demo database",
+        "detail": "Opening IndexedDB and the bundled ERP runtime…",
+        "phase": "loading"
+      },
+      {
+        "ms": 432,
+        "progress": 3,
+        "title": "Starting local demo database",
+        "detail": "Loading PGlite and connecting to IndexedDB…",
+        "phase": "loading"
+      },
+      {
+        "ms": 767,
+        "progress": 8,
+        "title": "Opening local demo database",
+        "detail": "Creating the persistent browser connection…",
+        "phase": "loading"
+      },
+      {
+        "ms": 779,
+        "progress": 12,
+        "title": "Preparing base demo records",
+        "detail": "Creating the canonical sample schema when needed…",
+        "phase": "loading"
+      },
+      {
+        "ms": 4519,
+        "progress": 28,
+        "title": "Checking database compatibility",
+        "detail": "Applying safe local schema migrations…",
+        "phase": "loading"
+      },
+      {
+        "ms": 6370,
+        "progress": 45,
+        "title": "Loading showcase data",
+        "detail": "Preparing the deterministic enterprise demo pack…",
+        "phase": "loading"
+      },
+      {
+        "ms": 7252,
+        "progress": 53,
+        "title": "Loading warehouse fixtures",
+        "detail": "Preparing inventory and picking examples…",
+        "phase": "loading"
+      },
+      {
+        "ms": 7432,
+        "progress": 61,
+        "title": "Loading manufacturing fixtures",
+        "detail": "Preparing work orders and production examples…",
+        "phase": "loading"
+      },
+      {
+        "ms": 7589,
+        "progress": 68,
+        "title": "Loading quality fixtures",
+        "detail": "Preparing inspection and quality examples…",
+        "phase": "loading"
+      },
+      {
+        "ms": 7708,
+        "progress": 75,
+        "title": "Loading sales fixtures",
+        "detail": "Preparing the sales front workspace…",
+        "phase": "loading"
+      },
+      {
+        "ms": 7832,
+        "progress": 82,
+        "title": "Loading delivery fixtures",
+        "detail": "Preparing delivery and fulfillment examples…",
+        "phase": "loading"
+      },
+      {
+        "ms": 7948,
+        "progress": 87,
+        "title": "Loading return fixtures",
+        "detail": "Preparing sales return examples…",
+        "phase": "loading"
+      },
+      {
+        "ms": 8054,
+        "progress": 91,
+        "title": "Loading debit fixtures",
+        "detail": "Preparing debit-note examples…",
+        "phase": "loading"
+      },
+      {
+        "ms": 8166,
+        "progress": 95,
+        "title": "Loading pricing fixtures",
+        "detail": "Preparing pricing and credit examples…",
+        "phase": "loading"
+      },
+      {
+        "ms": 8510,
+        "progress": 98,
+        "title": "Reading demo workspace",
+        "detail": "Preparing the sign-in screen…",
+        "phase": "loading"
+      },
+      {
+        "ms": 11396,
+        "progress": 100,
+        "title": "Demo database ready",
+        "detail": "Your local demo workspace is ready.",
+        "phase": "ready"
+      }
+    ],
+    "loaderFinishedMs": 11468,
+    "fpMs": 400,
+    "fcpMs": 400
+  },
+  {
+    "revision": "before",
+    "width": 1440,
+    "warm": true,
+    "stages": [
+      {
+        "ms": 253,
+        "progress": 0,
+        "title": "Preparing local demo database",
+        "detail": "Opening IndexedDB and the bundled ERP runtime…",
+        "phase": "loading"
+      },
+      {
+        "ms": 253,
+        "progress": 3,
+        "title": "Starting local demo database",
+        "detail": "Loading PGlite and connecting to IndexedDB…",
+        "phase": "loading"
+      },
+      {
+        "ms": 496,
+        "progress": 8,
+        "title": "Opening local demo database",
+        "detail": "Creating the persistent browser connection…",
+        "phase": "loading"
+      },
+      {
+        "ms": 502,
+        "progress": 12,
+        "title": "Preparing base demo records",
+        "detail": "Creating the canonical sample schema when needed…",
+        "phase": "loading"
+      },
+      {
+        "ms": 3642,
+        "progress": 28,
+        "title": "Checking database compatibility",
+        "detail": "Applying safe local schema migrations…",
+        "phase": "loading"
+      },
+      {
+        "ms": 4472,
+        "progress": 45,
+        "title": "Loading showcase data",
+        "detail": "Preparing the deterministic enterprise demo pack…",
+        "phase": "loading"
+      },
+      {
+        "ms": 4720,
+        "progress": 53,
+        "title": "Loading warehouse fixtures",
+        "detail": "Preparing inventory and picking examples…",
+        "phase": "loading"
+      },
+      {
+        "ms": 4813,
+        "progress": 61,
+        "title": "Loading manufacturing fixtures",
+        "detail": "Preparing work orders and production examples…",
+        "phase": "loading"
+      },
+      {
+        "ms": 4891,
+        "progress": 68,
+        "title": "Loading quality fixtures",
+        "detail": "Preparing inspection and quality examples…",
+        "phase": "loading"
+      },
+      {
+        "ms": 4974,
+        "progress": 75,
+        "title": "Loading sales fixtures",
+        "detail": "Preparing the sales front workspace…",
+        "phase": "loading"
+      },
+      {
+        "ms": 5072,
+        "progress": 82,
+        "title": "Loading delivery fixtures",
+        "detail": "Preparing delivery and fulfillment examples…",
+        "phase": "loading"
+      },
+      {
+        "ms": 5189,
+        "progress": 87,
+        "title": "Loading return fixtures",
+        "detail": "Preparing sales return examples…",
+        "phase": "loading"
+      },
+      {
+        "ms": 5289,
+        "progress": 91,
+        "title": "Loading debit fixtures",
+        "detail": "Preparing debit-note examples…",
+        "phase": "loading"
+      },
+      {
+        "ms": 5386,
+        "progress": 95,
+        "title": "Loading pricing fixtures",
+        "detail": "Preparing pricing and credit examples…",
+        "phase": "loading"
+      },
+      {
+        "ms": 5597,
+        "progress": 98,
+        "title": "Reading demo workspace",
+        "detail": "Preparing the sign-in screen…",
+        "phase": "loading"
+      },
+      {
+        "ms": 8706,
+        "progress": 100,
+        "title": "Demo database ready",
+        "detail": "Your local demo workspace is ready.",
+        "phase": "ready"
+      }
+    ],
+    "loaderFinishedMs": 8735,
+    "fpMs": 268,
+    "fcpMs": 268
+  },
+  {
+    "revision": "after",
+    "width": 1440,
+    "warm": false,
+    "stages": [
+      {
+        "ms": 287,
+        "progress": 0,
+        "title": "Preparing local demo database",
+        "detail": "Opening IndexedDB and the bundled ERP runtime…",
+        "phase": "loading"
+      },
+      {
+        "ms": 288,
+        "progress": 3,
+        "title": "Starting local demo database",
+        "detail": "Loading PGlite and connecting to IndexedDB…",
+        "phase": "loading"
+      },
+      {
+        "ms": 644,
+        "progress": 8,
+        "title": "Opening local demo database",
+        "detail": "Creating the persistent browser connection…",
+        "phase": "loading"
+      },
+      {
+        "ms": 661,
+        "progress": 12,
+        "title": "Preparing base demo records",
+        "detail": "Creating the canonical sample schema when needed…",
+        "phase": "loading"
+      },
+      {
+        "ms": 5573,
+        "progress": 45,
+        "title": "Loading showcase data",
+        "detail": "Preparing the deterministic enterprise demo pack…",
+        "phase": "loading"
+      },
+      {
+        "ms": 6282,
+        "progress": 53,
+        "title": "Loading warehouse fixtures",
+        "detail": "Preparing inventory and picking examples…",
+        "phase": "loading"
+      },
+      {
+        "ms": 6417,
+        "progress": 61,
+        "title": "Loading manufacturing fixtures",
+        "detail": "Preparing work orders and production examples…",
+        "phase": "loading"
+      },
+      {
+        "ms": 6537,
+        "progress": 68,
+        "title": "Loading quality fixtures",
+        "detail": "Preparing inspection and quality examples…",
+        "phase": "loading"
+      },
+      {
+        "ms": 6630,
+        "progress": 75,
+        "title": "Loading sales fixtures",
+        "detail": "Preparing the sales front workspace…",
+        "phase": "loading"
+      },
+      {
+        "ms": 6726,
+        "progress": 82,
+        "title": "Loading delivery fixtures",
+        "detail": "Preparing delivery and fulfillment examples…",
+        "phase": "loading"
+      },
+      {
+        "ms": 6820,
+        "progress": 87,
+        "title": "Loading return fixtures",
+        "detail": "Preparing sales return examples…",
+        "phase": "loading"
+      },
+      {
+        "ms": 6907,
+        "progress": 91,
+        "title": "Loading debit fixtures",
+        "detail": "Preparing debit-note examples…",
+        "phase": "loading"
+      },
+      {
+        "ms": 6999,
+        "progress": 95,
+        "title": "Loading pricing fixtures",
+        "detail": "Preparing pricing and credit examples…",
+        "phase": "loading"
+      },
+      {
+        "ms": 7186,
+        "progress": 98,
+        "title": "Reading demo workspace",
+        "detail": "Preparing the sign-in screen…",
+        "phase": "loading"
+      },
+      {
+        "ms": 7354,
+        "progress": 100,
+        "title": "Demo database ready",
+        "detail": "Your local demo workspace is ready.",
+        "phase": "ready"
+      }
+    ],
+    "loaderFinishedMs": 7407,
+    "fpMs": 220,
+    "fcpMs": 220
+  },
+  {
+    "revision": "after",
+    "width": 1440,
+    "warm": true,
+    "stages": [
+      {
+        "ms": 168,
+        "progress": 0,
+        "title": "Preparing local demo database",
+        "detail": "Opening IndexedDB and the bundled ERP runtime…",
+        "phase": "loading"
+      },
+      {
+        "ms": 168,
+        "progress": 3,
+        "title": "Starting local demo database",
+        "detail": "Loading PGlite and connecting to IndexedDB…",
+        "phase": "loading"
+      },
+      {
+        "ms": 404,
+        "progress": 8,
+        "title": "Opening local demo database",
+        "detail": "Creating the persistent browser connection…",
+        "phase": "loading"
+      },
+      {
+        "ms": 410,
+        "progress": 12,
+        "title": "Preparing base demo records",
+        "detail": "Creating the canonical sample schema when needed…",
+        "phase": "loading"
+      },
+      {
+        "ms": 2904,
+        "progress": 28,
+        "title": "Checking database compatibility",
+        "detail": "Applying safe local schema migrations…",
+        "phase": "loading"
+      },
+      {
+        "ms": 3508,
+        "progress": 45,
+        "title": "Loading showcase data",
+        "detail": "Preparing the deterministic enterprise demo pack…",
+        "phase": "loading"
+      },
+      {
+        "ms": 3682,
+        "progress": 53,
+        "title": "Loading warehouse fixtures",
+        "detail": "Preparing inventory and picking examples…",
+        "phase": "loading"
+      },
+      {
+        "ms": 3745,
+        "progress": 61,
+        "title": "Loading manufacturing fixtures",
+        "detail": "Preparing work orders and production examples…",
+        "phase": "loading"
+      },
+      {
+        "ms": 3818,
+        "progress": 68,
+        "title": "Loading quality fixtures",
+        "detail": "Preparing inspection and quality examples…",
+        "phase": "loading"
+      },
+      {
+        "ms": 3886,
+        "progress": 75,
+        "title": "Loading sales fixtures",
+        "detail": "Preparing the sales front workspace…",
+        "phase": "loading"
+      },
+      {
+        "ms": 3952,
+        "progress": 82,
+        "title": "Loading delivery fixtures",
+        "detail": "Preparing delivery and fulfillment examples…",
+        "phase": "loading"
+      },
+      {
+        "ms": 4039,
+        "progress": 87,
+        "title": "Loading return fixtures",
+        "detail": "Preparing sales return examples…",
+        "phase": "loading"
+      },
+      {
+        "ms": 4112,
+        "progress": 91,
+        "title": "Loading debit fixtures",
+        "detail": "Preparing debit-note examples…",
+        "phase": "loading"
+      },
+      {
+        "ms": 4194,
+        "progress": 95,
+        "title": "Loading pricing fixtures",
+        "detail": "Preparing pricing and credit examples…",
+        "phase": "loading"
+      },
+      {
+        "ms": 4359,
+        "progress": 98,
+        "title": "Reading demo workspace",
+        "detail": "Preparing the sign-in screen…",
+        "phase": "loading"
+      },
+      {
+        "ms": 4513,
+        "progress": 100,
+        "title": "Demo database ready",
+        "detail": "Your local demo workspace is ready.",
+        "phase": "ready"
+      }
+    ],
+    "loaderFinishedMs": 4539,
+    "fpMs": 168,
+    "fcpMs": 168
+  },
+  {
+    "revision": "before",
+    "width": 375,
+    "warm": false,
+    "stages": [
+      {
+        "ms": 89,
+        "progress": 0,
+        "title": "Preparing local demo database",
+        "detail": "Opening IndexedDB and the bundled ERP runtime…",
+        "phase": "loading"
+      },
+      {
+        "ms": 89,
+        "progress": 3,
+        "title": "Starting local demo database",
+        "detail": "Loading PGlite and connecting to IndexedDB…",
+        "phase": "loading"
+      },
+      {
+        "ms": 288,
+        "progress": 8,
+        "title": "Opening local demo database",
+        "detail": "Creating the persistent browser connection…",
+        "phase": "loading"
+      },
+      {
+        "ms": 299,
+        "progress": 12,
+        "title": "Preparing base demo records",
+        "detail": "Creating the canonical sample schema when needed…",
+        "phase": "loading"
+      },
+      {
+        "ms": 3665,
+        "progress": 28,
+        "title": "Checking database compatibility",
+        "detail": "Applying safe local schema migrations…",
+        "phase": "loading"
+      },
+      {
+        "ms": 5569,
+        "progress": 45,
+        "title": "Loading showcase data",
+        "detail": "Preparing the deterministic enterprise demo pack…",
+        "phase": "loading"
+      },
+      {
+        "ms": 6345,
+        "progress": 53,
+        "title": "Loading warehouse fixtures",
+        "detail": "Preparing inventory and picking examples…",
+        "phase": "loading"
+      },
+      {
+        "ms": 6493,
+        "progress": 61,
+        "title": "Loading manufacturing fixtures",
+        "detail": "Preparing work orders and production examples…",
+        "phase": "loading"
+      },
+      {
+        "ms": 6610,
+        "progress": 68,
+        "title": "Loading quality fixtures",
+        "detail": "Preparing inspection and quality examples…",
+        "phase": "loading"
+      },
+      {
+        "ms": 6704,
+        "progress": 75,
+        "title": "Loading sales fixtures",
+        "detail": "Preparing the sales front workspace…",
+        "phase": "loading"
+      },
+      {
+        "ms": 6811,
+        "progress": 82,
+        "title": "Loading delivery fixtures",
+        "detail": "Preparing delivery and fulfillment examples…",
+        "phase": "loading"
+      },
+      {
+        "ms": 6917,
+        "progress": 87,
+        "title": "Loading return fixtures",
+        "detail": "Preparing sales return examples…",
+        "phase": "loading"
+      },
+      {
+        "ms": 7000,
+        "progress": 91,
+        "title": "Loading debit fixtures",
+        "detail": "Preparing debit-note examples…",
+        "phase": "loading"
+      },
+      {
+        "ms": 7092,
+        "progress": 95,
+        "title": "Loading pricing fixtures",
+        "detail": "Preparing pricing and credit examples…",
+        "phase": "loading"
+      },
+      {
+        "ms": 7313,
+        "progress": 98,
+        "title": "Reading demo workspace",
+        "detail": "Preparing the sign-in screen…",
+        "phase": "loading"
+      },
+      {
+        "ms": 9484,
+        "progress": 100,
+        "title": "Demo database ready",
+        "detail": "Your local demo workspace is ready.",
+        "phase": "ready"
+      }
+    ],
+    "loaderFinishedMs": 9530,
+    "fpMs": 92,
+    "fcpMs": 92
+  },
+  {
+    "revision": "before",
+    "width": 375,
+    "warm": true,
+    "stages": [
+      {
+        "ms": 80,
+        "progress": 0,
+        "title": "Preparing local demo database",
+        "detail": "Opening IndexedDB and the bundled ERP runtime…",
+        "phase": "loading"
+      },
+      {
+        "ms": 80,
+        "progress": 3,
+        "title": "Starting local demo database",
+        "detail": "Loading PGlite and connecting to IndexedDB…",
+        "phase": "loading"
+      },
+      {
+        "ms": 291,
+        "progress": 8,
+        "title": "Opening local demo database",
+        "detail": "Creating the persistent browser connection…",
+        "phase": "loading"
+      },
+      {
+        "ms": 296,
+        "progress": 12,
+        "title": "Preparing base demo records",
+        "detail": "Creating the canonical sample schema when needed…",
+        "phase": "loading"
+      },
+      {
+        "ms": 2997,
+        "progress": 28,
+        "title": "Checking database compatibility",
+        "detail": "Applying safe local schema migrations…",
+        "phase": "loading"
+      },
+      {
+        "ms": 3664,
+        "progress": 45,
+        "title": "Loading showcase data",
+        "detail": "Preparing the deterministic enterprise demo pack…",
+        "phase": "loading"
+      },
+      {
+        "ms": 4007,
+        "progress": 53,
+        "title": "Loading warehouse fixtures",
+        "detail": "Preparing inventory and picking examples…",
+        "phase": "loading"
+      },
+      {
+        "ms": 4119,
+        "progress": 61,
+        "title": "Loading manufacturing fixtures",
+        "detail": "Preparing work orders and production examples…",
+        "phase": "loading"
+      },
+      {
+        "ms": 4269,
+        "progress": 68,
+        "title": "Loading quality fixtures",
+        "detail": "Preparing inspection and quality examples…",
+        "phase": "loading"
+      },
+      {
+        "ms": 4389,
+        "progress": 75,
+        "title": "Loading sales fixtures",
+        "detail": "Preparing the sales front workspace…",
+        "phase": "loading"
+      },
+      {
+        "ms": 4478,
+        "progress": 82,
+        "title": "Loading delivery fixtures",
+        "detail": "Preparing delivery and fulfillment examples…",
+        "phase": "loading"
+      },
+      {
+        "ms": 4608,
+        "progress": 87,
+        "title": "Loading return fixtures",
+        "detail": "Preparing sales return examples…",
+        "phase": "loading"
+      },
+      {
+        "ms": 4826,
+        "progress": 91,
+        "title": "Loading debit fixtures",
+        "detail": "Preparing debit-note examples…",
+        "phase": "loading"
+      },
+      {
+        "ms": 4969,
+        "progress": 95,
+        "title": "Loading pricing fixtures",
+        "detail": "Preparing pricing and credit examples…",
+        "phase": "loading"
+      },
+      {
+        "ms": 5258,
+        "progress": 98,
+        "title": "Reading demo workspace",
+        "detail": "Preparing the sign-in screen…",
+        "phase": "loading"
+      },
+      {
+        "ms": 8211,
+        "progress": 100,
+        "title": "Demo database ready",
+        "detail": "Your local demo workspace is ready.",
+        "phase": "ready"
+      }
+    ],
+    "loaderFinishedMs": 8236,
+    "fpMs": 64,
+    "fcpMs": 64
+  },
+  {
+    "revision": "after",
+    "width": 375,
+    "warm": false,
+    "stages": [
+      {
+        "ms": 112,
+        "progress": 0,
+        "title": "Preparing local demo database",
+        "detail": "Opening IndexedDB and the bundled ERP runtime…",
+        "phase": "loading"
+      },
+      {
+        "ms": 112,
+        "progress": 3,
+        "title": "Starting local demo database",
+        "detail": "Loading PGlite and connecting to IndexedDB…",
+        "phase": "loading"
+      },
+      {
+        "ms": 389,
+        "progress": 8,
+        "title": "Opening local demo database",
+        "detail": "Creating the persistent browser connection…",
+        "phase": "loading"
+      },
+      {
+        "ms": 402,
+        "progress": 12,
+        "title": "Preparing base demo records",
+        "detail": "Creating the canonical sample schema when needed…",
+        "phase": "loading"
+      },
+      {
+        "ms": 6136,
+        "progress": 45,
+        "title": "Loading showcase data",
+        "detail": "Preparing the deterministic enterprise demo pack…",
+        "phase": "loading"
+      },
+      {
+        "ms": 6928,
+        "progress": 53,
+        "title": "Loading warehouse fixtures",
+        "detail": "Preparing inventory and picking examples…",
+        "phase": "loading"
+      },
+      {
+        "ms": 7065,
+        "progress": 61,
+        "title": "Loading manufacturing fixtures",
+        "detail": "Preparing work orders and production examples…",
+        "phase": "loading"
+      },
+      {
+        "ms": 7196,
+        "progress": 68,
+        "title": "Loading quality fixtures",
+        "detail": "Preparing inspection and quality examples…",
+        "phase": "loading"
+      },
+      {
+        "ms": 7302,
+        "progress": 75,
+        "title": "Loading sales fixtures",
+        "detail": "Preparing the sales front workspace…",
+        "phase": "loading"
+      },
+      {
+        "ms": 7424,
+        "progress": 82,
+        "title": "Loading delivery fixtures",
+        "detail": "Preparing delivery and fulfillment examples…",
+        "phase": "loading"
+      },
+      {
+        "ms": 7534,
+        "progress": 87,
+        "title": "Loading return fixtures",
+        "detail": "Preparing sales return examples…",
+        "phase": "loading"
+      },
+      {
+        "ms": 7635,
+        "progress": 91,
+        "title": "Loading debit fixtures",
+        "detail": "Preparing debit-note examples…",
+        "phase": "loading"
+      },
+      {
+        "ms": 7750,
+        "progress": 95,
+        "title": "Loading pricing fixtures",
+        "detail": "Preparing pricing and credit examples…",
+        "phase": "loading"
+      },
+      {
+        "ms": 7975,
+        "progress": 98,
+        "title": "Reading demo workspace",
+        "detail": "Preparing the sign-in screen…",
+        "phase": "loading"
+      },
+      {
+        "ms": 8145,
+        "progress": 100,
+        "title": "Demo database ready",
+        "detail": "Your local demo workspace is ready.",
+        "phase": "ready"
+      }
+    ],
+    "loaderFinishedMs": 8193,
+    "fpMs": 104,
+    "fcpMs": 104
+  },
+  {
+    "revision": "after",
+    "width": 375,
+    "warm": true,
+    "stages": [
+      {
+        "ms": 147,
+        "progress": 0,
+        "title": "Preparing local demo database",
+        "detail": "Opening IndexedDB and the bundled ERP runtime…",
+        "phase": "loading"
+      },
+      {
+        "ms": 147,
+        "progress": 3,
+        "title": "Starting local demo database",
+        "detail": "Loading PGlite and connecting to IndexedDB…",
+        "phase": "loading"
+      },
+      {
+        "ms": 378,
+        "progress": 8,
+        "title": "Opening local demo database",
+        "detail": "Creating the persistent browser connection…",
+        "phase": "loading"
+      },
+      {
+        "ms": 383,
+        "progress": 12,
+        "title": "Preparing base demo records",
+        "detail": "Creating the canonical sample schema when needed…",
+        "phase": "loading"
+      },
+      {
+        "ms": 3203,
+        "progress": 28,
+        "title": "Checking database compatibility",
+        "detail": "Applying safe local schema migrations…",
+        "phase": "loading"
+      },
+      {
+        "ms": 3830,
+        "progress": 45,
+        "title": "Loading showcase data",
+        "detail": "Preparing the deterministic enterprise demo pack…",
+        "phase": "loading"
+      },
+      {
+        "ms": 4049,
+        "progress": 53,
+        "title": "Loading warehouse fixtures",
+        "detail": "Preparing inventory and picking examples…",
+        "phase": "loading"
+      },
+      {
+        "ms": 4123,
+        "progress": 61,
+        "title": "Loading manufacturing fixtures",
+        "detail": "Preparing work orders and production examples…",
+        "phase": "loading"
+      },
+      {
+        "ms": 4200,
+        "progress": 68,
+        "title": "Loading quality fixtures",
+        "detail": "Preparing inspection and quality examples…",
+        "phase": "loading"
+      },
+      {
+        "ms": 4273,
+        "progress": 75,
+        "title": "Loading sales fixtures",
+        "detail": "Preparing the sales front workspace…",
+        "phase": "loading"
+      },
+      {
+        "ms": 4349,
+        "progress": 82,
+        "title": "Loading delivery fixtures",
+        "detail": "Preparing delivery and fulfillment examples…",
+        "phase": "loading"
+      },
+      {
+        "ms": 4448,
+        "progress": 87,
+        "title": "Loading return fixtures",
+        "detail": "Preparing sales return examples…",
+        "phase": "loading"
+      },
+      {
+        "ms": 4530,
+        "progress": 91,
+        "title": "Loading debit fixtures",
+        "detail": "Preparing debit-note examples…",
+        "phase": "loading"
+      },
+      {
+        "ms": 4618,
+        "progress": 95,
+        "title": "Loading pricing fixtures",
+        "detail": "Preparing pricing and credit examples…",
+        "phase": "loading"
+      },
+      {
+        "ms": 4782,
+        "progress": 98,
+        "title": "Reading demo workspace",
+        "detail": "Preparing the sign-in screen…",
+        "phase": "loading"
+      },
+      {
+        "ms": 4926,
+        "progress": 100,
+        "title": "Demo database ready",
+        "detail": "Your local demo workspace is ready.",
+        "phase": "ready"
+      }
+    ],
+    "loaderFinishedMs": 4947,
+    "fpMs": 128,
+    "fcpMs": 128
+  }
+]
