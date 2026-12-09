@@ -167,7 +167,13 @@ function skeletonRows(n=8){
 
 /* ---- toast ---- */
 function toast(msg, tone='ok'){
-  let host=$('#toaster'); if(!host){host=document.createElement('div');host.id='toaster';document.body.appendChild(host);}
+  let host=$('#toaster');
+  if(!host){
+    host=document.createElement('div');
+    host.id='toaster';
+    host.setAttribute('role','status');
+    document.body.appendChild(host);
+  }
   const tip={ok:'tk',warn:'tw',danger:'td',info:''}[tone]||'';
   const icn={ok:'checkc',warn:'warn',danger:'xc',info:'info'}[tone]||'checkc';
   const el=document.createElement('div'); el.className='toast';

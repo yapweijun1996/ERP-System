@@ -228,8 +228,19 @@ async function runLocale(browser, language, expected, viewport) {
       const reportTargets = await page.locator('.financial-filters .btn, .financial-actions .btn').evaluateAll(buttons =>
         buttons.filter(button => button.checkVisibility()).map(button => button.getBoundingClientRect().height));
       assert(reportTargets.length >= 4 && reportTargets.every(height => height >= 44), 'finance actions must have 44px touch targets');
+      const varianceFits = await statement.locator('.financial-var').evaluateAll(items => items.every(item =>
+        item.getBoundingClientRect().right <= item.parentElement.getBoundingClientRect().right));
+      assert(varianceFits, 'variance numbers overflow their mobile column');
       await filters.click();
       assert(await filters.getAttribute('aria-expanded') === 'true', 'finance filter toggle did not expose its expanded state');
+      await page.evaluate(() => toast('A long transaction confirmation should leave the next action available on a phone.'));
+      const toastLayout = await page.locator('#toaster .toast').last().evaluate(element => ({
+        toastBottom: element.getBoundingClientRect().bottom,
+        actionsTop: document.querySelector('[data-financial-actions]').getBoundingClientRect().top,
+        pointerEvents: getComputedStyle(element).pointerEvents,
+      }));
+      assert(toastLayout.pointerEvents === 'none' && toastLayout.toastBottom < toastLayout.actionsTop,
+        'the success toast overlaps or intercepts the mobile action bar');
     }
     assert(browserErrors.length === 0, `${language}: browser errors detected: ${browserErrors.join(' | ')}`);
     console.log(`PASS mobile usability: ${language} ${viewport.width}px status, touch, zoom and modal focus`);
