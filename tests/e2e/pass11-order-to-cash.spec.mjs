@@ -117,6 +117,8 @@ async function run(page,width){
   assert.equal(lockedQuote.warehouseId,fixture.warehouse);
   assert.equal(lockedQuote.priceListId,fixture.priceList);
   await loc('[data-so-review]').click();
+  await loc('#modalEl').getByText('已接受的报价单 Q-PASS11-R2 需要订单审批。',{exact:false}).waitFor();
+  assert.doesNotMatch(await loc('#modalEl').innerText(),/pending_approval|Accepted quotation/);
   await loc('[data-sales-review-approve]').click();
   await loc('#salesApprovalNote').fill('核准此报价转换单');
   await loc('[data-sales-decision-confirm]').click();

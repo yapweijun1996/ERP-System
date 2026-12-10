@@ -33,6 +33,7 @@ const PASS11_COPY={
   saved:['Saved','Disimpan','已保存','保存しました','Đã lưu'],
   reason:['Reason','Sebab','原因','理由','Lý do'],
   allocationError:['Check the amounts, open invoice balances and posting date.','Semak amaun, baki invois terbuka dan tarikh pengeposan.','请检查金额、未结发票余额和过账日期。','金額、請求残高、計上日を確認してください。','Kiểm tra số tiền, số dư hóa đơn còn mở và ngày ghi sổ.'],
+  quoteApproval:['Accepted quotation {quote} requires order approval.','Sebut harga {quote} yang diterima memerlukan kelulusan pesanan.','已接受的报价单 {quote} 需要订单审批。','受諾済みの見積 {quote} から作成した受注には承認が必要です。','Báo giá {quote} đã được chấp nhận và cần phê duyệt đơn hàng.'],
   priceList:['Price list','Senarai harga','价目表','価格表','Bảng giá'],
   revision:['Revision','Semakan','修订版','改訂版','Bản sửa đổi'],
   revise:['Revise quotation','Semak sebut harga','修订报价','見積を改訂','Sửa báo giá'],

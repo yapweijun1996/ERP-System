@@ -39,6 +39,15 @@
     catch{return `${code||currency()} ${Number(value||0).toFixed(2)}`;}
   }
   function label(s,status){return s(status==='pending'?'pending':status==='approved'?'approved':'rejected');}
+  function approvalReason(s,value){
+    const quote=/^Accepted quotation (.+) requires order approval\.$/.exec(value||'');
+    if(quote)return pass11Copy('quoteApproval').replace('{quote}',quote[1]);
+    return value==='Direct sales order requires approval.'?s('reasonDefault'):value;
+  }
+  function orderStatus(status){
+    const names={draft:'Draft',pending_approval:'Pending Approval',confirmed:'confirmed',rejected:'Rejected',cancelled:'Cancelled'};
+    return ts(names[status]||status);
+  }
   function tone(status){return status==='approved'?'ok':status==='rejected'?'danger':'warn';}
   function lineNet(line){return Number(line.qty||0)*Number(line.unitPrice||0);}
 
@@ -169,7 +178,7 @@
     const s=copy();
     const lineTable=buildTable({rowId:line=>line.id,columns:[{label:s('product'),render:line=>{const nonStock=line.lineType==='non_stock'||line.productId==null;return `<div class="cellsub"><b>${esc(nonStock?line.description:(line.product.name||'#'+line.productId))}</b><small>${esc(nonStock?`${s('lineTypeNonStock')} · ${line.uom||'unit'}`:(line.product.sku||line.uom||''))}</small></div>`;}},{label:s('qty'),align:'r',render:line=>`<span class="tnum">${num(Number(line.qty))}</span>`},{label:s('unitPrice'),align:'r',render:line=>`<span class="tnum">${amount(line.unitPrice,request.order.currency)}</span>`},{label:s('taxCode'),render:line=>esc(line.taxCode)},{label:s('net'),align:'r',render:line=>`<b class="tnum">${amount(line.netAmount,request.order.currency)}</b>`}],rows:request.lines});
     const decision=request.status==='pending'?`<div class="callout info">${ic('clock')}<span>${esc(s('pending'))}</span></div>`:`<div class="timeline"><div class="tl ${request.status==='approved'?'ok':'danger'}"><span class="tldot"></span><div class="tlbody"><div class="when">${esc(request.decidedAt?dateValue(request.decidedAt):'—')}</div><div class="what">${esc(label(s,request.status))} · ${esc(request.decidedByName||'—')}</div><div class="det">${esc(request.decisionNote||'—')}</div></div></div></div>`;
-    appModal({icon:'flow',title:`${s('review')} · ${request.order.docNo}`,width:860,body:`<div class="docmeta"><div class="dm"><small>${esc(s('customer'))}</small><b>${esc(request.customer.name||'#'+request.order.customerId)}</b></div><div class="dm"><small>${esc(s('orderDate'))}</small><b>${esc(dateValue(request.order.orderDate))}</b></div><div class="dm"><small>${esc(s('orderStatus'))}</small><b>${esc(request.order.status)}</b></div><div class="dm"><small>${esc(s('status'))}</small><b>${esc(label(s,request.status))}</b></div></div><div class="callout info" style="margin-top:12px">${ic('flow')}<span><b>${esc(s('reason'))}:</b> ${esc(request.reason)}</span></div><div class="tablewrap" style="margin-top:12px">${lineTable}</div><div class="sumcard" style="margin-top:12px"><div class="sumrow total"><span class="sk2">${esc(s('net'))}</span><span class="sv tnum">${amount(request.order.netAmount,request.order.currency)}</span></div></div><div style="margin-top:12px">${decision}</div><div class="callout info" style="margin-top:12px">${ic('lock')}<span>${esc(s('boundary'))}</span></div>`,actions:btn(s('cancel'),{cls:'soft',attrs:'data-sales-review-close'})+(request.status==='pending'?btn(s('reject'),{icon:'x',cls:'danger',attrs:'data-sales-review-reject'})+btn(s('approve'),{icon:'check',cls:'primary',attrs:'data-sales-review-approve'}):'')});
+    appModal({icon:'flow',title:`${s('review')} · ${request.order.docNo}`,width:860,mobileMode:'sheet',body:`<div class="docmeta"><div class="dm"><small>${esc(s('customer'))}</small><b>${esc(request.customer.name||'#'+request.order.customerId)}</b></div><div class="dm"><small>${esc(s('orderDate'))}</small><b>${esc(dateValue(request.order.orderDate))}</b></div><div class="dm"><small>${esc(s('orderStatus'))}</small><b>${esc(orderStatus(request.order.status))}</b></div><div class="dm"><small>${esc(s('status'))}</small><b>${esc(label(s,request.status))}</b></div></div><div class="callout info" style="margin-top:12px">${ic('flow')}<span><b>${esc(s('reason'))}:</b> ${esc(approvalReason(s,request.reason))}</span></div><div class="tablewrap" style="margin-top:12px">${lineTable}</div><div class="sumcard" style="margin-top:12px"><div class="sumrow total"><span class="sk2">${esc(s('net'))}</span><span class="sv tnum">${amount(request.order.netAmount,request.order.currency)}</span></div></div><div style="margin-top:12px">${decision}</div><div class="callout info" style="margin-top:12px">${ic('lock')}<span>${esc(s('boundary'))}</span></div>`,actions:btn(s('cancel'),{cls:'soft',attrs:'data-sales-review-close'})+(request.status==='pending'?btn(s('reject'),{icon:'x',cls:'danger',attrs:'data-sales-review-reject'})+btn(s('approve'),{icon:'check',cls:'primary',attrs:'data-sales-review-approve'}):'')});
     document.querySelector('[data-sales-review-close]')?.addEventListener('click',closeModal);
     document.querySelector('[data-sales-review-approve]')?.addEventListener('click',()=>{closeModal();openDecision(request,'approve',onSuccess);});
     document.querySelector('[data-sales-review-reject]')?.addEventListener('click',()=>{closeModal();openDecision(request,'reject',onSuccess);});
@@ -195,7 +204,7 @@
       columns:[
         {label:s('order'),render:row=>`<div class="cellsub"><b class="docnum">${esc(row.order.docNo||'#'+row.orderId)}</b><small>${esc(dateValue(row.order.orderDate||row.submittedAt))}</small></div>`},
         {label:s('customer'),render:row=>`<div class="cellsub"><b>${esc(row.customer.name||'#'+row.order.customerId)}</b><small>${esc(row.customer.code||'')}</small></div>`},
-        {label:s('reason'),render:row=>`<span style="color:var(--muted)" data-business-text>${esc(row.reason)}</span>`},
+        {label:s('reason'),render:row=>`<span style="color:var(--muted)" data-business-text>${esc(approvalReason(s,row.reason))}</span>`},
         {label:s('queueValue'),align:'r',render:row=>`<b class="tnum">${amount(row.order.totalAmount,row.order.currency)}</b>`},
         {label:s('submitted'),render:row=>esc(dateValue(row.submittedAt))},
         {label:s('status'),render:row=>cap(label(s,row.status),tone(row.status))},
