@@ -5,7 +5,6 @@
 //   production / Docker → node-postgres → PostgreSQL
 //
 // Repo functions accept `DB`, so they are written once and work in both modes.
-import type { PgliteDatabase } from 'drizzle-orm/pglite';
 import type { ExtractTablesWithRelations } from 'drizzle-orm';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
 import * as schema from './schema';
@@ -20,7 +19,7 @@ export type DB = PgDatabase<PgQueryResultHKT, typeof schema, ExtractTablesWithRe
 export { schema };
 
 /** PGlite adapter — demo mode. In-memory here; pass a path/idb:// for persistence. */
-export async function createPgliteDb(dataDir?: string): Promise<PgliteDatabase<typeof schema>> {
+export async function createPgliteDb(dataDir?: string) {
   const { PGlite } = await import('@electric-sql/pglite');
   const { drizzle } = await import('drizzle-orm/pglite');
   const client = new PGlite(dataDir);

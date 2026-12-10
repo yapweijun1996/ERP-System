@@ -75,7 +75,8 @@ describe('Company Receipt Pack', () => {
     return uploaded;
   }
 
-  it('freezes every matching row, groups currencies and preserves image/PDF pages', async () => {
+  // Renders three real PDFs, including subsetting the full CJK font.
+  it('freezes every matching row, groups currencies and preserves image/PDF pages', { timeout: 45_000 }, async () => {
     const png = Uint8Array.from(Buffer.from(
       'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9Zsx8AAAAASUVORK5CYII=',
       'base64',

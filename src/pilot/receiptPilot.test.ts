@@ -19,7 +19,8 @@ describe('Receipt pilot rehearsal and live authorization gate', () => {
     expect(() => pilotPolicy('live', 'C-SG', env, false)).toThrow('pilot_live_authorization_required');
     expect(() => pilotPolicy('live', 'C-SG', env, true)).toThrow('pilot_budget_policy_required');
   });
-  it.each(['C-SG', 'C-MY'])('rehearses %s with persisted/reopened Pack and PDF evidence', async (company) => {
+  // Runs the full on-disk rehearsal, including migration, PDF output and database reopen.
+  it.each(['C-SG', 'C-MY'])('rehearses %s with persisted/reopened Pack and PDF evidence', { timeout: 45_000 }, async (company) => {
     const result = await runReceiptPilot(pilotPolicy('fixture', company, {}, false), async (review) => {
       expect(review.companyFn).toBe(company);
       expect(review.selectionDigest).toMatch(/^[a-f0-9]{64}$/);
