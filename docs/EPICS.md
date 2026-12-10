@@ -2807,3 +2807,4 @@ and rollout prerequisites.
 | TASK-294 | Inventory and purchasing usability and localization |
 | TASK-295 | Audited warehouse stock counts and valued adjustments |
 | TASK-296 | Supplier invoice three-way match and posting tolerance |
+| TASK-297 | Parallel Vitest fixture isolation and reliability |

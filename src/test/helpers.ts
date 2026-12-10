@@ -19,16 +19,18 @@ export async function withTestDatabases(run: () => Promise<void>): Promise<void>
   try {
     await databases.run(clients, run);
   } finally {
-    await Promise.all(clients.map(client => client.close()));
+    await Promise.all(clients.filter(client => !client.closed).map(client => client.close()));
   }
 }
 
 export async function freshDb(): Promise<DB> {
   if (loadTemplate) {
+    const clients = databases.getStore();
+    if (!clients) throw new Error('Open freshDb() in a Vitest test or lifecycle hook');
     // Restore a private in-memory database with the same migrations applied.
     // The template itself is immutable and test writes never reach another fixture.
     const client = new PGlite({ loadDataDir: await loadTemplate() });
-    databases.getStore()?.push(client);
+    clients.push(client);
     await client.waitReady;
     return drizzle(client, { schema });
   }

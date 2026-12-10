@@ -4,9 +4,9 @@ export default defineConfig({
   test: {
     testTimeout: 20000,
     hookTimeout: 20000,
-    // Both workers own independent WASM Postgres fixtures. Keep the worker
-    // budget predictable on CI and on hosts running other services.
-    maxWorkers: 2,
+    // Each file runs in an isolated worker and restores private PGlite fixtures.
+    // Bound simultaneous WASM boots so they leave CPU and memory for test work.
+    maxWorkers: 4,
     globalSetup: './src/test/databaseTemplate.ts',
     setupFiles: ['./src/test/databaseSetup.ts'],
     // Claude Code agent worktrees live under .claude/worktrees/ as full nested
