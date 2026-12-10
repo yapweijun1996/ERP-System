@@ -78,7 +78,8 @@ async function runApproval(page, width) {
   assert.deepEqual(pending.journal, []);
   if (process.env.ERP_CAPTURE_PASS10 === '1') {
     await mkdir(pass10Screenshots, { recursive: true });
-    await page.screenshot({ path: new URL(`stock-count-pending-${width}.jpg`, pass10Screenshots).pathname, quality: 90 });
+    await page.waitForFunction(() => !document.querySelector('#toaster .toast'));
+    await page.screenshot({ path: new URL(`stock-count-pending-${width}.jpg`, pass10Screenshots).pathname, quality: 90, animations: 'disabled' });
   }
 
   await page.evaluate(async id => {
@@ -89,11 +90,14 @@ async function runApproval(page, width) {
   const review = page.getByRole('dialog', { name: '复核库存盘点' });
   const approve = review.getByRole('button', { name: '审批并过账' });
   await approve.waitFor();
-  await review.evaluate(element => Promise.all(element.getAnimations().map(animation => animation.finished)));
+  await page.waitForFunction(() => {
+    const modal = document.querySelector('#modalEl.show');
+    return modal && Number(getComputedStyle(modal).opacity) >= 0.99;
+  });
   assert.match(await review.innerText(), trackingType === 'lot' ? /LOT-298/ : /SER-298/);
   if (width === 375) assert((await approve.boundingBox()).height >= 44);
   if (process.env.ERP_CAPTURE_PASS10 === '1') {
-    await page.screenshot({ path: new URL(`stock-count-approval-${width}.jpg`, pass10Screenshots).pathname, quality: 90 });
+    await page.screenshot({ path: new URL(`stock-count-approval-${width}.jpg`, pass10Screenshots).pathname, quality: 90, animations: 'disabled' });
   }
   await approve.click();
   await workspace.getByText('已过账', { exact: true }).waitFor();
