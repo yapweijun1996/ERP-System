@@ -261,11 +261,12 @@ async function checkViewport(browser, viewport) {
         'receive',
         {},
       );
+      const invoiceEvidence = { currency: 'SGD', taxAmount: '5.40', lines: [{ lineNo: 1, qty: '2', netAmount: '60.00' }] };
       const supplierPosting = await adapter.action(
         'purchasing/purchase-orders',
         purchaseOrder.data.docNo,
         'post-invoice',
-        {},
+        { evidence: invoiceEvidence },
       );
       let duplicateInvoiceBlocked = false;
       try {
@@ -273,7 +274,7 @@ async function checkViewport(browser, viewport) {
           'purchasing/purchase-orders',
           purchaseOrder.data.docNo,
           'post-invoice',
-          {},
+          { evidence: invoiceEvidence },
         );
       } catch (error) {
         duplicateInvoiceBlocked = /already has a supplier invoice/i.test(error?.message || '');
