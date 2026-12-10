@@ -1,6 +1,6 @@
 import { openAsBlob } from 'node:fs';
 import { aroundAll, aroundEach, inject } from 'vitest';
-import { configureTestDatabase, withTestDatabases } from './helpers';
+import { configureTestDatabase, withTestDatabases } from './databaseFixtures';
 
 const templatePath = inject('databaseTemplate');
 let template: Promise<Blob> | undefined;
