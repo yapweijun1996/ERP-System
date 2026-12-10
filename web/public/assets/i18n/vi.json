@@ -1187,6 +1187,8 @@
   "route.sales-invoices": "Hóa đơn bán hàng",
   "route.sales-returns": "Trả hàng / RMA",
   "route.sales-return": "Trả hàng / RMA",
+  "route.new-quotation": "Tạo báo giá",
+  "route.credit-note": "Phiếu ghi có",
   "route.credit-notes": "Phiếu ghi Có khách hàng",
   "route.debit-notes": "Phiếu ghi Nợ khách hàng",
   "route.so-approvals": "Phê duyệt bán hàng",

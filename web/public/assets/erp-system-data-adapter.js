@@ -591,7 +591,7 @@
       "qty::float as qty from stock_location_balance where " + wc('stock_location_balance') +
       " order by product_id, warehouse_id, bin_id, tracking_key");
     var customers = await rows(
-      "select c.id, c.code, c.name, coalesce(sum(case when i.status='unpaid' then i.total_amount end),0)::float as balance " +
+      "select c.id, c.code, c.name, coalesce(sum(case when i.status in ('unpaid','partially_paid') then i.total_amount - i.applied_amount end),0)::float as balance " +
       "from customer c left join invoice i on i.customer_id = c.id " +
       "where " + wc('c') + " group by c.id, c.code, c.name order by c.id");
     var accounts = await rows(
@@ -2003,6 +2003,7 @@
     'sales/enquiry-lines':'sales_enquiry_line',
     'sales/quotations':'sales_quotation',
     'sales/quotation-lines':'sales_quotation_line',
+    'sales/quotation-tax-rules':'tax_rule',
     'sales/deliveries':'sales_delivery',
     'sales/delivery-lines':'sales_delivery_line',
     'sales/returns':'sales_return',
@@ -5613,8 +5614,8 @@
   adapter.list=async function(resource,query){var key=normalizeResource(resource);var ids=await scopedDemoHr(key,'hr.read');var result=await originalHrList(resource,query);if(ids!==null)result.data=result.data.filter(function(row){return ids.includes(Number(key==='hr/employees'?row.id:row.employeeId));});return result;};
   adapter.get=async function(resource,id){await scopedDemoHr(normalizeResource(resource),'hr.read',id);return originalHrGet(resource,id);};
   adapter.update=async function(resource,id,payload,version){await scopedDemoHr(normalizeResource(resource),'hr.write',id);return originalHrUpdate(resource,id,payload,version);};
-  adapter.action=async function(resource,id,name,payload){await scopedDemoHr(normalizeResource(resource),'hr.write',id);return originalHrAction(resource,id,name,payload);};
-  adapter.create=async function(resource,payload){var ids=await scopedDemoHr(normalizeResource(resource),'hr.write');if(ids!==null)throw new Error('Company staff scope is required to create staff or company Leave.');return originalHrCreate(resource,payload);};
+  adapter.action=async function(resource,id,name,payload,idempotencyKey){await scopedDemoHr(normalizeResource(resource),'hr.write',id);return originalHrAction(resource,id,name,payload,idempotencyKey);};
+  adapter.create=async function(resource,payload,idempotencyKey){var ids=await scopedDemoHr(normalizeResource(resource),'hr.write');if(ids!==null)throw new Error('Company staff scope is required to create staff or company Leave.');return originalHrCreate(resource,payload,idempotencyKey);};
   window.ErpSystemData = adapter;
   window.ErpSystemDemo = adapter;
   window.ErpSystemDataReady = ready;

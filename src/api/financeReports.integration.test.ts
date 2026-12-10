@@ -1,6 +1,9 @@
 import type { Server } from 'node:http';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { DB } from '../data/db';
+import { and, eq } from 'drizzle-orm';
+import { auditLog, customer, customerReceipt, invoice } from '../data/schema';
+import { confirmSalesOrder } from '../modules/sales/confirmOrder';
 import { seedDemo } from '../data/seed';
 import { freshDb } from '../test/helpers';
 import { createApp } from './app';
@@ -173,4 +176,51 @@ describe('finance reporting API', () => {
     expect(replay.headers.get('idempotency-replayed')).toBe('true');
     expect((await replay.json()).data.id).toBe((await exportResponse.json()).data.id);
   });
+  it('records and reverses a customer receipt through authenticated commands with replay and scope checks', async () => {
+    const scope = { masterFn: 'M1', companyFn: 'C-SG' };
+    const [buyer] = await db.select().from(customer).where(and(
+      eq(customer.masterFn, scope.masterFn), eq(customer.companyFn, scope.companyFn), eq(customer.code, 'CUST1'),
+    ));
+    const posted = await confirmSalesOrder(db, scope, {
+      docNo: 'SO-API-AR', customerId: buyer.id, orderDate: '2026-06-10', currency: 'SGD',
+      lines: [{ lineType: 'non_stock', description: 'Sales service', warehouseId: 0, qty: 1, unitPrice: 100, taxCode: 'SR' }],
+    });
+    const body = {
+      docNo: 'RC-API-AR', customerId: buyer.id, amount: '50.00', receivedDate: '2026-06-10',
+      method: 'bank', reference: 'API-AR-1', allocations: [{ invoiceId: posted.invoiceId, amount: '40.00' }],
+    };
+    const write = (path: string, payload: unknown, key?: string) => fetch(`${baseUrl}/api/finance/${path}`, {
+      method: 'POST', headers: {
+        cookie: auth.header, 'x-csrf-token': auth.csrf, 'content-type': 'application/json',
+        ...(key ? { 'idempotency-key': key } : {}),
+      }, body: JSON.stringify(payload),
+    });
+    expect((await write('customer-receipts', body)).status).toBe(428);
+    expect((await write('customer-receipts', { ...body, companyFn: 'C-MY' }, 'wrong-tenant')).status).toBe(400);
+    const first = await write('customer-receipts', body, 'rc-api-create');
+    expect(first.status).toBe(201);
+    const { data: receipt } = await first.json();
+    expect(receipt).toMatchObject({ unappliedAmount: '10.00', allocatedAmount: '40.00' });
+    const replay = await write('customer-receipts', body, 'rc-api-create');
+    expect(replay.headers.get('idempotency-replayed')).toBe('true');
+    expect((await replay.json()).data.id).toBe(receipt.id);
+    expect((await write('customer-receipts', { ...body, amount: '80.00' }, 'rc-api-create')).status).toBe(409);
+    const statement = await fetch(`${baseUrl}/api/finance/reports/ar-aging/statement?customerId=${buyer.id}`,
+      { headers: { cookie: auth.header } });
+    expect(statement.status).toBe(200);
+    expect((await statement.json()).data.items).toEqual(expect.arrayContaining([
+      expect.objectContaining({ type: 'invoice', id: posted.invoiceId, outstanding: '69.00' }),
+      expect.objectContaining({ type: 'receipt', id: receipt.id, outstanding: '-10.00' }),
+    ]));
+    const reversal = await write(`customer-receipts/${receipt.id}/actions/reverse`, {
+      version: 1, reversalDate: '2026-06-10', reason: 'Duplicate receipt',
+    }, 'rc-api-reversal');
+    expect(reversal.status).toBe(200);
+    expect(await db.select().from(customerReceipt)).toMatchObject([{ status: 'reversed', id: receipt.id }]);
+    expect(await db.select().from(invoice).where(eq(invoice.id, posted.invoiceId)))
+      .toMatchObject([{ status: 'unpaid', appliedAmount: '0.00' }]);
+    expect(await db.select().from(auditLog).where(and(eq(auditLog.entity, 'finance/customer-receipts'),
+      eq(auditLog.entityId, String(receipt.id))))).toHaveLength(2);
+  });
+
 });

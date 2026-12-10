@@ -1,5 +1,44 @@
 # ERP-System Project Logic
 
+## Sales order to cash (EPIC-072, 2026-12-10)
+
+- `src/modules/sales/quotation.ts` creates complete quote snapshots, checks the
+  company-local inclusive validity window at issue, acceptance and conversion,
+  and supersedes a revision under its current version. A revision keeps the
+  previous document and its lines accessible. Conversion carries the selected
+  warehouse, price list, prices and company tax facts into the existing order
+  approval workflow. The tax rule's own effective interval remains
+  `[valid_from, valid_to)`. The approved stock order still posts its delivery,
+  stock issue, valuation and invoice through `confirmOrder.ts`.
+- `src/modules/finance/receivables.ts` is the sales receivable settlement
+  command boundary. A receipt records the payment date, method, reference and
+  company-currency amount. It posts Dr Cash & Bank (1000) and Cr AR (1100) while
+  applying any selected amounts to same-customer invoices in the same
+  transaction. Source credits can be saved with a remaining balance and
+  allocated later. Invoices derive their payment state from applied cents.
+  Reversal posts the opposite cash journal and reopens applied balances while
+  retaining both the original receipt and its allocation rows.
+- `src/modules/sales/salesCredit.ts` values credit quantities against the
+  original invoice lines, with cumulative rounding to the original net and tax.
+  For a physical return, `src/modules/sales/return.ts` uses the linked delivery
+  and issues the credit note, receipts stock at its original valuation and posts
+  the journals in one transaction. A credit reduces AR when posted. Allocating
+  it updates the invoice subledger without a second AR journal. Refunding it
+  posts Dr AR and Cr Cash & Bank. Credits from retained returns remain available
+  to allocate or refund.
+- `src/modules/finance/arAging.ts` ages only the open invoice balance using
+  invoice date plus 30 calendar days. The customer statement lists open
+  invoices and separately itemizes available receipts and credit notes to show
+  net due. It is a current open-item statement. Cryptographically scoped API
+  idempotency and audit are shared with Demo for new settlement writes.
+  `src/modules/sales/creditControl.ts` checks open invoice exposure plus the
+  order amount on confirmation. The company can block or post with a visible
+  warning. Credit holds still block.
+- The shared paths are covered in `quotation.test.ts`, `receivables.test.ts`,
+  `return.test.ts`, the authenticated finance reports suite and the
+  [desktop and mobile journey](../tests/e2e/pass11-order-to-cash.spec.mjs).
+  See the [verification and screenshot record](evidence/PASS11-ORDER-TO-CASH.md).
+
 Tenant privilege delegation — 2026-11-23: tenant IAM writes now enforce a shared
 delegation ceiling before an allow override, invitation, staff-onboarding role,
 manual role assignment, role-template clone, custom-role permission or broader

@@ -242,12 +242,10 @@ async function prepareCanonicalSalesData(selected={}){
   });
   const invoiceBalanceByCustomer=new Map();
   invoices.forEach(row=>{
-    if(row.status==='unpaid'){
-      invoiceBalanceByCustomer.set(
-        row.customerId,
-        (invoiceBalanceByCustomer.get(row.customerId)||0)+salesNumber(row.totalAmount),
-      );
-    }
+    invoiceBalanceByCustomer.set(
+      row.customerId,
+      (invoiceBalanceByCustomer.get(row.customerId)||0)+pass11OpenBalance(row),
+    );
   });
 
   DB.salesWarehouses=warehouses.map(row=>({

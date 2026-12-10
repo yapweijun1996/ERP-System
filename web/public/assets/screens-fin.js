@@ -199,7 +199,7 @@ SCREENS['sales-order'] = async function(root, params){
     ...shortNames.map(copy.stockReason),
   ];
   const showAlert=d.status!=='Closed'&&d.status!=='Invoiced'&&alertReasons.length>0;
-  const taxLabel=`Tax (${Math.round(d.taxRate*100)}% ${(DB.company&&DB.company.taxRegime)||'GST'})`;
+  const taxLabel=`${t('purchase.tax')} (${Math.round(d.taxRate*100)}% ${(DB.company&&DB.company.taxRegime)||'GST'})`;
 
   const lineRows=d.lines.map((l,i)=>{
     const ext=l.qty*l.price*(1-l.disc/100); const short=l.qty>l.avail;
@@ -308,19 +308,27 @@ SCREENS['sales-order'] = async function(root, params){
   </div>`;
 
   const body=$('#soTabBody');
-  function tab(t){
-    $$('#soTabs .tab').forEach(x=>x.classList.toggle('on',x.dataset.t===t));
-    if(t==='audit') body.innerHTML=auditTrail([
+  function tab(name){
+    $$('#soTabs .tab').forEach(x=>x.classList.toggle('on',x.dataset.t===name));
+    if(name==='audit') body.innerHTML=auditTrail([
       {kind:'current',when:esc(d.date),what:`${esc(copy.statusAudit)} — <b>${esc(ts(displayStatus))}</b>`,who:copy.system},
       {kind:'add',when:esc(d.date),what:copy.createdAudit,who:copy.system},
     ]);
-    else if(t==='attach') body.innerHTML=`<div class="empty">${esc(copy.noAttachments)}</div>`;
-    else if(t==='comments') body.innerHTML=`<div class="empty">${esc(copy.noComments)}</div>`;
-    else body.innerHTML=relatedDocs(
-      d.rawStatus==='confirmed'
-        ?[{no:'INV-'+d.no,label:copy.postedInvoice,meta:d.cust.name,status:copy.posted}]
-        :[],
-    );
+    else if(name==='attach') body.innerHTML=`<div class="empty">${esc(copy.noAttachments)}</div>`;
+    else if(name==='comments') body.innerHTML=`<div class="empty">${esc(copy.noComments)}</div>`;
+    else {
+      const documents=[
+        quote&&{label:quote.docNo,route:'quotation',params:{id:quote.id}},
+        delivery&&{label:delivery.docNo,route:'delivery-order',params:{id:delivery.id}},
+        invoice&&{label:invoice.no,route:'sales-invoice',params:{no:invoice.no}},
+      ].filter(item=>item&&routeAllowed(item.route));
+      body.innerHTML=documents.length?`<div class="sales-linked-documents">${documents.map((item,index)=>
+        btn(item.label,{icon:'receipt',attrs:`data-order-link="${index}"`})).join('')}</div>`:
+        `<div class="empty">${esc(t('common.noRecords'))}</div>`;
+      body.querySelectorAll('[data-order-link]').forEach(button=>button.addEventListener('click',()=>{
+        const item=documents[Number(button.dataset.orderLink)];navigate(item.route,item.params);
+      }));
+    }
   }
   $$('#soTabs .tab').forEach(b=>b.addEventListener('click',()=>tab(b.dataset.t)));
   tab('audit');

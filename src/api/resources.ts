@@ -15,6 +15,7 @@ import {
   activity,
   bankReceipt,
   customerReceipt,
+  taxRule,
   receivableSettlement,
   bankStatement,
   bankStatementLine,
@@ -425,6 +426,7 @@ const RESOURCE_DEFINITIONS: Record<string, ResourceDefinition> = {
     allowedActions: ['issue', 'accept', 'convert-to-order', 'revise'],
     createPermission: 'sales.write',
   }),
+  'sales/quotation-tax-rules': resource(taxRule, 'sales.read'),
   'sales/quotation-lines': resource(salesQuotationLine, 'sales.read', {
     numericFilters: { quotationId: salesQuotationLine.quotationId },
   }),

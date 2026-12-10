@@ -1187,6 +1187,8 @@
   "route.sales-invoices": "売上請求書",
   "route.sales-returns": "返品 / RMA",
   "route.sales-return": "返品 / RMA",
+  "route.new-quotation": "見積書を作成",
+  "route.credit-note": "クレジットノート",
   "route.credit-notes": "顧客クレジットノート",
   "route.debit-notes": "顧客デビットノート",
   "route.so-approvals": "受注承認",

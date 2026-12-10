@@ -925,10 +925,38 @@
   .sales-linked-documents button,
   [data-ar-statement],
   [data-sales-invoice] .responsive-actionbar button { min-width: 44px; min-height: 44px; }
-  .sales-settlement-modal .fldrow.c2 { grid-template-columns: minmax(0, 1fr); }
+  .sales-settlement-modal .fldrow.c2,
+  :is([data-credit-document],[data-quotation-document]) .docmeta { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  :is([data-credit-document],[data-quotation-document]) .docmeta .dm { padding: 9px 10px; overflow-wrap: anywhere; }
+  .sales-settlement-modal input[type="date"] { min-width: 0; }
   .sales-settlement-modal .modal-foot { gap: 6px; }
 }
 @media (max-width: 600px) {
   [data-sales-invoice] .responsive-actionbar { flex-wrap: wrap; }
   [data-sales-invoice] .responsive-actionbar .grow { display: none; }
+}
+.sales-allocation-row input {
+  min-height: 38px;
+  padding: 6px 9px;
+  border: 1px solid var(--hairline);
+  border-radius: 8px;
+  background: var(--surface-2, var(--surface));
+  color: var(--fg);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 600px) {
+  .sales-allocation-row input { min-height: 44px; }
+}
+
+@media (max-width: 359px) {
+  .sales-settlement-modal .fldrow.c2 { grid-template-columns: minmax(0,1fr); }
+}
+
+@media (max-width: 600px) {
+  [data-list-route="ar-aging"] [data-list-kpis]:not([hidden]) {
+    display: grid;
+    grid-template-columns: repeat(2,minmax(0,1fr));
+  }
+  [data-list-route="ar-aging"] [data-list-kpis] .so-kpi { min-width: 0; width: auto; }
 }

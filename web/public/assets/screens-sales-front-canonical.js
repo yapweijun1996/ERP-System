@@ -786,26 +786,28 @@
     const rows=lines.map((line,index)=>{
       const item=products.get(Number(line.productId))||{},nonStock=line.lineType==='non_stock';
       return `<tr><td class="lineno">${index+1}</td><td class="l li-name"><b>${esc(line.description||item.name||'#'+line.productId)}</b>
-        <small>${esc(nonStock?s('nonStock'):(item.sku||''))} · ${esc(line.uom||item.uom||'')}</small></td><td class="tnum">${num(Number(line.qty))}</td>
+        <small>${esc(nonStock?s('nonStock'):(item.sku||''))} · ${esc(pass11Uom(line.uom||item.uom||''))}</small></td><td class="tnum">${num(Number(line.qty))}</td>
         <td class="tnum">${esc(amountLabel(line.unitPrice,quotation.currency))}</td>
         <td class="tnum">${esc(amountLabel(line.netAmount,quotation.currency))}</td>
         <td class="tnum">${esc(amountLabel(line.taxAmount,quotation.currency))}</td></tr>`;
     }).join('');
     const p=pass11Copy;
-    const expired=quotation.validUntil<today()&&['draft','sent','accepted'].includes(quotation.status);
+    const expired=dateValue(quotation.validUntil)<today()&&['draft','sent','accepted'].includes(quotation.status);
     const currentStatus=expired?'expired':quotation.status;
     const timeline=[['draft',quotation.createdAt,1],['sent',quotation.issuedAt,2],
       ['accepted',quotation.acceptedAt,3],['converted',quotation.convertedAt,4]];
     const currentStage=['draft','sent','accepted','converted'].indexOf(quotation.status)+1;
+    const canWrite=userHasAnyPermission(['sales.write']);
+    const orderNumber=sequence('SO');
     const actions=[
-      !['converted','superseded'].includes(quotation.status)?btn(p('revise'),{icon:'edit',cls:'soft',attrs:'data-revise-quote'}):'',
-      currentStatus==='draft'?btn(s('issue'),{icon:'send',cls:'primary',attrs:'data-quote-action="issue"'}):'',
-      currentStatus==='sent'?btn(s('accept'),{icon:'check',cls:'primary',attrs:'data-quote-action="accept"'}):'',
-      currentStatus==='accepted'?btn(s('toOrder'),{icon:'bag',cls:'primary',attrs:'data-quote-action="convert-to-order"'}):'',
+      canWrite&&!['converted','superseded'].includes(quotation.status)?btn(p('revise'),{icon:'edit',cls:'soft',attrs:'data-revise-quote'}):'',
+      canWrite&&currentStatus==='draft'?btn(s('issue'),{icon:'send',cls:'primary',attrs:'data-quote-action="issue"'}):'',
+      canWrite&&currentStatus==='sent'?btn(s('accept'),{icon:'check',cls:'primary',attrs:'data-quote-action="accept"'}):'',
+      canWrite&&currentStatus==='accepted'?btn(s('toOrder'),{icon:'bag',cls:'primary',attrs:'data-quote-action="convert-to-order"'}):'',
       quotation.status==='converted'&&quotation.orderId
         ?btn(s('toOrder'),{icon:'bag',cls:'primary',attrs:'data-view-order'}):'',
     ].join('');
-    root.innerHTML=`<div class="content full"><section class="master"><div class="pagehead">
+    root.innerHTML=`<div class="content full"><section class="master" data-quotation-document><div class="pagehead">
       ${crumbs([DB.company.name,{label:t('nav.sales'),route:'sales-home'},{label:s('quotations'),route:'quotations'},{cur:quotation.docNo}])}
       ${typeof salesNav==='function'?salesNav('quotations'):''}</div><div class="docwrap"><div class="docpage">
       <div class="dochead"><div class="dh-row1"><div><h1 class="dt">${ic('receipt')}${esc(s('details'))}
@@ -859,7 +861,7 @@
     root.querySelectorAll('[data-quote-action]').forEach(button=>button.addEventListener('click',async()=>{
       const name=button.dataset.quoteAction; setActionBusy(button,true);
       try{
-        const payload=name==='convert-to-order'?{docNo:sequence('SO'),orderDate:today(),version:quotation.version}:{version:quotation.version};
+        const payload=name==='convert-to-order'?{docNo:orderNumber,orderDate:today(),version:quotation.version}:{version:quotation.version};
         const result=await adapter().action(
           'sales/quotations',quotation.id,name,payload,`sales-quotation-${quotation.id}-${name}`);
         if(name==='issue') toast(s('issued'),'ok');
@@ -880,11 +882,13 @@
     const s=copy(),a=adapter();
     const revisionId=Number(params?.revisionId);
     const p=pass11Copy;
-    const [customerResponse,productResponse,warehouses,priceLists,source,oldLines]=await Promise.all([
+    const [customerResponse,productResponse,warehouses,defaultWarehouse,priceLists,taxes,source,oldLines]=await Promise.all([
       a.list('sales/customers',{limit:100}),
       a.list('inventory/products',{limit:100}),
       listAllPages('inventory/warehouses'),
+      listPage('inventory/warehouse-default'),
       listAllPages('sales/price-lists',{status:'active'}),
+      listAllPages('sales/quotation-tax-rules'),
       revisionId?a.get('sales/quotations',revisionId).then(result=>result.data):null,
       revisionId?listAllPages('sales/quotation-lines',{quotationId:revisionId}).then(result=>result.data):null,
     ]);
@@ -898,32 +902,17 @@
     const customerOptions=rows=>rows.map(row=>`<option value="${row.id}">${esc(row.code||('#'+row.id))} · ${esc(row.name||'')}</option>`).join('');
     const company=DB.company||{};
     const defaultTaxCode=company.country==='MY'||company.taxRegime==='SST'?'SV':'SR';
-    const fallbackTaxRate=defaultTaxCode==='SV'?8:9;
     const state={
       docNo:sequence('Q'),customerId:source?.customerId||0,quoteDate:today(),validUntil:plusDays(30),
-      probability:source?.probability||'50',warehouseId:source?.warehouseId||null,priceListId:source?.priceListId||null,
+      probability:source?.probability||'50',warehouseId:source?.warehouseId||defaultWarehouse.data[0]?.id||null,priceListId:source?.priceListId||null,
       lines:oldLines?oldLines.slice().sort((a,b)=>a.lineNo-b.lineNo):[],
     };
-    const configuredTaxRules=DB.taxRules||DB.erpSystem?.taxRules||DB.dashboardMetrics?.taxRules||
-      (DB.erpSystem?.dataMode==='api'?[]:(DB.taxCodes||[]));
-    const rawTaxRules=configuredTaxRules.map(row=>({
-      code:String(row.taxCode||row.tax_code||row.code||''),
-      rate:Number(row.rate??row.taxRate??row.tax_rate??0),
-      companyFn:row.companyFn||row.company_fn||null,
-      validFrom:String(row.validFrom||row.valid_from||''),
-      validTo:String(row.validTo||row.valid_to||''),
-    })).filter(row=>row.code&&(!row.companyFn||row.companyFn===DB.erpSystem?.scope?.companyFn));
+    const rawTaxRules=taxes.data.filter(row=>row.taxRegime===company.taxRegime).map(row=>({
+      code:row.taxCode,rate:Number(row.rate),validFrom:dateValue(row.validFrom),validTo:row.validTo?dateValue(row.validTo):null,
+    }));
     const taxRulesFor=onDate=>{
-      const active=rawTaxRules.filter(row=>(!row.validFrom||row.validFrom<=onDate)&&(!row.validTo||row.validTo>onDate));
-      const rules=active.reduce((resolved,row)=>{
-        const existing=resolved.find(item=>item.code===row.code);
-        if(!existing||row.validFrom>existing.validFrom){
-          if(existing) resolved[resolved.indexOf(existing)]=row; else resolved.push(row);
-        }
-        return resolved;
-      },[]);
-      if(!rules.some(row=>row.code===defaultTaxCode)) rules.unshift({code:defaultTaxCode,rate:fallbackTaxRate});
-      return rules;
+      const active=rawTaxRules.filter(row=>row.validFrom<=onDate&&(!row.validTo||onDate<row.validTo));
+      return active.filter(row=>active.filter(other=>other.code===row.code).length===1);
     };
     const taxRateFor=code=>taxRulesFor(state.quoteDate).find(row=>row.code===code)?.rate??0;
     const newLine=lineType=>({lineType,productId:null,description:'',uom:'unit',qty:'1',unitPrice:'0',taxCode:defaultTaxCode});
@@ -1053,11 +1042,11 @@
     const warehouseSelect=root.querySelector('#newQuoteWarehouse');
     const renderPriceLists=()=>{
       const active=priceLists.data.filter(row=>row.currency===(source?.currency||currency())
-        &&(!row.customerId||row.customerId===state.customerId)&&row.effectiveFrom<=state.quoteDate
-        &&(!row.effectiveTo||row.effectiveTo>=state.quoteDate));
+        &&(!row.customerId||Number(row.customerId)===state.customerId)&&dateValue(row.effectiveFrom)<=state.quoteDate
+        &&(!row.effectiveTo||dateValue(row.effectiveTo)>=state.quoteDate));
       priceSelect.innerHTML=`<option value="">${esc(p('noPriceList'))}</option>`+active.map(row=>
         `<option value="${row.id}">${esc(row.code)} · ${esc(row.name)}</option>`).join('');
-      priceSelect.value=active.some(row=>row.id===state.priceListId)?String(state.priceListId):'';
+      priceSelect.value=active.some(row=>Number(row.id)===Number(state.priceListId))?String(state.priceListId):'';
       state.priceListId=Number(priceSelect.value)||null;
     };
     customerSelect.value=String(state.customerId||'');

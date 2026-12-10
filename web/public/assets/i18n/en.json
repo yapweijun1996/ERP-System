@@ -1171,6 +1171,8 @@
   "route.sales-invoices": "Sales Invoices",
   "route.sales-returns": "Sales Returns / RMA",
   "route.sales-return": "Sales Return / RMA",
+  "route.new-quotation": "New quotation",
+  "route.credit-note": "Credit note",
   "route.credit-notes": "Customer Credit Notes",
   "route.debit-notes": "Customer Debit Notes",
   "route.so-approvals": "Sales Approvals",

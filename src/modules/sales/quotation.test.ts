@@ -11,6 +11,8 @@ import {
   salesOrderLine,
   salesQuotation,
   salesQuotationLine,
+  salesPriceList,
+  warehouse,
   taxRule,
 } from '../../data/schema';
 import { freshDb, TEST_SCOPE as SCOPE } from '../../test/helpers';
@@ -21,6 +23,7 @@ import {
   getSalesEnquiryAggregateWithin,
   createSalesQuotation,
   replaceSalesEnquiryLinesWithin,
+  reviseSalesQuotationWithin,
   SalesQuotationError,
   saveSalesEnquiryDraftWithin,
   transitionQuotationWithin,
@@ -404,6 +407,49 @@ describe('sales enquiry and quotation chain', () => {
     expect(await db.select().from(salesOrderLine)).toMatchObject([
       { qty: '2.5000', unitPrice: '40.0000', taxRate: '9.000' },
     ]);
+  });
+
+  it('blocks expired or stale offers and converts an updated revision with its original warehouse, list and tax', async () => {
+    const db = await freshDb();
+    const fx = await fixture(db);
+    const [location] = await db.insert(warehouse).values({ ...SCOPE, code: 'Q-WH', name: 'Quote warehouse' }).returning();
+    const [list] = await db.insert(salesPriceList).values({
+      ...SCOPE, code: 'Q-PRICE', name: 'Quote pricing', status: 'active',
+      currency: 'SGD', effectiveFrom: '2026-01-01',
+    }).returning();
+    const input = {
+      docNo: 'Q-VALID', customerId: fx.customerId, quoteDate: '2026-06-01', validUntil: '2026-06-30',
+      currency: 'SGD', warehouseId: location.id, priceListId: list.id,
+      lines: [{ productId: fx.productId, qty: '2', unitPrice: '50', taxCode: 'SR' }],
+    };
+    const quote = await createSalesQuotation(db, SCOPE, input);
+    const expired = new Date('2026-07-01T00:00:00Z');
+    await expect(db.transaction(tx => transitionQuotationWithin(tx, SCOPE, quote.id, 'issue', 1, expired)))
+      .rejects.toThrow(/expired/);
+    const revisedInput = { ...input, docNo: 'Q-VALID-R2', quoteDate: '2026-07-01', validUntil: '2026-07-31', version: 1 };
+    const revision = await db.transaction(tx => reviseSalesQuotationWithin(tx, SCOPE, quote.id, revisedInput));
+    await expect(db.transaction(tx => reviseSalesQuotationWithin(tx, SCOPE, quote.id, revisedInput)))
+      .rejects.toThrow(/changed/);
+    expect(await db.select().from(salesQuotation).where(eq(salesQuotation.id, quote.id)))
+      .toMatchObject([{ status: 'superseded', version: 2 }]);
+    const valid = new Date('2026-07-28T00:00:00Z');
+    await db.transaction(tx => transitionQuotationWithin(tx, SCOPE, revision.id, 'issue', 1, valid));
+    await expect(db.transaction(tx => transitionQuotationWithin(tx, SCOPE, revision.id, 'accept', 1, valid)))
+      .rejects.toThrow(/Reload/);
+    await db.transaction(tx => transitionQuotationWithin(tx, SCOPE, revision.id, 'accept', 2, valid));
+
+    await db.update(taxRule).set({ validTo: '2026-07-10' }).where(eq(taxRule.companyFn, SCOPE.companyFn));
+    await db.insert(taxRule).values({
+      ...SCOPE, taxCode: 'SR', taxRegime: 'GST', rate: '10.000', validFrom: '2026-07-10',
+    });
+    const converted = await db.transaction(tx => convertQuotationToOrderWithin(tx, SCOPE, revision.id,
+      { docNo: 'SO-VALID', orderDate: '2026-07-28', version: 3 }, valid));
+    expect(await db.select().from(salesOrder).where(eq(salesOrder.id, converted.orderId)))
+      .toMatchObject([{ warehouseId: location.id, priceListId: list.id, netAmount: '100.00', taxAmount: '9.00' }]);
+    expect(await db.select().from(salesOrderLine).where(eq(salesOrderLine.orderId, converted.orderId)))
+      .toMatchObject([{ unitPrice: '50.0000', taxRate: '9.000', taxFacts: { validFrom: '2024-01-01' } }]);
+    expect(await db.select().from(salesQuotation).where(eq(salesQuotation.id, revision.id)))
+      .toMatchObject([{ previousRevisionId: quote.id, revision: 2, issuedAt: valid, acceptedAt: valid, convertedAt: valid }]);
   });
 
   it('creates a mixed multi-line quotation with server-derived totals', async () => {

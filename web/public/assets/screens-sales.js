@@ -9,7 +9,7 @@ function docLineRows(lines,currency){
   const lineMoney=value=>currency?formatCurrency(value,currency):money(value);
   return lines.map((l,i)=>`<tr><td class="lineno">${i+1}</td>
     <td class="l li-name"><b>${esc(l.name)}</b><small>${esc(l.item)}</small></td>
-    <td class="tnum">${num(l.qty)} ${esc(l.uom)}</td>
+    <td class="tnum">${num(l.qty)} ${esc(pass11Uom(l.uom))}</td>
     <td class="tnum">${lineMoney(l.price)}</td>
     <td class="tnum">${l.disc?`<span style="color:var(--warn)">${l.disc}%</span>`:'—'}</td>
     <td class="tnum"><b>${lineMoney(lineExt(l))}</b></td></tr>`).join('');
@@ -48,7 +48,7 @@ async function salesDocumentOutput(button, resource, id, title, download){
           ...(isQuote?[pass11Copy('revision')+' '+record.revision, dateValue(record.quoteDate)+' → '+dateValue(record.validUntil)]:[])],
         columns:[t('appr.col.item'),t('appr.col.qty'),t('appr.col.unitprice'),t('appr.col.amount')],
         rows:lines.sort((a,b)=>a.lineNo-b.lineNo).map(line=>[
-          line.description,`${quantity.format(Number(line.qty))} ${line.uom}`,
+          line.description,`${quantity.format(Number(line.qty))} ${pass11Uom(line.uom)}`,
           amount.format(Number(line.unitPrice)),amount.format(Number(line.netAmount)),
         ]),
         totals:[
@@ -372,7 +372,7 @@ SCREENS['sales-invoice'] = async function(root, params){
   root.querySelector('[data-invoice-statement]')?.addEventListener('click',event=>{
     const button=event.currentTarget;pass11Run(button,()=>pass11Statement(d.customerId,button));
   });
-  const invoiceRecord={docNo:d.no,id:d.id,orderId:d.orderId,currency:d.currency,totalAmount:total,appliedAmount:d.paid};
+  const invoiceRecord={docNo:d.no,id:d.id,orderId:d.orderId,currency:d.currency,status:d.rawStatus,totalAmount:total,appliedAmount:d.paid};
   root.querySelector('[data-record-receipt]')?.addEventListener('click',event=>{
     pass11Run(event.currentTarget,()=>pass11Allocation({buyer:{id:d.customerId,name:d.cust},invoiceRecord,onDone:reload}));
   });

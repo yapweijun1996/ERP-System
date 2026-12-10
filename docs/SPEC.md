@@ -120,9 +120,12 @@ and [SCALABILITY.md](SCALABILITY.md).
 - **Sales:** customer & order browse; order detail with lines, tax snapshot label,
   totals, status stepper; **Confirm** on draft orders runs invariant #2; over-stock
   order (seed SO-3) must fail with a visible error and full rollback.
-- **Finance/GL:** invoice list/detail; journal viewer with balanced Dr/Cr legs;
-  chart of accounts → per-account ledger drill-down → source journal; P&L and AR
-  aging derived from `gl_entry` aggregates (must reconcile with demo transactions).
+- **Finance/GL:** invoice list/detail, balanced journals, chart of accounts and
+  source journal drill-down. P&L derives from `gl_entry`. Sales AR aging uses open
+  invoice balances, and the customer statement lists unapplied receipt and credit
+  balances to reconcile net due. Cash receipts and their reversals post balanced
+  cash and AR movements. Applying a previously posted credit changes the invoice
+  subledger without another journal.
 - **Settings:** demo data reset (drop + reseed).
 
 ### 4.2 Implemented foundation and remaining coverage

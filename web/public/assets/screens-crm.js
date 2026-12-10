@@ -648,11 +648,11 @@ async function prepareCustomerDetail(customerId){
   if(!customer) throw new Error('No customer found for the active company.');
 
   const creditProfile=creditProfiles.find(row=>row.customerId===customer.id)||null;
-  const custInvoices=invoices.filter(row=>row.customerId===customer.id&&row.status==='unpaid');
+  const custInvoices=invoices.filter(row=>row.customerId===customer.id&&pass11OpenBalance(row)>0);
   const asAt=new Date();
   let balance=0, overdue=0;
   custInvoices.forEach(row=>{
-    const amount=crmNumber(row.totalAmount);
+    const amount=pass11OpenBalance(row);
     balance+=amount;
     const due=new Date(`${dateValue(row.invoiceDate)}T00:00:00`);
     due.setDate(due.getDate()+30);

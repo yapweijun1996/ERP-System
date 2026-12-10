@@ -1,6 +1,7 @@
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { DB } from '../data/db';
 import { listCompanies } from '../data/repo';
+import { openInvoiceBalance, outstandingInvoiceAmount } from '../modules/finance/receivables';
 import { readDashboardFinanceExceptions } from '../modules/finance/dashboardExceptions';
 import {
   account, glEntry, invoice, product, salesOrder, stockLevel,
@@ -33,11 +34,11 @@ async function openOrders(db: DB, masterFn: string, companyFn: string) {
 async function openReceivables(db: DB, masterFn: string, companyFn: string) {
   const [row] = await db.select({
     count: sql<number>`count(*)::int`,
-    value: sql<number>`coalesce(sum(${invoice.totalAmount}),0)::float`,
+    value: sql<number>`coalesce(sum(${outstandingInvoiceAmount}),0)::float`,
   }).from(invoice).where(and(
     eq(invoice.masterFn, masterFn),
     eq(invoice.companyFn, companyFn),
-    eq(invoice.status, 'unpaid'),
+    openInvoiceBalance,
   ));
   return { count: row?.count ?? 0, value: row?.value ?? 0 };
 }

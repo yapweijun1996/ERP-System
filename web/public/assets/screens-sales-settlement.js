@@ -1,5 +1,6 @@
 /* Order-to-cash controls shared by Sales documents and receivables reports. */
 const PASS11_COPY={
+  unit:['unit','unit','件','個','đơn vị'],
   date:['Date','Tarikh','日期','日付','Ngày'],
   type:['Document type','Jenis dokumen','单据类型','伝票種別','Loại chứng từ'],
   number:['Document number','Nombor dokumen','单据编号','伝票番号','Số chứng từ'],
@@ -60,7 +61,9 @@ function pass11CanRead(){return routeAllowed('ar-aging');}
 function pass11CanPost(){return pass11CanRead()&&userHasAnyPermission(['finance.write','finance.customer_receipts.create']);}
 function pass11Field(label,html){return `<label class="fld"><span>${esc(label)}</span>${html}</label>`;}
 function pass11Money(value,currency){return formatCurrency(Number(value||0),currency);}
-function pass11OpenBalance(row){return Math.max(0,Number((Number(row.totalAmount)-Number(row.appliedAmount||0)).toFixed(2)));}
+function pass11Uom(unit){return unit==='unit'?pass11Copy('unit'):unit;}
+function pass11OpenBalance(row){return ['unpaid','partially_paid','posted'].includes(row.status)
+  ?Math.max(0,Number((Number(row.totalAmount)-Number(row.appliedAmount||0)).toFixed(2))):0;}
 function pass11Method(){
   return pass11Field(pass11Copy('method'),`<select name="method"><option value="bank">${esc(pass11Copy('bank'))}</option><option value="cash">${esc(pass11Copy('cash'))}</option></select>`);
 }
@@ -102,15 +105,22 @@ async function pass11Allocation({buyer,invoiceRecord,receipt,note,onDone}){
   const date=pass11Date();
   const available=receipt?Number(receipt.amount)-Number(receipt.allocatedAmount):
     note?Number(note.totalAmount)-Number(note.settledAmount):0;
-  const display=(await Promise.all(['unpaid','partially_paid'].map(status=>
-    listAllPages('sales/invoices',{customerId,status})))).flatMap(page=>page.data)
-    .filter(row=>row.currency===currency&&pass11OpenBalance(row)>0);
+  let offset=null;
+  const display=[];
+  do{
+    const page=await a.financeReports.customerStatement({customerId,offset:offset??undefined});
+    if(page.data.currency!==currency)break;
+    display.push(...page.data.items.filter(row=>row.type==='invoice').map(row=>({
+      id:row.id,docNo:row.number,outstanding:Number(row.outstanding),
+    })));
+    offset=page.meta.nextOffset;
+  }while(offset!=null);
   if(invoiceRecord?.id){
     display.sort((a,b)=>Number(b.id===invoiceRecord.id)-Number(a.id===invoiceRecord.id));
   }
   const initial=invoiceRecord?Math.min(isNew?Infinity:available,pass11OpenBalance(invoiceRecord)):0;
   const inputRows=display.map(row=>{
-    const balance=pass11OpenBalance(row);
+    const balance=row.outstanding;
     return `<label class="sales-allocation-row"><span><strong>${esc(row.docNo)}</strong>
       <small>${esc(t('sales.invoice.balance'))} · ${esc(pass11Money(balance,currency))}</small></span>
       <input type="number" inputmode="decimal" min="0" max="${balance}" step="0.01" name="invoice-${row.id}"

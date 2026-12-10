@@ -1197,6 +1197,8 @@
   "route.sales-invoices": "Invois Jualan",
   "route.sales-returns": "Pulangan Jualan / RMA",
   "route.sales-return": "Pulangan Jualan / RMA",
+  "route.new-quotation": "Sebut harga baharu",
+  "route.credit-note": "Nota kredit",
   "route.credit-notes": "Nota Kredit Pelanggan",
   "route.debit-notes": "Nota Debit Pelanggan",
   "route.so-approvals": "Kelulusan Jualan",

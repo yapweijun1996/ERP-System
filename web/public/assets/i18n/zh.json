@@ -1197,6 +1197,8 @@
   "route.sales-invoices": "销售发票",
   "route.sales-returns": "销售退货 / RMA",
   "route.sales-return": "销售退货 / RMA",
+  "route.new-quotation": "新建报价单",
+  "route.credit-note": "贷项通知单",
   "route.credit-notes": "客户贷项票据",
   "route.debit-notes": "客户借项票据",
   "route.so-approvals": "销售审批",

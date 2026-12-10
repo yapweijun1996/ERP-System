@@ -44,6 +44,11 @@ export function receivableTenant(table: { masterFn: AnyPgColumn; companyFn: AnyP
   return and(eq(table.masterFn, scope.masterFn), eq(table.companyFn, scope.companyFn));
 }
 
+export const outstandingInvoiceAmount = sql<string>`${invoice.totalAmount} - ${invoice.appliedAmount}`;
+export const openInvoiceBalance = and(
+  inArray(invoice.status, ['unpaid', 'partially_paid']), sql`${outstandingInvoiceAmount} > 0`,
+);
+
 export async function receivableCompanyWithin(exec: DB, scope: Scope) {
   const [record] = await exec.select({ currency: company.currency, timeZone: company.timeZone }).from(company).where(and(
     eq(company.masterFn, scope.masterFn), eq(company.companyFn, scope.companyFn),

@@ -1,8 +1,9 @@
-import { and, asc, eq, inArray, lte, sql } from 'drizzle-orm';
+import { and, asc, eq, lte, sql } from 'drizzle-orm';
 import Decimal from 'decimal.js';
 import type { DB } from '../../data/db';
 import { withTenantTransaction } from '../../data/tenantTransaction';
 import { company, customer, customerReceipt, invoice, salesCreditNote } from '../../data/schema';
+import { openInvoiceBalance, outstandingInvoiceAmount } from './receivables';
 
 const DUE_DAYS = 30;
 const DEFAULT_LIMIT = 50;
@@ -108,12 +109,6 @@ function isoDate(now: Date, timeZone: string): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone,
     year: 'numeric', month: '2-digit', day: '2-digit',
   }).format(now);
-}
-
-function addUtcDays(value: string, days: number): Date {
-  const date = new Date(`${value}T00:00:00.000Z`);
-  date.setUTCDate(date.getUTCDate() + days);
-  return date;
 }
 
 function decimal(value: unknown): Decimal {
@@ -230,20 +225,23 @@ export async function buildArAgingReport(
       throw new ArAgingError('customer_not_found', 'Customer was not found in the active company.');
     }
     const customerById = new Map(customers.map((row) => [row.id, row]));
-    const invoices = await tx.select({
+    const age = sql<number>`${asOf}::date - (${invoice.invoiceDate} + ${DUE_DAYS}::integer)`;
+    const grouped = await tx.select({
       customerId: invoice.customerId,
-      invoiceDate: invoice.invoiceDate,
-      currency: invoice.currency,
-      balance: sql<string>`${invoice.totalAmount} - ${invoice.appliedAmount}`,
+      currency: sql<string>`upper(${invoice.currency})`,
+      notDue: sql<string>`sum(${outstandingInvoiceAmount}) filter (where ${age} <= 0)`,
+      days1To30: sql<string>`sum(${outstandingInvoiceAmount}) filter (where ${age} between 1 and 30)`,
+      days31To60: sql<string>`sum(${outstandingInvoiceAmount}) filter (where ${age} between 31 and 60)`,
+      days61To90: sql<string>`sum(${outstandingInvoiceAmount}) filter (where ${age} between 61 and 90)`,
+      days90Plus: sql<string>`sum(${outstandingInvoiceAmount}) filter (where ${age} > 90)`,
     }).from(invoice).where(and(
       eq(invoice.masterFn, scope.masterFn),
       eq(invoice.companyFn, scope.companyFn),
-      inArray(invoice.status, ['unpaid', 'partially_paid']),
-      sql`${invoice.totalAmount} > ${invoice.appliedAmount}`,
+      openInvoiceBalance,
       lte(invoice.invoiceDate, asOf),
       ...(input.customerId ? [eq(invoice.customerId, input.customerId)] : []),
-    ));
-    const unsupportedCurrencies = [...new Set(invoices
+    )).groupBy(invoice.customerId, sql`upper(${invoice.currency})`);
+    const unsupportedCurrencies = [...new Set(grouped
       .map((row) => row.currency.toUpperCase())
       .filter((currencyCode) => currencyCode !== companyRow.currency.toUpperCase()))].sort();
     if (unsupportedCurrencies.length) {
@@ -254,29 +252,20 @@ export async function buildArAgingReport(
       );
     }
 
-    const amountsByCustomer = new Map<number, ReturnType<typeof emptyAmounts>>();
-    const asOfDate = new Date(`${asOf}T00:00:00.000Z`);
-    for (const invoiceRow of invoices) {
-      if (!customerById.has(invoiceRow.customerId)) continue;
-      const amounts = amountsByCustomer.get(invoiceRow.customerId) ?? emptyAmounts();
-      const dueDate = addUtcDays(invoiceRow.invoiceDate, DUE_DAYS);
-      const age = Math.floor((asOfDate.getTime() - dueDate.getTime()) / 86_400_000);
-      const amount = decimal(invoiceRow.balance);
-      if (age <= 0) amounts.notDue = amounts.notDue.plus(amount);
-      else if (age <= 30) amounts.days1To30 = amounts.days1To30.plus(amount);
-      else if (age <= 60) amounts.days31To60 = amounts.days31To60.plus(amount);
-      else if (age <= 90) amounts.days61To90 = amounts.days61To90.plus(amount);
-      else amounts.days90Plus = amounts.days90Plus.plus(amount);
-      amountsByCustomer.set(invoiceRow.customerId, amounts);
-    }
-
-    const allRows = [...amountsByCustomer.entries()].map(([customerId, amounts]) => {
-      const customerRow = customerById.get(customerId)!;
-      return asRow({
-        customerId,
+    const allRows = grouped.flatMap(row => {
+      const customerRow = customerById.get(row.customerId);
+      if (!customerRow) return [];
+      return [asRow({
+        customerId: customerRow.id,
         customerCode: customerRow.code,
         customerName: customerRow.name,
-      }, amounts);
+      }, {
+        notDue: decimal(row.notDue),
+        days1To30: decimal(row.days1To30),
+        days31To60: decimal(row.days31To60),
+        days61To90: decimal(row.days61To90),
+        days90Plus: decimal(row.days90Plus),
+      })];
     }).sort((left, right) =>
       decimal(right.overdue).comparedTo(left.overdue)
       || decimal(right.total).comparedTo(left.total)

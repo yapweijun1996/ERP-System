@@ -182,8 +182,8 @@ registerSalesTransactionList({
   prepare:prepareCanonicalSalesData,
   sub:'Customer billing posted to Accounts Receivable. Track payment status and outstanding balance; raise credit notes against any invoice.',
   rows:()=>DB.salesInvoices, rowId:i=>i.no,
-  chips:[['all','All'],['unpaid','Unpaid'],['overdue','Overdue'],['paid','Paid'],['draft','Draft']],
-  filterFn:(i,f)=>f==='unpaid'?i.isOutstanding:f==='overdue'?i.isOverdue:f==='paid'?i.status==='Paid':i.status==='Draft',
+  chips:[['all','All'],['unpaid','Unpaid'],['overdue','Overdue'],['partial',()=>ts('Partially Paid')],['paid','Paid'],['draft','Draft']],
+  filterFn:(i,f)=>f==='unpaid'?i.isOutstanding:f==='overdue'?i.isOverdue:f==='partial'?i.rawStatus==='partially_paid':f==='paid'?i.status==='Paid':i.status==='Draft',
   kpis:(r)=>[
     {label:()=>t('ar.outstanding'), val:money0(r.filter(i=>i.isOutstanding).reduce((a,i)=>a+i.balance,0)), f:'unpaid'},
     {label:'Overdue', val:money0(r.filter(i=>i.isOverdue).reduce((a,i)=>a+i.balance,0)), neg:true, f:'overdue'},
@@ -197,7 +197,7 @@ registerSalesTransactionList({
     {label:'From order', align:'l', w:'minmax(104px,1fr)', render:i=>`<span class="mono" style="font-size:12px">${esc(i.so)}</span>`},
     {label:'Total', align:'r', sortable:true, w:'minmax(104px,0.9fr)', render:i=>`<b class="tnum">${money(i.total)}</b>`},
     {label:'Balance', align:'r', w:'minmax(100px,0.9fr)', render:i=>{const b=i.balance;return `<b class="tnum" style="color:${b>0?(i.isOverdue?'var(--danger)':'var(--fg)'):'var(--ok)'}">${b>0?money(b):'—'}</b>`;}},
-    {label:'Status', align:'l', cls:'cap-cell', w:'minmax(120px,1.1fr)', render:i=>cap(i.status,INV_TONE[i.status])},
+    {label:'Status', align:'l', cls:'cap-cell', w:'minmax(120px,1.1fr)', render:i=>cap(ts(i.status),i.status==='Partially Paid'?'info':INV_TONE[i.status])},
     {label:'', align:'c', w:'52px', render:()=>transactionRowMenuButton()},
   ],
   rowMenu:(i)=>[

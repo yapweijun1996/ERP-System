@@ -140,7 +140,7 @@
       return `<option value="${line.id}" data-delivery="${delivery.id}" data-invoice="${delivery.invoiceId}" data-warehouse="${line.warehouseId}">
         ${esc(delivery.docNo||'')} · ${esc(invoice.docNo||'')} · ${esc(product.sku||'')} · ${esc(product.name||'')}</option>`;
     }).join('');
-    appModal({icon:'refresh',title:s('newReturn'),width:620,mobileMode:'sheet',body:
+    appModal({icon:'refresh',title:s('newReturn'),width:620,mobileMode:'sheet',className:'sales-settlement-modal',body:
       `<div class="fldrow c2"><div class="fld"><span>${esc(s('returnNo'))}</span><input id="returnNo" value="${esc(seq('RMA'))}"></div>
       <div class="fld"><span>${esc(s('date'))}</span><input id="returnDate" type="date" value="${today()}"></div></div>
       <div class="fld"><span>${esc(s('items'))}</span><select id="returnSourceLine">${options}</select></div>
@@ -320,7 +320,7 @@
       <div class="dm"><small>${esc(s('tax'))}</small><b>${value(credit.taxAmount)}</b></div>
       <div class="dm"><small>${esc(s('total'))}</small><b>${value(credit.totalAmount)}</b></div></div></div>
       <div class="doclayout"><div class="docmain">
-        <div class="panel"><div class="panel-h"><h3>${esc(s('items'))}</h3></div><div class="tablewrap">
+        <div class="panel"><div class="panel-h"><h3>${esc(t('appr.col.item'))}</h3></div><div class="tablewrap">
           <table class="lines"><thead><tr><th class="lineno">#</th><th class="l">${esc(s('product'))}</th>
           <th>${esc(s('qty'))}</th><th>${esc(s('net'))}</th><th>${esc(s('tax'))}</th></tr></thead><tbody>${rows}</tbody></table>
         </div></div>

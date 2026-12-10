@@ -1,8 +1,9 @@
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import Decimal from 'decimal.js';
 import type { DB } from '../../data/db';
 import type { Scope } from '../../data/repo';
 import { company, customer, invoice, salesCreditProfile } from '../../data/schema';
+import { openInvoiceBalance, outstandingInvoiceAmount } from '../finance/receivables';
 
 export class SalesCreditError extends Error {
   constructor(message: string) {
@@ -125,12 +126,12 @@ export async function assertCustomerCreditWithin(
     throw new SalesCreditError(`Customer is on credit hold: ${profile.holdReason || 'No reason'}.`);
   }
   const [row] = await exec.select({
-    exposure: sql<string>`coalesce(sum(${invoice.totalAmount} - ${invoice.appliedAmount}), 0)`,
+    exposure: sql<string>`coalesce(sum(${outstandingInvoiceAmount}), 0)`,
   }).from(invoice).where(and(
     eq(invoice.masterFn, scope.masterFn),
     eq(invoice.companyFn, scope.companyFn),
     eq(invoice.customerId, customerId),
-    inArray(invoice.status, ['unpaid', 'partially_paid']),
+    openInvoiceBalance,
     eq(invoice.currency, currency),
   ));
   const current = new Decimal(row?.exposure ?? 0);

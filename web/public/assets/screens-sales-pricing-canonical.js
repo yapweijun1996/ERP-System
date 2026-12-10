@@ -163,12 +163,16 @@
     };
     const d=pack(packs),a=adapter(),pages=await Promise.all([a.list('sales/credit-profiles',{limit:100}),a.list('sales/customers',{limit:100}),a.list('sales/invoices',{limit:100})]);
     const profiles=pages[0].data||[],customers=pages[1].data||[],invoices=pages[2].data||[],customerMap=byId(customers),profileCustomers=new Set(profiles.map(r=>Number(r.customerId))),exposure=new Map();
-    invoices.filter(i=>i.status==='unpaid').forEach(i=>exposure.set(Number(i.customerId),(exposure.get(Number(i.customerId))||0)+Number(i.totalAmount)));
+    const exposureKey=row=>`${Number(row.customerId)}:${row.currency}`;
+    invoices.forEach(row=>{
+      const key=exposureKey(row);
+      exposure.set(key,(exposure.get(key)||0)+pass11OpenBalance(row));
+    });
     const columns=[
       {label:d.customer,render:r=>{const c=customerMap.get(Number(r.customerId))||{};return `<div class="cellsub"><b>${esc(c.name||'—')}</b><small class="mono">${esc(c.code||'')}</small></div>`;}},
-      {label:d.limit,align:'r',render:r=>esc(money(r.creditLimit,r.currency))},{label:d.exposure,align:'r',render:r=>esc(money(exposure.get(Number(r.customerId))||0,r.currency))},
-      {label:d.available,align:'r',render:r=>esc(money(Number(r.creditLimit)-(exposure.get(Number(r.customerId))||0),r.currency))},
-      {label:d.util,align:'r',render:r=>`${Math.round((exposure.get(Number(r.customerId))||0)/Math.max(Number(r.creditLimit),1)*100)}%`},
+      {label:d.limit,align:'r',render:r=>esc(money(r.creditLimit,r.currency))},{label:d.exposure,align:'r',render:r=>esc(money(exposure.get(exposureKey(r))||0,r.currency))},
+      {label:d.available,align:'r',render:r=>esc(money(Number(r.creditLimit)-(exposure.get(exposureKey(r))||0),r.currency))},
+      {label:d.util,align:'r',render:r=>`${Math.round((exposure.get(exposureKey(r))||0)/Math.max(Number(r.creditLimit),1)*100)}%`},
       {label:d.status,render:r=>cap(r.status==='held'?d.held:d.open,r.status==='held'?'danger':'ok')},
       {label:'',align:'r',render:r=>`<span class="rowact">${r.status==='held'?btn(d.release,{icon:'unlock',cls:'primary',attrs:`data-credit-release="${r.id}"`}):btn(d.hold,{icon:'lock',cls:'soft',attrs:`data-credit-hold="${r.id}"`})}</span>`},
     ];

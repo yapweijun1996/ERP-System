@@ -17,6 +17,7 @@ import {
   salesQuotation,
   salesReturn,
 } from '../../data/schema';
+import { openInvoiceBalance, outstandingInvoiceAmount } from '../finance/receivables';
 
 export interface SalesAnalyticsPageInput {
   cursor?: number;
@@ -108,24 +109,24 @@ export async function listSalesAnalyticsWithin(
   ] = await Promise.all([
     exec.select({ count: count(), net: sum(invoice.netAmount), total: sum(invoice.totalAmount) })
       .from(invoice).where(and(invoiceTenant, ne(invoice.status, 'cancelled'))),
-    exec.select({ count: count(), total: sum(invoice.totalAmount) })
-      .from(invoice).where(and(invoiceTenant, eq(invoice.status, 'unpaid'))),
+    exec.select({ count: count(), total: sum(outstandingInvoiceAmount) })
+      .from(invoice).where(and(invoiceTenant, openInvoiceBalance)),
     exec.select({ count: count(), net: sum(salesCreditNote.netAmount), total: sum(salesCreditNote.totalAmount) })
       .from(salesCreditNote).where(and(creditTenant, eq(salesCreditNote.status, 'posted'))),
     exec.select({ count: count(), net: sum(salesDebitNote.netAmount), total: sum(salesDebitNote.totalAmount) })
       .from(salesDebitNote).where(and(debitTenant, eq(salesDebitNote.status, 'posted'))),
-    exec.select({ total: sum(salesCreditNote.totalAmount) }).from(salesCreditNote)
+    exec.select({ total: sum(sql`${salesCreditNote.totalAmount} - ${salesCreditNote.settledAmount}`) }).from(salesCreditNote)
       .innerJoin(invoice, and(
         eq(invoice.id, salesCreditNote.invoiceId),
         eq(invoice.masterFn, salesCreditNote.masterFn),
         eq(invoice.companyFn, salesCreditNote.companyFn),
-      )).where(and(creditTenant, eq(salesCreditNote.status, 'posted'), eq(invoice.status, 'unpaid'))),
+      )).where(and(creditTenant, eq(salesCreditNote.status, 'posted'), openInvoiceBalance)),
     exec.select({ total: sum(salesDebitNote.totalAmount) }).from(salesDebitNote)
       .innerJoin(invoice, and(
         eq(invoice.id, salesDebitNote.invoiceId),
         eq(invoice.masterFn, salesDebitNote.masterFn),
         eq(invoice.companyFn, salesDebitNote.companyFn),
-      )).where(and(debitTenant, eq(salesDebitNote.status, 'posted'), eq(invoice.status, 'unpaid'))),
+      )).where(and(debitTenant, eq(salesDebitNote.status, 'posted'), openInvoiceBalance)),
     exec.select({ count: count(), value: sum(salesOrder.totalAmount) }).from(salesOrder)
       .where(and(orderTenant, eq(salesOrder.status, 'pending_approval'))),
     exec.select({ count: count(), value: sum(salesOrder.totalAmount) }).from(salesOrder)

@@ -2,6 +2,7 @@ import { and, eq, sql } from 'drizzle-orm';
 import type { DB } from '../../data/db';
 import type { Scope } from '../../data/repo';
 import { glEntry, invoice } from '../../data/schema';
+import { openInvoiceBalance, outstandingInvoiceAmount } from './receivables';
 
 export async function readDashboardFinanceExceptions(
   db: DB,
@@ -21,11 +22,11 @@ export async function readDashboardFinanceExceptions(
     .limit(1);
   // Sales invoices use a 30-day due date in the receivables register.
   const [receivables] = await db.select({
-    amount: sql<number>`coalesce(sum(${invoice.totalAmount}), 0)::float`,
+    amount: sql<number>`coalesce(sum(${outstandingInvoiceAmount}), 0)::float`,
   }).from(invoice).where(and(
     eq(invoice.masterFn, scope.masterFn),
     eq(invoice.companyFn, scope.companyFn),
-    eq(invoice.status, 'unpaid'),
+    openInvoiceBalance,
     sql`${invoice.invoiceDate} + 30 < (${asOf.toISOString()}::timestamptz at time zone ${timeZone})::date`,
   ));
   return {
