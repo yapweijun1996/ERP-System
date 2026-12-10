@@ -37,14 +37,21 @@ SCREENS['stock-counts']=async function(root,params={}){
     try{
       const {data:[policy]}=await adapter.list('inventory/valuation-summary');
       if(!button.isConnected) return;
-      MasterDataEditor.open({
+      const editor=MasterDataEditor.open({
         title:t('inv.count.policy'),icon:'settings',description:t('inv.count.policyHelp'),
         fields:[{key:'threshold',label:`${t('inv.count.threshold')} (${DB.company.currency})`,attributes:'inputmode="decimal"'}],
         values:{threshold:policy?.stockCountApprovalThreshold},
-        onSave:values=>adapter.action('inventory/valuation-summary',1,'set-stock-count-threshold',{
-          threshold:values.threshold||null,
-        },crypto.randomUUID()),
-        errorMessage:t('inv.count.policyError'),
+        saveLabel:t('platform.action.save'),
+        onSave:async values=>{
+          try{
+            return await adapter.action('inventory/valuation-summary',1,'set-stock-count-threshold',{
+              threshold:values.threshold||null,
+            },crypto.randomUUID());
+          }catch{
+            editor.showErrors({},t('inv.count.policyError'));
+            return false;
+          }
+        },
       });
     }catch{
       if(button.isConnected) toast(t('inv.count.policyError'),'danger');
