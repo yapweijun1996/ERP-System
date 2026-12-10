@@ -1931,18 +1931,19 @@ table.lines tfoot td{border-top:2px solid var(--border);border-bottom:none;paddi
 }
 [data-action-busy]>svg,[data-action-busy]>span{display:none;}
 .btn[data-action-busy]::after{content:attr(data-action-busy);}
-.dt-c.r{font-variant-numeric:tabular-nums;}
+.dt-c.r,.financial-cell.r{font-variant-numeric:tabular-nums;}
+:is(.j-debit,.j-credit) {text-align:right;font-variant-numeric:tabular-nums;}
 
 @media (max-width:760px){
-  :is([data-module-shell="inventory"],[data-module-shell="purchasing"],[data-workflow-controls]) :is(
+  :is([data-module-shell="inventory"],[data-module-shell="purchasing"],[data-module-shell="finance"],[data-module-shell="sales"],[data-workflow-controls]) :is(
     button:not([data-rowcheck]),select,input:not([type="checkbox"]):not([type="radio"]),textarea
   ),.modal :is(select,input:not([type="checkbox"]):not([type="radio"]),textarea),.somenu .menu-item{
     min-height:44px;
   }
-  :is([data-module-shell="inventory"],[data-module-shell="purchasing"],[data-workflow-controls]) button{
+  :is([data-module-shell="inventory"],[data-module-shell="purchasing"],[data-module-shell="finance"],[data-module-shell="sales"],[data-workflow-controls]) button{
     min-width:44px;
   }
-  :is([data-module-shell="inventory"],[data-module-shell="purchasing"],[data-workflow-controls],.modal) label:has(input[type="checkbox"]){
+  :is([data-module-shell="inventory"],[data-module-shell="purchasing"],[data-module-shell="finance"],[data-module-shell="sales"],[data-workflow-controls],.modal) label:has(input[type="checkbox"]){
     min-height:44px;
   }
 }

@@ -99,20 +99,20 @@
       const suggestedSku=`ITEM-${Date.now().toString(36).slice(-6).toUpperCase()}`;
       const categories=['Components','Raw Materials','Finished Goods','Consumables','Packaging'];
       const uoms=['unit','ea','set','box','kg','g','m','cm','L','sheet','pair'];
-      appModal({icon:'box',title:s('newProduct'),width:'min(620px, calc(100vw - 24px))',body:`<p class="h1sub" style="margin:0 0 16px">${esc(s('newItemHint'))}</p><div class="fldrow c2"><label class="fld"><span>${esc(s('sku'))} <span class="req">*</span></span><input data-so-product-sku maxlength="80" autocomplete="off" value="${esc(suggestedSku)}" style="text-transform:uppercase"></label><label class="fld"><span>${esc(s('itemName'))} <span class="req">*</span></span><input data-so-product-name maxlength="200" autocomplete="off" autofocus></label><label class="fld"><span>${esc(s('category'))}</span><select data-so-product-category>${categories.map(value=>`<option value="${esc(value)}">${esc(value)}</option>`).join('')}</select></label><label class="fld"><span>${esc(s('baseUom'))}</span><select data-so-product-uom>${uoms.map(value=>`<option value="${esc(value)}">${esc(value)}</option>`).join('')}</select></label></div><div class="risk danger" data-so-product-error role="alert" aria-live="polite" hidden></div>`,actions:btn(s('cancel'),{cls:'soft',attrs:'data-so-product-cancel'})+btn(s('createAndAdd'),{icon:'plus',cls:'primary',attrs:'data-so-product-create'})});
+      appModal({icon:'box',title:s('newProduct'),mobileMode:'sheet',width:'min(620px, calc(100vw - 24px))',body:`<p class="h1sub" style="margin:0 0 16px">${esc(s('newItemHint'))}</p><div class="fldrow c2"><label class="fld"><span>${esc(s('sku'))} <span class="req">*</span></span><input data-so-product-sku maxlength="80" autocomplete="off" value="${esc(suggestedSku)}" style="text-transform:uppercase"></label><label class="fld"><span>${esc(s('itemName'))} <span class="req">*</span></span><input data-so-product-name maxlength="200" autocomplete="off" autofocus></label><label class="fld"><span>${esc(s('category'))}</span><select data-so-product-category>${categories.map(value=>`<option value="${esc(value)}">${esc(value)}</option>`).join('')}</select></label><label class="fld"><span>${esc(s('baseUom'))}</span><select data-so-product-uom>${uoms.map(value=>`<option value="${esc(value)}">${esc(value)}</option>`).join('')}</select></label></div><div class="risk danger" data-so-product-error role="alert" aria-live="polite" hidden></div>`,actions:btn(s('cancel'),{cls:'soft',attrs:'data-so-product-cancel'})+btn(s('createAndAdd'),{icon:'plus',cls:'primary',attrs:'data-so-product-create'})});
       const modal=document.querySelector('#modalEl'),skuInput=modal?.querySelector('[data-so-product-sku]'),nameInput=modal?.querySelector('[data-so-product-name]'),errorBox=modal?.querySelector('[data-so-product-error]');
       modal?.querySelector('[data-so-product-cancel]')?.addEventListener('click',closeModal);
       skuInput?.addEventListener('input',()=>{skuInput.value=skuInput.value.toUpperCase();});
       modal?.querySelector('[data-so-product-create]')?.addEventListener('click',async event=>{
         const button=event.currentTarget,sku=skuInput?.value.trim().toUpperCase()||'',name=nameInput?.value.trim()||'';
         if(!sku||!name){if(errorBox){errorBox.textContent=s('itemRequired');errorBox.hidden=false;}(!sku?skuInput:nameInput)?.focus();return;}
-        button.disabled=true;const original=button.innerHTML;button.textContent=s('creating');
+        setActionBusy(button,true);
         try{
           const category=modal.querySelector('[data-so-product-category]').value,uom=modal.querySelector('[data-so-product-uom]').value;
           const result=await adapter().create('inventory/products',{sku,name,category,uom,standardCost:'0',reorderPoint:'0',reorderQty:'0'},`sales-order-product-${sku}`);
           const created={id:Number(result.data.id),sku,name,category,uom,standardCost:'0',reorderPoint:'0',reorderQty:'0'};
           data.products.push(created);productById.set(created.id,created);closeModal();appendStockLine(created.id);toast(s('itemCreated'),'ok');
-        }catch(error){button.disabled=false;button.innerHTML=original;if(errorBox){errorBox.textContent=error&&error.message||s('createFailed');errorBox.hidden=false;}toast(error&&error.message||s('createFailed'),'danger');}
+        }catch(error){setActionBusy(button,false);if(errorBox){errorBox.textContent=error&&error.message||s('createFailed');errorBox.hidden=false;}toast(error&&error.message||s('createFailed'),'danger');}
       });
       setTimeout(()=>nameInput?.focus(),80);
     }
@@ -137,11 +137,11 @@
       const reason=root.querySelector('#canonicalSoReason').value.trim();
       const invalid=state.lines.find(line=>line.lineType!=='stock'&&line.lineType!=='non_stock'||line.lineType==='stock'&&(!Number(line.productId)||!productById.has(Number(line.productId)))||!String(line.description||'').trim()||!String(line.uom||'').trim()||Number(line.qty)<=0||Number(line.unitPrice)<0||!String(line.taxCode||'').trim());
       if(!docNo||!reason||invalid){toast(s('lineRequired'),'warn');return;}
-      button.disabled=true;button.textContent=s('creating');
+      setActionBusy(button,true);
       try{
         await adapter().create('sales/orders',{docNo,customerId:Number(root.querySelector('#canonicalSoCustomer').value),warehouseId:Number(root.querySelector('#canonicalSoWarehouse').value)||null,orderDate:root.querySelector('#canonicalSoDate').value,currency:root.querySelector('#canonicalSoCurrency').value.trim().toUpperCase(),approvalReason:reason,lines:state.lines.map(line=>({lineType:line.lineType,productId:line.lineType==='stock'?Number(line.productId):null,description:String(line.description).trim(),uom:String(line.uom).trim(),qty:String(line.qty),unitPrice:String(line.unitPrice),taxCode:line.taxCode}))},state.idempotencyKey);
         toast(s('created'),'ok');navigate('so-approvals');
-      }catch(error){button.disabled=false;button.innerHTML=`${ic('flow')}<span>${esc(s('submit'))}</span>`;toast(error&&error.message||'Create failed','danger');}
+      }catch(error){setActionBusy(button,false);toast(translateApiError(error,s('createFailed')),'danger');}
     });
   };
 
@@ -160,9 +160,9 @@
 
   function openDecision(request,decision,onSuccess){
     const s=copy(),approve=decision==='approve';
-    appModal({icon:approve?'checkc':'x',title:s(approve?'approveTitle':'rejectTitle'),width:560,body:`<p style="color:var(--muted);font-size:13.5px;margin-top:0">${esc(s(approve?'approvePrompt':'rejectPrompt'))}</p><div class="fld"><span>${esc(s('note'))}</span><textarea id="salesApprovalNote" maxlength="1000" placeholder="${esc(s('notePlaceholder'))}"></textarea></div>`,actions:btn(s('cancel'),{cls:'soft',attrs:'data-sales-decision-cancel'})+btn(s('confirm'),{icon:approve?'check':'x',cls:approve?'primary':'danger',attrs:'data-sales-decision-confirm'})});
+    appModal({icon:approve?'checkc':'x',title:s(approve?'approveTitle':'rejectTitle'),width:520,mobileMode:'sheet',body:`<p style="color:var(--muted);font-size:13.5px;margin-top:0">${esc(s(approve?'approvePrompt':'rejectPrompt'))}</p><div class="fld"><span>${esc(s('note'))}</span><textarea id="salesApprovalNote" maxlength="1000" placeholder="${esc(s('notePlaceholder'))}"></textarea></div>`,actions:btn(s('cancel'),{cls:'soft',attrs:'data-sales-decision-cancel'})+btn(s('confirm'),{icon:approve?'check':'x',cls:approve?'primary':'danger',attrs:'data-sales-decision-confirm'})});
     document.querySelector('[data-sales-decision-cancel]')?.addEventListener('click',closeModal);
-    document.querySelector('[data-sales-decision-confirm]')?.addEventListener('click',async event=>{const button=event.currentTarget,note=document.querySelector('#salesApprovalNote').value.trim();if(!note){toast(s('notePlaceholder'),'warn');return;}button.disabled=true;try{await adapter().action('sales/orders',request.order.id,decision,{note},`sales-order-approval-${request.id}-v${request.version}-${decision}`);closeModal();toast(s(approve?'approvedDone':'rejectedDone'),'ok');onSuccess();}catch(error){button.disabled=false;toast(error&&error.message||'Decision failed','danger');}});
+    document.querySelector('[data-sales-decision-confirm]')?.addEventListener('click',async event=>{const button=event.currentTarget,note=document.querySelector('#salesApprovalNote').value.trim();if(!note){toast(s('notePlaceholder'),'warn');return;}setActionBusy(button,true);try{await adapter().action('sales/orders',request.order.id,decision,{note},`sales-order-approval-${request.id}-v${request.version}-${decision}`);closeModal();toast(s(approve?'approvedDone':'rejectedDone'),'ok');onSuccess();}catch(error){setActionBusy(button,false);toast(translateApiError(error,t('common.operationFailed')),'danger');}});
   }
 
   function openReview(request,onSuccess=()=>navigate('so-approvals')){

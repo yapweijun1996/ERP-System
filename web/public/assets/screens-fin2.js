@@ -202,7 +202,7 @@ SCREENS['gl'] = async function(root){
       enabled:hasLedger,
       run:a=>navigate('account-ledger',{code:a.code}),
     },
-    empty:{icon:'book',title:'No ledger accounts'},
+    empty:{icon:'book',title:t('gl.empty')},
   });
 };
 
@@ -458,15 +458,15 @@ SCREENS['bank-rec'] = async function(root,params){
   function openImport(){
     if(!base.accounts.length){toast(copy.noAccounts,'danger');return;}
     const today=new Date().toISOString().slice(0,10),month=today.slice(0,7),start=month+'-01';
-    appModal({icon:'upload',title:copy.import,wide:true,body:`<div class="fldrow c3"><div class="fld"><span>${esc(copy.number)} <span class="req">*</span></span><input data-bank-number value="BS-${today.replaceAll('-','')}"></div><div class="fld"><span>${esc(copy.account)} <span class="req">*</span></span><select data-bank-account>${base.accounts.map(a=>`<option value="${a.id}">${esc(a.code)} · ${esc(a.name)}</option>`).join('')}</select></div><div class="fld"><span>${esc(copy.status)}</span><input value="${esc(copy.draft)}" disabled></div></div><div class="fldrow c2" style="margin-top:12px"><div class="fld"><span>${esc(copy.start)}</span><input type="date" data-bank-start value="${start}"></div><div class="fld"><span>${esc(copy.end)}</span><input type="date" data-bank-end value="${today}"></div></div><div class="fldrow c2" style="margin-top:12px"><div class="fld"><span>${esc(copy.opening)}</span><input inputmode="decimal" data-bank-opening value="0.00"></div><div class="fld"><span>${esc(copy.closing)}</span><input inputmode="decimal" data-bank-closing value="0.00"></div></div><div class="fld" style="margin-top:12px"><span>${esc(copy.csv)} <span class="req">*</span></span><textarea data-bank-csv rows="7" placeholder="${esc(copy.csvExample)}"></textarea><small>${esc(copy.csvHint)}</small></div>`,actions:`${btn(copy.cancel,{cls:'soft',attrs:'data-bank-import-cancel'})}${btn(copy.importNow,{icon:'upload',cls:'primary',attrs:'data-bank-import-confirm'})}`});
+    appModal({icon:'upload',title:copy.import,width:700,mobileMode:'sheet',body:`<div class="fldrow c3"><div class="fld"><span>${esc(copy.number)} <span class="req">*</span></span><input data-bank-number value="BS-${today.replaceAll('-','')}"></div><div class="fld"><span>${esc(copy.account)} <span class="req">*</span></span><select data-bank-account>${base.accounts.map(a=>`<option value="${a.id}">${esc(a.code)} · ${esc(a.name)}</option>`).join('')}</select></div><div class="fld"><span>${esc(copy.status)}</span><input value="${esc(copy.draft)}" disabled></div></div><div class="fldrow c2" style="margin-top:12px"><div class="fld"><span>${esc(copy.start)}</span><input type="date" data-bank-start value="${start}"></div><div class="fld"><span>${esc(copy.end)}</span><input type="date" data-bank-end value="${today}"></div></div><div class="fldrow c2" style="margin-top:12px"><div class="fld"><span>${esc(copy.opening)}</span><input inputmode="decimal" data-bank-opening value="0.00"></div><div class="fld"><span>${esc(copy.closing)}</span><input inputmode="decimal" data-bank-closing value="0.00"></div></div><div class="fld" style="margin-top:12px"><span>${esc(copy.csv)} <span class="req">*</span></span><textarea data-bank-csv rows="7" placeholder="${esc(copy.csvExample)}"></textarea><small>${esc(copy.csvHint)}</small></div>`,actions:`${btn(copy.cancel,{cls:'soft',attrs:'data-bank-import-cancel'})}${btn(copy.importNow,{icon:'upload',cls:'primary',attrs:'data-bank-import-confirm'})}`});
     document.querySelector('[data-bank-import-cancel]')?.addEventListener('click',closeModal);
     document.querySelector('[data-bank-import-confirm]')?.addEventListener('click',async event=>{
       const button=event.currentTarget,statementNo=document.querySelector('[data-bank-number]')?.value.trim(),bankAccountId=Number(document.querySelector('[data-bank-account]')?.value),periodStart=document.querySelector('[data-bank-start]')?.value,periodEnd=document.querySelector('[data-bank-end]')?.value,openingBalance=document.querySelector('[data-bank-opening]')?.value.trim(),closingBalance=document.querySelector('[data-bank-closing]')?.value.trim(),csv=document.querySelector('[data-bank-csv]')?.value.trim();
       if(!statementNo||!bankAccountId||!periodStart||!periodEnd||!openingBalance||!closingBalance||!csv){toast(copy.required,'danger');return;}
       const lines=csv.split(/\r?\n/).map(row=>bankCsvCells(row)).map(cells=>({transactionDate:cells[0],reference:cells[1]||null,description:cells[2],amount:cells[3]}));
       if(lines.some(line=>!/^\d{4}-\d{2}-\d{2}$/.test(line.transactionDate||'')||!line.description||bankCents(line.amount)===null||bankCents(line.amount)===0n)){toast(copy.invalidCsv,'danger');return;}
-      button.disabled=true;button.querySelector('span')&&(button.querySelector('span').textContent=copy.importing);
-      try{const response=await window.ErpSystemData.create('finance/bank-statements',{statementNo,bankAccountId,currency:(DB.company&&DB.company.currency)||'SGD',periodStart,periodEnd,openingBalance,closingBalance,lines});closeModal();toast(copy.imported,'ok');navigate('bank-rec',{statementId:response.data.id});}catch(error){toast((error&&error.message)||copy.error,'danger');button.disabled=false;button.querySelector('span')&&(button.querySelector('span').textContent=copy.importNow);}
+      setActionBusy(button,true);
+      try{const response=await window.ErpSystemData.create('finance/bank-statements',{statementNo,bankAccountId,currency:(DB.company&&DB.company.currency)||'SGD',periodStart,periodEnd,openingBalance,closingBalance,lines});closeModal();toast(copy.imported,'ok');navigate('bank-rec',{statementId:response.data.id});}catch(error){toast((error&&error.message)||copy.error,'danger');setActionBusy(button,false);}
     });
   }
   function render(){
@@ -480,9 +480,9 @@ SCREENS['bank-rec'] = async function(root,params){
     root.querySelector('[data-bank-import]')?.addEventListener('click',openImport);
     root.querySelector('[data-bank-statement-select]')?.addEventListener('change',event=>navigate('bank-rec',{statementId:Number(event.target.value)}));
     root.querySelectorAll('[data-bank-post-first]').forEach(button=>button.addEventListener('click',()=>navigate('new-journal-entry')));
-    root.querySelectorAll('[data-bank-match]').forEach(button=>button.addEventListener('click',async()=>{const lineId=Number(button.dataset.bankMatch),selectEl=root.querySelector(`[data-bank-candidate="${lineId}"]`),glEntryId=Number(selectEl&&selectEl.value);if(!glEntryId){toast(copy.candidate,'warn');return;}button.disabled=true;try{await window.ErpSystemData.action('finance/bank-statement-lines',lineId,'match',{glEntryId},`bank-match-${lineId}-${glEntryId}`);toast(copy.matchedMsg,'ok');navigate('bank-rec',{statementId:selected.id});}catch(error){toast((error&&error.message)||copy.error,'danger');button.disabled=false;}}));
-    root.querySelectorAll('[data-bank-unmatch]').forEach(button=>button.addEventListener('click',async()=>{const lineId=Number(button.dataset.bankUnmatch);button.disabled=true;try{await window.ErpSystemData.action('finance/bank-statement-lines',lineId,'unmatch',{},`bank-unmatch-${lineId}-${Date.now()}`);toast(copy.unmatchedMsg,'ok');navigate('bank-rec',{statementId:selected.id});}catch(error){toast((error&&error.message)||copy.error,'danger');button.disabled=false;}}));
-    root.querySelector('[data-bank-complete]')?.addEventListener('click',()=>{appModal({icon:'check',title:copy.completeTitle,body:`<div class="risk warn">${ic('lock')}<div><b>${esc(copy.completeBody)}</b><small>${esc(selected.statementNo)} · ${matched}/${detail.lines.length}</small></div></div>`,actions:`${btn(copy.cancel,{cls:'soft',attrs:'data-bank-complete-cancel'})}${btn(copy.confirm,{icon:'check',cls:'primary',attrs:'data-bank-complete-confirm'})}`});document.querySelector('[data-bank-complete-cancel]')?.addEventListener('click',closeModal);document.querySelector('[data-bank-complete-confirm]')?.addEventListener('click',async event=>{const button=event.currentTarget;button.disabled=true;try{await window.ErpSystemData.action('finance/bank-statements',selected.id,'reconcile',{},`bank-reconcile-${selected.id}`);closeModal();toast(copy.done,'ok');navigate('bank-rec',{statementId:selected.id});}catch(error){toast((error&&error.message)||copy.error,'danger');button.disabled=false;}});});
+    root.querySelectorAll('[data-bank-match]').forEach(button=>button.addEventListener('click',async()=>{const lineId=Number(button.dataset.bankMatch),selectEl=root.querySelector(`[data-bank-candidate="${lineId}"]`),glEntryId=Number(selectEl&&selectEl.value);if(!glEntryId){toast(copy.candidate,'warn');return;}setActionBusy(button,true);try{await window.ErpSystemData.action('finance/bank-statement-lines',lineId,'match',{glEntryId},`bank-match-${lineId}-${glEntryId}`);toast(copy.matchedMsg,'ok');navigate('bank-rec',{statementId:selected.id});}catch(error){toast((error&&error.message)||copy.error,'danger');setActionBusy(button,false);}}));
+    root.querySelectorAll('[data-bank-unmatch]').forEach(button=>button.addEventListener('click',async()=>{const lineId=Number(button.dataset.bankUnmatch);setActionBusy(button,true);try{await window.ErpSystemData.action('finance/bank-statement-lines',lineId,'unmatch',{},`bank-unmatch-${lineId}-${Date.now()}`);toast(copy.unmatchedMsg,'ok');navigate('bank-rec',{statementId:selected.id});}catch(error){toast((error&&error.message)||copy.error,'danger');setActionBusy(button,false);}}));
+    root.querySelector('[data-bank-complete]')?.addEventListener('click',()=>{appModal({icon:'check',title:copy.completeTitle,width:440,mobileMode:'sheet',body:`<div class="risk warn">${ic('lock')}<div><b>${esc(copy.completeBody)}</b><small>${esc(selected.statementNo)} · ${matched}/${detail.lines.length}</small></div></div>`,actions:`${btn(copy.cancel,{cls:'soft',attrs:'data-bank-complete-cancel'})}${btn(copy.confirm,{icon:'check',cls:'primary',attrs:'data-bank-complete-confirm'})}`});document.querySelector('[data-bank-complete-cancel]')?.addEventListener('click',closeModal);document.querySelector('[data-bank-complete-confirm]')?.addEventListener('click',async event=>{const button=event.currentTarget;setActionBusy(button,true);try{await window.ErpSystemData.action('finance/bank-statements',selected.id,'reconcile',{},`bank-reconcile-${selected.id}`);closeModal();toast(copy.done,'ok');navigate('bank-rec',{statementId:selected.id});}catch(error){toast((error&&error.message)||copy.error,'danger');setActionBusy(button,false);}});});
   }
   render();
 };
@@ -491,6 +491,7 @@ SCREENS['bank-rec'] = async function(root,params){
 SCREENS['pnl'] = async function(root){
   const adapter=window.ErpSystemData&&window.ErpSystemData.financeReports;
   let options=null,report=null,error=null,exportStatus='',requestSequence=0;
+  let loading=false,exporting=false;
   let selected={periodId:null,companyScope:'active',comparison:'budget',currency:(DB.company&&DB.company.currency)||'SGD'};
   function currency(value){
     return new Intl.NumberFormat(getLang(),{
@@ -523,14 +524,36 @@ SCREENS['pnl'] = async function(root){
     };
   }
   function copySection(section){
-    return Object.assign({},section,{label:tf(`pnl.sections.${section.key}`,section.key)});
+    return {...section,label:tf(`pnl.sections.${section.key}`,section.key),rows:section.rows.map(row=>({
+      ...row,accountName:reportAccountName(row),
+    }))};
+  }
+  function reportAccountName(row){
+    const defaults={
+      '4000':['Revenue','pnl.revenue'],
+      '5000':['Cost of Goods Sold','pnl.account.cogs'],
+      '5800':['Inventory Variance','pnl.account.inventoryVariance'],
+      '6100':['Salary & Wages Expense','pnl.account.wages'],
+      '6110':['Employer Statutory Contributions Expense','pnl.account.contributions'],
+      '6200':['Depreciation Expense','pnl.account.depreciation'],
+      '9990':['Demo showcase activity','pnl.account.showcase'],
+    };
+    const match=defaults[row.accountCode];
+    return match?.[0]===row.accountName?t(match[1]):row.accountName;
+  }
+  function periodLabel(period){
+    const options={year:'numeric',month:'long',timeZone:'UTC'};
+    const date=new Date(`${period.startDate}T00:00:00Z`);
+    if(Number.isNaN(date.getTime())||period.label!==new Intl.DateTimeFormat('en',options).format(date)) return period.label;
+    return formatDateTime(date,options);
   }
   function reportMeta(){
     if(!report) return '';
     const companies=report.meta.companies.map(company=>company.name).join(', ');
-    return `${companies} · ${report.data.period.label} · ${report.data.presentationCurrency} · ${t('pnl.generated')} ${new Date(report.meta.generatedAt).toLocaleString(getLang())}`;
+    return `${companies} · ${periodLabel(report.data.period)} · ${report.data.presentationCurrency} · ${t('pnl.generated')} ${formatDateTime(report.meta.generatedAt)}`;
   }
   function render(){
+    const filtersOpen=Boolean(root.querySelector('.financial-statement.filters-open'));
     const companies=options&&options.companies||[];
     const periods=options&&options.periods||[];
     const comparisonLabels={budget:t('pnl.budget'),prior_period:t('pnl.priorPeriod'),prior_year:t('pnl.priorYear')};
@@ -550,7 +573,7 @@ SCREENS['pnl'] = async function(root){
     ];
     const periodOptions=periods.map(period=>({
       value:String(period.id),
-      label:period.label,
+      label:periodLabel(period),
       sub:`${String(period.startDate)} → ${String(period.endDate)}`,
     }));
     const comparisonOptions=(options&&options.comparisons||[]).map(value=>({
@@ -577,9 +600,10 @@ SCREENS['pnl'] = async function(root){
     const currencyControl=combobox({
       id:'pnlCurrencyCombo',value:selected.currency,options:currencyOptions,placeholder:t('pnl.currency'),
     });
+    const hasActivity=Boolean(report?.data.sections.some(section=>section.rows.length));
     financialStatementPage(root,{
       module:'finance',route:'pnl',title:t('pnl.title'),description:t('pnl.description'),
-      filterLabel:t('pnl.filters'),runLabel:t('pnl.run'),retryLabel:t('pnl.retry'),
+      filterLabel:t('pnl.filters'),runLabel:t('pnl.run'),retryLabel:t('pnl.retry'),loading,
       filters:options?[
         {label:t('pnl.company'),control:companyControl},
         {label:t('pnl.period'),control:periodControl},
@@ -604,13 +628,17 @@ SCREENS['pnl'] = async function(root){
       pageAction:options&&options.capabilities&&options.capabilities.manageBudget
         ?btn(t('pnl.budgetManager'),{icon:'settings',cls:'soft',attrs:'data-pnl-budget'}):'',
       actions:options&&options.capabilities&&options.capabilities.exportReport&&report?[
-        {key:'xlsx',label:t('pnl.exportXlsx'),icon:'filexls'},
-        {key:'pdf',label:t('pnl.exportPdf'),icon:'print'},
+        {key:'xlsx',label:t('pnl.exportXlsx'),icon:'filexls',disabled:loading||exporting},
+        {key:'pdf',label:t('pnl.exportPdf'),icon:'print',disabled:loading||exporting},
       ]:[],
-      empty:!report&&!error?{icon:'chart',title:t('pnl.empty'),description:t('pnl.emptyHelp')}:null,
-      error:error?{message:error.message||String(error)}:null,
+      empty:!hasActivity&&!error?{icon:'chart',title:t('pnl.empty'),description:t('pnl.emptyHelp')}:null,
+      error:error?{message:t('pnl.loadFailed')}:null,
       exportJob:warning+exportStatus,
-      afterRender:()=>{
+      afterRender:({statement})=>{
+        if(filtersOpen){
+          statement.classList.add('filters-open');
+          root.querySelector('[data-financial-filter-toggle]')?.setAttribute('aria-expanded','true');
+        }
         root.querySelector('[data-financial-run]')?.addEventListener('click',runReport);
         root.querySelector('[data-financial-retry]')?.addEventListener('click',runReport);
         wireCombobox('pnlCompanyCombo',{
@@ -632,15 +660,21 @@ SCREENS['pnl'] = async function(root){
     });
   }
   async function runReport(){
+    if(loading||exporting) return;
     const sequence=++requestSequence;
-    error=null;exportStatus='';render();
+    loading=true;error=null;exportStatus='';render();
     try{
       const response=await adapter.profitLoss(query());
-      if(sequence!==requestSequence)return;
-      report=response;selected.currency=response.data.presentationCurrency;render();
+      if(sequence!==requestSequence||CURRENT_ROUTE!=='pnl')return;
+      report=response;selected.currency=response.data.presentationCurrency;
     }catch(caught){
-      if(sequence!==requestSequence)return;
-      error=caught;report=null;render();
+      if(sequence!==requestSequence||CURRENT_ROUTE!=='pnl')return;
+      error=caught;report=null;
+    }finally{
+      if(sequence===requestSequence&&CURRENT_ROUTE==='pnl'){
+        loading=false;
+        render();
+      }
     }
   }
   function download(url,fileName){
@@ -648,42 +682,70 @@ SCREENS['pnl'] = async function(root){
     document.body.appendChild(link);link.click();link.remove();
   }
   async function pollJob(jobId){
+    if(CURRENT_ROUTE!=='pnl') return;
     try{
       const response=await adapter.reportJob(jobId),job=response.data;
+      if(CURRENT_ROUTE!=='pnl') return;
       if(job.status==='succeeded'){
+        exporting=false;
         exportStatus=`<div>${ic('check')} <b>${esc(t('pnl.exportReady'))}</b> ${btn(t('pnl.download'),{icon:'download',cls:'primary',attrs:`data-pnl-download="${job.artifactId}"`})}</div>`;
         render();root.querySelector('[data-pnl-download]')?.addEventListener('click',()=>download(adapter.artifactUrl(job.artifactId),job.fileName));return;
       }
       if(job.status==='failed'||job.status==='expired'){
-        exportStatus=`<div>${ic('warn')} <b>${esc(t('pnl.exportFailed'))}</b> ${esc(job.lastError||'')}</div>`;render();return;
+        exporting=false;
+        exportStatus=`<div>${ic('warn')} <b>${esc(t('pnl.exportFailed'))}</b></div>`;render();return;
       }
       setTimeout(()=>pollJob(jobId),1000);
-    }catch(caught){exportStatus=`<div>${ic('warn')} ${esc(caught.message||String(caught))}</div>`;render();}
+    }catch{
+      exporting=false;
+      if(CURRENT_ROUTE==='pnl'){
+        exportStatus=`<div>${ic('warn')} ${esc(t('pnl.exportFailed'))}</div>`;render();
+      }
+    }
   }
   async function startExport(format){
+    if(exporting||loading) return;
+    exporting=true;
     try{
-      exportStatus=`<div>${ic('refresh')} ${esc(t('pnl.exportQueued'))}</div>`;render();
+      exportStatus=`<div role="status">${ic('refresh')} ${esc(t('pnl.exportQueued'))}</div>`;render();
       const response=await adapter.exportProfitLoss({
         format,locale:getLang(),filters:query(),
       },`pnl-export-${format}-${Date.now()}`);
-      if(response.data.downloadUrl){download(response.data.downloadUrl,response.data.fileName);URL.revokeObjectURL(response.data.downloadUrl);exportStatus='';render();return;}
-      if(response.data.status==='print-ready'){window.print();exportStatus='';render();return;}
+      if(CURRENT_ROUTE!=='pnl'){
+        if(response.data.downloadUrl) URL.revokeObjectURL(response.data.downloadUrl);
+        return;
+      }
+      if(response.data.downloadUrl||response.data.status==='print-ready'){
+        if(response.data.downloadUrl){
+          download(response.data.downloadUrl,response.data.fileName);
+          setTimeout(()=>URL.revokeObjectURL(response.data.downloadUrl),1000);
+        }else window.print();
+        exporting=false;exportStatus='';render();return;
+      }
       pollJob(response.data.id);
-    }catch(caught){exportStatus=`<div>${ic('warn')} ${esc(caught.message||String(caught))}</div>`;render();}
+    }catch{
+      exporting=false;
+      if(CURRENT_ROUTE==='pnl'){
+        exportStatus=`<div>${ic('warn')} ${esc(t('pnl.exportFailed'))}</div>`;render();
+      }
+    }
   }
-  async function openBudgetManager(){
+  async function openBudgetManager(event){
+    const trigger=event?.currentTarget;
+    setActionBusy(trigger,true);
     const fiscalYear=report?.data.period.fiscalYear||new Date().getFullYear();
     try{
       const response=await adapter.listBudgets(fiscalYear),budgets=response.data||[];
-      appModal({icon:'settings',title:t('pnl.budgetManager'),wide:true,body:`
+      if(CURRENT_ROUTE!=='pnl') return;
+      appModal({icon:'settings',title:t('pnl.budgetManager'),width:580,mobileMode:'sheet',body:`
         <div class="fldrow c2"><div class="fld"><span>${esc(t('pnl.budgetName'))}</span>
-          <input data-budget-name value="FY${fiscalYear} Budget"></div>
+          <input data-budget-name value="${esc(t('pnl.budget')+' '+fiscalYear)}"></div>
           <div class="fld"><span>${esc(t('pnl.budgetFile'))}</span>
           <input type="file" accept=".csv,.xlsx" data-budget-file></div></div>
         <div class="set-savebar" style="margin-top:14px">${btn(t('pnl.createDraft'),{icon:'plus',cls:'primary',attrs:'data-budget-create'})}</div>
         <div class="sectitle">${esc(t('pnl.budget'))}</div>
-        ${budgets.length?budgets.map(item=>`<div class="sumrow"><span>${esc(item.name)} · ${esc(item.status)}</span>
-          <span>${item.status==='draft'?btn(t('pnl.approve'),{icon:'check',cls:'soft',attrs:`data-budget-approve="${item.id}"`}):cap(item.status,item.isActive?'ok':'neutral')}</span></div>`).join(''):`<div class="statepanel empty"><p>${esc(t('pnl.noBudget'))}</p></div>`}`,
+        ${budgets.length?budgets.map(item=>`<div class="sumrow"><span data-business-text>${esc(item.name)}</span>
+          <span>${item.status==='draft'?btn(t('pnl.approve'),{icon:'check',cls:'soft',attrs:`data-budget-approve="${item.id}"`}):statusBadge(item.status==='approved'?'Approved':'Archived')}</span></div>`).join(''):statePanel({icon:'book',title:t('pnl.noBudget')})}`,
         actions:btn(t('pnl.close'),{cls:'soft',attrs:'data-budget-close'}),
       });
       document.querySelector('[data-budget-close]')?.addEventListener('click',closeModal);
@@ -691,20 +753,23 @@ SCREENS['pnl'] = async function(root){
         const button=event.currentTarget,file=document.querySelector('[data-budget-file]')?.files?.[0];
         const name=document.querySelector('[data-budget-name]')?.value.trim();
         if(!file||!name){toast(t('pnl.budgetFile'),'warn');return;}
-        button.disabled=true;
+        setActionBusy(button,true);
         try{
           const rows=await window.ErpReportRuntime.parseBudgetFile(file);
           const created=await adapter.createBudget({fiscalYear,name,currency:(DB.company&&DB.company.currency)||selected.currency});
           await adapter.budgetAction(created.data.id,'import',{rows},`budget-import-${created.data.id}-${Date.now()}`);
-          closeModal();toast(t('pnl.import'),'ok');openBudgetManager();
-        }catch(caught){toast(caught.message||String(caught),'danger');button.disabled=false;}
+          closeModal();toast(t('pnl.import'),'ok');await openBudgetManager();
+        }catch{toast(t('common.operationFailed'),'danger');}
+        finally{setActionBusy(button,false);}
       });
       document.querySelectorAll('[data-budget-approve]').forEach(button=>button.addEventListener('click',async()=>{
-        button.disabled=true;
+        setActionBusy(button,true);
         try{await adapter.budgetAction(Number(button.dataset.budgetApprove),'approve',{},`budget-approve-${button.dataset.budgetApprove}`);closeModal();toast(t('pnl.approve'),'ok');await runReport();}
-        catch(caught){toast(caught.message||String(caught),'danger');button.disabled=false;}
+        catch{toast(t('common.operationFailed'),'danger');}
+        finally{setActionBusy(button,false);}
       }));
-    }catch(caught){toast(caught.message||String(caught),'danger');}
+    }catch{toast(t('common.operationFailed'),'danger');}
+    finally{setActionBusy(trigger,false);}
   }
   if(!adapter){
     error=new Error('The canonical financial reporting adapter is unavailable.');render();return;

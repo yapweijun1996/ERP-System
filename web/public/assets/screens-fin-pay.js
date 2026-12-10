@@ -174,10 +174,10 @@ SCREENS['new-payment-voucher'] = async function(root){
     const back=$('#wBack'); back&&back.addEventListener('click',()=>{ S.step--; render(); });
     const cancel=$('#wCancel'); cancel&&cancel.addEventListener('click',()=>navigate('payment-voucher'));
     const create=$('#wCreate'); create&&create.addEventListener('click',async()=>{
-      const t=totals(), s=sup();
+      const s=sup();
       const adapter=window.ErpSystemData;
-      if(!adapter||typeof adapter.create!=='function'){ toast('ERP data adapter not loaded','warn'); return; }
-      create.disabled=true;
+      if(!adapter||typeof adapter.create!=='function'){ toast(t('common.operationFailed'),'warn'); return; }
+      setActionBusy(create,true);
       try{
         const response=await adapter.create('finance/payment-vouchers',{
           docNo:pvDocNo,
@@ -188,10 +188,10 @@ SCREENS['new-payment-voucher'] = async function(root){
         });
         const res=response.data;
         await navigate('payment-voucher',{voucherId:res.id});
-        toast(`Payment voucher ${pvDocNo} posted · ${s.name} · ${money0(t.gross)}`,'ok');
+        toast(tf('finance.voucher.posted','Payment voucher {docNo} posted',{docNo:pvDocNo}),'ok');
       }catch(e){
-        toast((e&&e.message)||'Post payment failed','danger');
-        create.disabled=false;
+        toast(translateApiError(e,t('common.operationFailed')),'danger');
+        setActionBusy(create,false);
       }
     });
   }

@@ -61,9 +61,9 @@ SCREENS['sales-orders'] = async function(root){
   function openDoc(no){ if(canOpen(no)) navigate('sales-order',{no}); }
   function runAction(id,s){
     if(id==='view'){ openDoc(s.no); return; }
-    const msg={print:'Sales order sent to printer'}[id]||id;
-    const tone={print:'info'}[id]||'info';
-    toast(msg+' · '+s.no,tone);
+    const order=DB.salesOrderDocs?.[s.no];
+    const trigger=root.querySelector(`[data-row="${CSS.escape(s.no)}"] .transaction-row-menu`);
+    if(id==='print'&&order?.id&&trigger) return salesDocumentOutput(trigger,'sales/orders',order.id,t('doc.so'),false);
   }
   const columns=[
     {label:t('so.col.no'),sticky:true,w:'minmax(140px,1.4fr)',render:s=>`<div class="cellsub"><b class="docnum">${esc(s.no)}</b><small><span class="posttag ${s.posted?'posted':''}">${esc(s.posted?t('so.post.posted'):t('so.post.unposted'))}</span></small></div>`},
@@ -139,7 +139,13 @@ SCREENS['sales-order'] = async function(root, params){
   await prepareCanonicalSalesData();
   const copy=salesOrderDetailCopy();
   const d=params?.no?DB.salesOrderDocs?.[params.no]:DB.so0418;
-  if(!d) throw new Error('No canonical sales order is available.');
+  if(!d){
+    root.innerHTML=modulePage({module:'sales',route:'sales-order',title:t('doc.so'),
+      body:statePanel({icon:'bag',title:t('so.empty'),action:btn(t('route.sales-orders'),{
+        icon:'chevL',cls:'soft',attrs:'onclick="navigate(\'sales-orders\')"',
+      })})});
+    return;
+  }
   const a=window.ErpSystemData;
   const [customer,delivery]=await Promise.all([
     d.cust?.id&&d.cust.code==='—'&&a.mode!=='fallback' ? readVisibleSalesCustomer(d.cust.id) : null,
@@ -325,7 +331,7 @@ SCREENS['sales-order'] = async function(root, params){
   const confirmBtn=root.querySelector('[data-act="confirm-order"]');
   confirmBtn&&confirmBtn.addEventListener('click',async()=>{
     if(!(window.ErpSystemData&&window.ErpSystemData.action)){ toast(copy.adapterMissing,'warn'); return; }
-    confirmBtn.disabled=true; confirmBtn.querySelector('span')&&(confirmBtn.querySelector('span').textContent=copy.confirming);
+    setActionBusy(confirmBtn,true);
     try{
       const warehouseId=Number(root.querySelector('[data-so-warehouse]')?.value)||d.warehouseId;
       const response=await window.ErpSystemData.action(
@@ -341,18 +347,23 @@ SCREENS['sales-order'] = async function(root, params){
       navigate('sales-order',{no:d.no});   // re-render from refreshed data
     }catch(e){
       toast((e&&e.message)||copy.confirmFailed,'danger');
-      confirmBtn.disabled=false; confirmBtn.querySelector('span')&&(confirmBtn.querySelector('span').textContent=copy.confirm);
+      setActionBusy(confirmBtn,false);
     }
   });
 
   /* ---- More overflow menu ---- */
   const moreBtn=$('#soMoreBtn');
   moreBtn&&moreBtn.addEventListener('click',e=>{ e.stopPropagation(); togglePop('soMoreMenu', moreBtn); });
-  $$('#soMoreMenu [data-act]').forEach(b=>b.addEventListener('click',e=>{
+  $$('#soMoreMenu [data-act]').forEach(b=>b.addEventListener('click',async e=>{
     e.stopPropagation(); closeAllPops();
     const a=b.dataset.act;
-    if(a==='export') toast(d.no+' · '+copy.exporting,'info');
-    else if(a==='link'){ const url=location.href; (navigator.clipboard&&navigator.clipboard.writeText(url).catch(()=>{})); toast(copy.linkCopied+' · '+d.no,'ok'); }
+    if(a==='export') await salesDocumentOutput(moreBtn,'sales/orders',d.id,t('doc.so'),true);
+    else if(a==='link'){
+      setActionBusy(moreBtn,true);
+      try{await navigator.clipboard.writeText(location.href);toast(copy.linkCopied+' · '+d.no,'ok');}
+      catch{toast(t('common.operationFailed'),'danger');}
+      finally{setActionBusy(moreBtn,false);}
+    }
     else if(a==='history'){ tab('audit'); toast(copy.showingHistory,'info'); }
   }));
 };
@@ -411,7 +422,7 @@ function journalDetailCopy(){
 
 function openJournalReversal(j,mj){
   const date=new Date().toISOString().slice(0,10);
-  appModal({icon:'refresh',title:mj.title,body:`<div class="risk warn">${ic('warn')}<div><b>${esc(mj.body)}</b></div></div><div class="fldrow c2" style="margin-top:14px"><div class="fld"><span>${esc(mj.number)}</span><input data-reversal-number value="${esc(j.no+'-REV')}"></div><div class="fld"><span>${esc(mj.date)}</span><input type="date" data-reversal-date value="${date}"></div></div><div class="fld" style="margin-top:12px"><span>${esc(mj.reason)}</span><textarea data-reversal-reason placeholder="${esc(mj.reasonPh)}"></textarea></div>`,actions:`${btn(mj.cancel,{cls:'soft',attrs:'data-reversal-cancel'})}${btn(mj.confirm,{icon:'refresh',cls:'primary',attrs:'data-reversal-confirm'})}`});
+  appModal({icon:'refresh',title:mj.title,width:560,mobileMode:'sheet',body:`<div class="risk warn">${ic('warn')}<div><b>${esc(mj.body)}</b></div></div><div class="fldrow c2" style="margin-top:14px"><div class="fld"><span>${esc(mj.number)}</span><input data-reversal-number value="${esc(j.no+'-REV')}"></div><div class="fld"><span>${esc(mj.date)}</span><input type="date" data-reversal-date value="${date}"></div></div><div class="fld" style="margin-top:12px"><span>${esc(mj.reason)}</span><textarea data-reversal-reason placeholder="${esc(mj.reasonPh)}"></textarea></div>`,actions:`${btn(mj.cancel,{cls:'soft',attrs:'data-reversal-cancel'})}${btn(mj.confirm,{icon:'refresh',cls:'primary',attrs:'data-reversal-confirm'})}`});
   document.querySelector('[data-reversal-cancel]')?.addEventListener('click',closeModal);
   document.querySelector('[data-reversal-confirm]')?.addEventListener('click',async event=>{
     const button=event.currentTarget;
@@ -419,11 +430,11 @@ function openJournalReversal(j,mj){
     const postingDate=document.querySelector('[data-reversal-date]')?.value;
     const reason=document.querySelector('[data-reversal-reason]')?.value.trim();
     if(!docNo||!postingDate||!reason){toast(mj.required,'danger');return;}
-    button.disabled=true;button.querySelector('span')&&(button.querySelector('span').textContent=mj.working);
+    setActionBusy(button,true);
     try{
       const response=await window.ErpSystemData.action('finance/journals',j.manualJournalId,'reverse',{docNo,postingDate,reason},`manual-journal-reverse-${j.manualJournalId}-${docNo}`);
       closeModal();toast(mj.done,'ok');await prepareCanonicalFinanceData();navigate('journal-entry',{no:response.data.reversal.docNo});
-    }catch(error){toast((error&&error.message)||mj.required,'danger');button.disabled=false;button.querySelector('span')&&(button.querySelector('span').textContent=mj.confirm);}
+    }catch(error){toast((error&&error.message)||mj.required,'danger');setActionBusy(button,false);}
   });
 }
 

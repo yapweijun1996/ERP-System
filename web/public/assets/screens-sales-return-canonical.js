@@ -140,7 +140,7 @@
       return `<option value="${line.id}" data-delivery="${delivery.id}" data-invoice="${delivery.invoiceId}" data-warehouse="${line.warehouseId}">
         ${esc(delivery.docNo||'')} · ${esc(invoice.docNo||'')} · ${esc(product.sku||'')} · ${esc(product.name||'')}</option>`;
     }).join('');
-    appModal({icon:'refresh',title:s('newReturn'),width:620,body:
+    appModal({icon:'refresh',title:s('newReturn'),width:620,mobileMode:'sheet',body:
       `<div class="fldrow c2"><div class="fld"><span>${esc(s('returnNo'))}</span><input id="returnNo" value="${esc(seq('RMA'))}"></div>
       <div class="fld"><span>${esc(s('date'))}</span><input id="returnDate" type="date" value="${today()}"></div></div>
       <div class="fld"><span>${esc(s('items'))}</span><select id="returnSourceLine">${options}</select></div>
@@ -150,7 +150,7 @@
     document.querySelector('[data-return-cancel]')?.addEventListener('click',closeModal);
     document.querySelector('[data-return-create]')?.addEventListener('click',async event=>{
       const button=event.currentTarget,select=document.querySelector('#returnSourceLine'),option=select.selectedOptions[0];
-      button.disabled=true;
+      setActionBusy(button,true);
       try{
         const result=await adapter().create('sales/returns',{
           docNo:document.querySelector('#returnNo').value.trim(),deliveryId:Number(option.dataset.delivery),
@@ -160,7 +160,7 @@
           lines:[{deliveryLineId:Number(select.value),qty:document.querySelector('#returnQty').value}],
         });
         closeModal();toast(s('created'),'ok');onDone(result.data.id);
-      }catch(error){button.disabled=false;toast(error&&error.message||'Create failed','danger');}
+      }catch(error){setActionBusy(button,false);toast(translateApiError(error,t('common.operationFailed')),'danger');}
     });
   }
 
@@ -232,13 +232,13 @@
       actions,
     });
     root.querySelectorAll('[data-return-action]').forEach(button=>button.addEventListener('click',async()=>{
-      const action=button.dataset.returnAction;root.querySelectorAll('[data-return-action]').forEach(node=>node.disabled=true);
+      const action=button.dataset.returnAction;root.querySelectorAll('[data-return-action]').forEach(node=>setActionBusy(node,true));
       try{
         const payload=action==='receive-and-credit'?{creditDocNo:seq('CN'),noteDate:today()}:{};
         const result=await adapter().action('sales/returns',row.id,action,payload,`sales-return-${row.id}-${action}`);
         toast(action==='reject'?s('rejectedDone'):s('creditedDone'),'ok');
         if(action==='receive-and-credit'){openCredit(result.data.creditNoteId);return;}navigate('sales-return');
-      }catch(error){root.querySelectorAll('[data-return-action]').forEach(node=>node.disabled=false);toast(error&&error.message||'Action failed','danger');}
+      }catch(error){root.querySelectorAll('[data-return-action]').forEach(node=>setActionBusy(node,false));toast(translateApiError(error,t('common.operationFailed')),'danger');}
     }));
   };
 
@@ -315,7 +315,7 @@
     const notes=pages[0].data||[],invoices=byId(pages[1].data||[]);
     function openCreate(){
       const opts=(pages[1].data||[]).map(inv=>`<option value="${inv.id}">${esc(inv.docNo)} · ${esc(money(inv.totalAmount,inv.currency))}</option>`).join('');
-      appModal({icon:'coins',title:d.newNote,width:560,body:`<div class="fldrow c2"><div class="fld"><span>${esc(d.number)}</span><input id="debitNo" value="${esc(seq('DN'))}"></div>
+      appModal({icon:'coins',title:d.newNote,width:560,mobileMode:'sheet',body:`<div class="fldrow c2"><div class="fld"><span>${esc(d.number)}</span><input id="debitNo" value="${esc(seq('DN'))}"></div>
         <div class="fld"><span>${esc(d.date)}</span><input id="debitDate" type="date" value="${today()}"></div></div>
         <div class="fld"><span>${esc(d.invoice)}</span><select id="debitInvoice">${opts}</select></div>
         <div class="fldrow c2"><div class="fld"><span>${esc(d.net)}</span><input id="debitNet" type="number" min="0.01" step="0.01" value="10"></div>
@@ -323,10 +323,10 @@
         actions:btn(d.cancel,{cls:'soft',attrs:'data-debit-cancel'})+btn(d.create,{icon:'plus',cls:'primary',attrs:'data-debit-create'})});
       document.querySelector('[data-debit-cancel]')?.addEventListener('click',closeModal);
       document.querySelector('[data-debit-create]')?.addEventListener('click',async event=>{
-        const button=event.currentTarget;button.disabled=true;
+        const button=event.currentTarget;setActionBusy(button,true);
         try{await a.create('sales/debit-notes',{docNo:document.querySelector('#debitNo').value.trim(),invoiceId:Number(document.querySelector('#debitInvoice').value),
           noteDate:document.querySelector('#debitDate').value,reason:document.querySelector('#debitReason').value.trim(),netAmount:document.querySelector('#debitNet').value,taxCode:'SR'});
-          closeModal();toast(d.created,'ok');navigate('debit-notes');}catch(error){button.disabled=false;toast(error&&error.message||'Create failed','danger');}
+          closeModal();toast(d.created,'ok');navigate('debit-notes');}catch(error){setActionBusy(button,false);toast(translateApiError(error,t('common.operationFailed')),'danger');}
       });
     }
     transactionListPage(root,{
@@ -347,9 +347,9 @@
       empty:{icon:'coins',title:d.empty,description:d.help},
       afterRender:({root:pageRoot})=>{
         pageRoot.querySelectorAll('[data-post-debit]').forEach(button=>button.addEventListener('click',async event=>{
-          event.stopPropagation();button.disabled=true;
+          event.stopPropagation();setActionBusy(button,true);
           try{await a.action('sales/debit-notes',Number(button.dataset.postDebit),'post',{},`post-sales-debit-${button.dataset.postDebit}`);
-            toast(d.posted,'ok');navigate('debit-notes');}catch(error){button.disabled=false;toast(error&&error.message||'Post failed','danger');}
+            toast(d.posted,'ok');navigate('debit-notes');}catch(error){setActionBusy(button,false);toast(translateApiError(error,t('common.operationFailed')),'danger');}
         }));
       },
     });

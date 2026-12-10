@@ -5,13 +5,14 @@
 
 function lineExt(l){ return l.qty*l.price*(1-(l.disc||0)/100); }
 function salesTone(s){ return {Draft:'neutral',Sent:'info',Accepted:'accent',Converted:'accent','In transit':'info',Delivered:'ok',Posted:'teal','Partially Paid':'info',Paid:'ok',Overdue:'danger'}[s]||'neutral'; }
-function docLineRows(lines){
+function docLineRows(lines,currency){
+  const lineMoney=value=>currency?formatCurrency(value,currency):money(value);
   return lines.map((l,i)=>`<tr><td class="lineno">${i+1}</td>
     <td class="l li-name"><b>${esc(l.name)}</b><small>${esc(l.item)}</small></td>
     <td class="tnum">${num(l.qty)} ${esc(l.uom)}</td>
-    <td class="tnum">${money(l.price)}</td>
+    <td class="tnum">${lineMoney(l.price)}</td>
     <td class="tnum">${l.disc?`<span style="color:var(--warn)">${l.disc}%</span>`:'—'}</td>
-    <td class="tnum"><b>${money(lineExt(l))}</b></td></tr>`).join('');
+    <td class="tnum"><b>${lineMoney(lineExt(l))}</b></td></tr>`).join('');
 }
 function docTotals(d){
   const sub=d.lines.reduce((s,l)=>s+lineExt(l),0);
@@ -21,8 +22,12 @@ function docTotals(d){
 }
 
 function bindSalesDocumentOutput(button, resource, id, title, download){
-  button?.addEventListener('click',async()=>{
-    button.disabled=true;
+  button?.addEventListener('click',()=>salesDocumentOutput(button,resource,id,title,download));
+}
+
+async function salesDocumentOutput(button, resource, id, title, download){
+    if(button.disabled) return;
+    setActionBusy(button,true);
     try{
       const adapter=window.ErpSystemData;
       const companyName=DB.company.name;
@@ -52,12 +57,11 @@ function bindSalesDocumentOutput(button, resource, id, title, download){
       };
       if(download) await downloadSalesDocument(output,record.docNo,button);
       else printSalesDocument(output);
-    }catch(error){
-      if(button.isConnected)toast(error.message||t('pnl.exportFailed'),'danger');
+    }catch{
+      if(button.isConnected)toast(t('pnl.exportFailed'),'danger');
     }finally{
-      button.disabled=false;
+      setActionBusy(button,false);
     }
-  });
 }
 
 function printSalesDocument(output){
@@ -240,7 +244,13 @@ SCREENS['delivery-order'] = function(root){
 SCREENS['sales-invoice'] = async function(root, params){
   await prepareCanonicalSalesData();
   const record=params?.no?DB.salesInvoiceDocs?.[params.no]:DB.invoice0331;
-  if(!record) throw new Error('No canonical sales invoice is available.');
+  if(!record){
+    root.innerHTML=modulePage({module:'sales',route:'sales-invoice',title:t('route.sales-invoice'),
+      body:statePanel({icon:'receipt',title:t('sales.invoice.empty'),action:btn(t('route.sales-invoices'),{
+        icon:'chevL',cls:'soft',attrs:'onclick="navigate(\'sales-invoices\')"',
+      })})});
+    return;
+  }
   const adapter=window.ErpSystemData;
   const [customer,delivery]=await Promise.all([
     record.customerId&&record.code==='—'&&adapter.mode!=='fallback'
@@ -254,26 +264,26 @@ SCREENS['sales-invoice'] = async function(root, params){
   const {sub,discGiven,tax,total}=docTotals(d);
   const balance=total-d.paid, paidPct=total?Math.round(d.paid/total*100):0;
   const hasPayment=d.paid>0;
-  root.innerHTML=`<div class="content full"><section class="master"><div class="docwrap"><div class="docpage">
-    ${crumbs([DB.company.name,{label:'Sales',route:'sales-home'},{label:'Invoices',route:'sales-invoices'},{cur:d.no}])}
+  root.innerHTML=`<div class="content full"><section class="master" data-sales-invoice><div class="docwrap"><div class="docpage">
+    ${crumbs([DB.company.name,{label:t('nav.sales'),route:'sales-home'},{label:t('route.sales-invoices'),route:'sales-invoices'},{cur:d.no}])}
     <div class="dochead">
       <div class="dh-row1">
-        <div><h1 class="dt">${ic('receipt')}Sales Invoice <span class="dnum">${esc(d.no)}</span></h1>
-          <div style="color:var(--muted);font-size:13px;margin-top:4px">${esc(d.cust)} · due ${esc(d.due)}</div></div>
-        <div class="dactions">${cap(d.status,salesTone(d.status))}${window.ErpSystemData.mode==='fallback'?'':btn('Download PDF',{icon:'filepdf',cls:'soft',attrs:'data-invoice-pdf'})}</div>
+        <div><h1 class="dt">${ic('receipt')}${esc(t('route.sales-invoice'))} <span class="dnum">${esc(d.no)}</span></h1>
+          <div style="color:var(--muted);font-size:13px;margin-top:4px"><span data-business-text>${esc(d.cust)}</span> · ${esc(t('common.dueDate'))} ${esc(formatDate(d.due))}</div></div>
+        <div class="dactions">${statusBadge(d.status)}${window.ErpSystemData.mode==='fallback'?'':btn(t('pnl.exportPdf'),{icon:'filepdf',cls:'soft',attrs:'data-invoice-pdf'})}</div>
       </div>
       <div class="stepper">
-        <div class="step done"><span class="sdot">${ic('check')}</span>Draft</div><span class="stepline done"></span>
-        <div class="step done"><span class="sdot">${ic('check')}</span>Posted</div><span class="stepline ${hasPayment?'done':''}"></span>
-        <div class="step ${hasPayment?(balance>0?'current':'done'):''}"><span class="sdot">${hasPayment?(balance>0?ic('clock'):ic('check')):''}</span>Part-paid</div><span class="stepline ${balance<=0?'done':''}"></span>
-        <div class="step ${balance<=0?'done':''}"><span class="sdot">${balance<=0?ic('check'):''}</span>Paid</div>
+        <div class="step done"><span class="sdot">${ic('check')}</span>${esc(ts('Draft'))}</div><span class="stepline done"></span>
+        <div class="step done"><span class="sdot">${ic('check')}</span>${esc(ts('Posted'))}</div><span class="stepline ${hasPayment?'done':''}"></span>
+        <div class="step ${hasPayment?(balance>0?'current':'done'):''}"><span class="sdot">${hasPayment?(balance>0?ic('clock'):ic('check')):''}</span>${esc(ts('Partially Paid'))}</div><span class="stepline ${balance<=0?'done':''}"></span>
+        <div class="step ${balance<=0?'done':''}"><span class="sdot">${balance<=0?ic('check'):''}</span>${esc(ts('Paid'))}</div>
       </div>
       <div class="docmeta">
-        <div class="dm"><small>Customer</small><div class="partner">${profileAvatar({name:d.cust,cls:'pav',size:26})}<b>${esc(d.cust)}</b></div></div>
-        <div class="dm"><small>Invoice date</small><b>${esc(d.date)}</b></div>
-        <div class="dm"><small>Due date</small><b>${esc(d.due)}</b></div>
-        <div class="dm"><small>Terms</small><b>${esc(d.terms)} · ${esc(d.currency)}</b></div>
-        <div class="dm"><small>From delivery</small><b>${delivery
+        <div class="dm"><small>${esc(t('so.col.customer'))}</small><div class="partner">${profileAvatar({name:d.cust,cls:'pav',size:26})}<b data-business-text>${esc(d.cust)}</b></div></div>
+        <div class="dm"><small>${esc(t('sales.invoice.date'))}</small><b>${esc(formatDate(d.date))}</b></div>
+        <div class="dm"><small>${esc(t('common.dueDate'))}</small><b>${esc(formatDate(d.due))}</b></div>
+        <div class="dm"><small>${esc(t('doc.terms'))}</small><b>${esc(d.terms)} · ${esc(d.currency)}</b></div>
+        <div class="dm"><small>${esc(t('sales.invoice.delivery'))}</small><b>${delivery
           ?(routeAllowed('delivery-order')
             ?`<a href="#delivery-order" data-invoice-delivery>${esc(delivery.docNo)}</a>`
             :esc(delivery.docNo))
@@ -283,42 +293,42 @@ SCREENS['sales-invoice'] = async function(root, params){
     <div class="doclayout">
       <div class="docmain">
         <div class="panel">
-          <div class="panel-h"><h3>Invoice lines</h3><span style="margin-left:auto;font-size:12px;color:var(--muted)">${d.lines.length} lines · delivered qty</span></div>
-          <table class="lines"><thead><tr><th class="lineno">#</th><th class="l">Item</th><th>Qty</th><th>Unit price</th><th>Disc</th><th>Amount</th></tr></thead><tbody>${docLineRows(d.lines)}</tbody></table>
+          <div class="panel-h"><h3>${esc(t('sales.invoice.lines'))}</h3><span class="tnum">${num(d.lines.length)}</span></div>
+          ${d.lines.length?`<div class="tablewrap"><table class="lines"><thead><tr><th class="lineno">#</th><th class="l">${esc(t('appr.col.item'))}</th><th>${esc(t('appr.col.qty'))}</th><th>${esc(t('appr.col.unitprice'))}</th><th>${esc(t('doc.discgiven'))}</th><th>${esc(t('appr.col.amount'))}</th></tr></thead><tbody>${docLineRows(d.lines,d.currency)}</tbody></table></div>`:
+            statePanel({icon:'receipt',title:t('common.noRecords')})}
         </div>
-        <div class="panel"><div class="panel-h"><h3>Payments</h3></div>
-          <div class="panel-body" style="color:var(--muted);font-size:13px">${hasPayment?'The canonical invoice is marked paid. Receipt allocation details will be available with the receivables slice.':`No payments recorded yet — invoice is open in Accounts Receivable (due ${esc(d.due)}).`}</div>
+        <div class="panel"><div class="panel-h"><h3>${esc(t('col.payment'))}</h3></div>
+          <div class="panel-body" style="color:var(--muted);font-size:13px">${esc(hasPayment?t('sales.invoice.recordedPayment'):t('sales.invoice.noPayment'))}</div>
         </div>
-        <div class="panel"><div class="panel-h"><h3>Audit trail</h3></div><div class="panel-body">${auditTrail([
-          {kind:'current',when:esc(d.date),what:`Invoice status — <b>${esc(d.status)}</b>`,who:'System'},
-          {kind:'add',when:esc(d.date),what:'Generated from sales order <b>'+esc(d.so)+'</b> confirmation',who:'System'},
+        <div class="panel"><div class="panel-h"><h3>${esc(t('doc.tab.audit'))}</h3></div><div class="panel-body">${auditTrail([
+          {kind:'current',when:formatDate(d.date),what:`<span>${esc(t('col.status'))}</span> · <b>${esc(ts(d.status))}</b>`,who:salesOrderDetailCopy().system},
+          {kind:'add',when:formatDate(d.date),what:esc(tf('sales.invoice.created','Created from sales order {order}',{order:d.so})),who:salesOrderDetailCopy().system},
         ])}</div></div>
       </div>
       <aside class="summary">
         <div class="sumcard">
-          <div class="sumrow"><span class="sk2">Subtotal</span><span class="sv tnum">${money(sub+discGiven)}</span></div>
-          <div class="sumrow disc"><span class="sk2">Discount given</span><span class="sv tnum">−${money(discGiven)}</span></div>
-          <div class="sumrow"><span class="sk2">Shipping</span><span class="sv tnum">${money(d.shipping)}</span></div>
-          <div class="sumrow"><span class="sk2">Tax (${Math.round(d.taxRate*100)}% ${(DB.company&&DB.company.taxRegime)||'GST'})</span><span class="sv tnum">${money(tax)}</span></div>
-          <div class="sumrow total"><span class="sk2">Invoice total</span><span class="sv tnum">${money(total)}</span></div>
+          <div class="sumrow"><span class="sk2">${esc(t('doc.sub.afterdisc'))}</span><span class="sv tnum">${formatCurrency(sub+discGiven,d.currency)}</span></div>
+          <div class="sumrow disc"><span class="sk2">${esc(t('doc.discgiven'))}</span><span class="sv tnum">${formatCurrency(discGiven?-discGiven:0,d.currency)}</span></div>
+          <div class="sumrow"><span class="sk2">${esc(t('doc.shipping'))}</span><span class="sv tnum">${formatCurrency(d.shipping,d.currency)}</span></div>
+          <div class="sumrow"><span class="sk2">${esc(t('purchase.tax'))} (${Math.round(d.taxRate*100)}% ${(DB.company&&DB.company.taxRegime)||'GST'})</span><span class="sv tnum">${formatCurrency(tax,d.currency)}</span></div>
+          <div class="sumrow total"><span class="sk2">${esc(t('sales.invoice.total'))}</span><span class="sv tnum">${formatCurrency(total,d.currency)}</span></div>
         </div>
-        <div class="sumcard"><div class="sectitle" style="margin-top:0">Payment status</div>
-          <div class="sumrow"><span class="sk2">Paid</span><span class="sv tnum" style="color:var(--ok)">${money(d.paid)}</span></div>
-          <div class="sumrow total"><span class="sk2">Balance due</span><span class="sv tnum">${money(balance)}</span></div>
-          ${indicator({tone:'warn',icon:'receipt',label:'Outstanding',value:money0(balance),sub:`${paidPct}% paid · due ${esc(d.due)} (Net 30).`,pct:paidPct})}
+        <div class="sumcard"><div class="sectitle" style="margin-top:0">${esc(t('col.payment'))}</div>
+          <div class="sumrow"><span class="sk2">${esc(ts('Paid'))}</span><span class="sv tnum" style="color:var(--ok)">${formatCurrency(d.paid,d.currency)}</span></div>
+          <div class="sumrow total"><span class="sk2">${esc(t('sales.invoice.balance'))}</span><span class="sv tnum">${formatCurrency(balance,d.currency)}</span></div>
+          ${indicator({tone:balance>0?'warn':'ok',icon:'receipt',label:t('col.payment'),value:esc(`${paidPct}%`),pct:paidPct})}
         </div>
-        <div class="sumcard"><div class="sectitle" style="margin-top:0">Related</div>
+        <div class="sumcard"><div class="sectitle" style="margin-top:0">${esc(t('doc.tab.related'))}</div>
           ${relatedDocs([
-            {no:d.so,label:'Sales order',meta:d.cust,status:'Completed'},
-            {no:'AR Aging',label:'Receivables position',meta:'open this report'},
+            {no:d.so,label:t('doc.so'),meta:d.cust,status:'Completed'},
           ])}
         </div>
       </aside>
     </div>
     <div class="responsive-actionbar" style="position:sticky;bottom:0;background:var(--surface);border-top:1px solid var(--hairline);padding:12px 24px;display:flex;gap:10px;align-items:center;flex:none">
-      <div style="font-size:12.5px;color:var(--muted)" class="hideonsmall">Balance <b style="color:var(--fg)">${money(balance)}</b> due ${esc(d.due)}.</div>
+      <div style="font-size:12.5px;color:var(--muted)" class="hideonsmall">${esc(t('sales.invoice.balance'))} <b class="tnum" style="color:var(--fg)">${formatCurrency(balance,d.currency)}</b></div>
       <div class="grow"></div>
-      ${btn('View AR aging',{icon:'clock',cls:'soft',attrs:'onclick="navigate(\'ar-aging\')"'})}
+      ${btn(t('ar.title'),{icon:'clock',cls:'soft',attrs:'onclick="navigate(\'ar-aging\')"'})}
     </div>
   </div></div></section></div>`;
   root.querySelector('[data-invoice-delivery]')?.addEventListener('click',event=>{

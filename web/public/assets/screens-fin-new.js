@@ -161,7 +161,7 @@
     }
     function confirmPost(){
       const error=validation();if(error){toast(error,'danger');return;}
-      appModal({icon:'book',title:c().confirmTitle,body:`<div class="risk warn">${ic('warn')}<div><b>${esc(c().confirmBody)}</b><small>Dr ${fmt(totals(S.lines).debit)} · Cr ${fmt(totals(S.lines).credit)}</small></div></div>`,actions:`${btn(c().cancel,{cls:'soft',attrs:'data-manual-journal-close'})}${btn(c().confirm,{icon:'check',cls:'primary',attrs:'data-manual-journal-confirm'})}`});
+      appModal({icon:'book',title:c().confirmTitle,width:440,mobileMode:'sheet',body:`<div class="risk warn">${ic('warn')}<div><b>${esc(c().confirmBody)}</b><small>Dr ${fmt(totals(S.lines).debit)} · Cr ${fmt(totals(S.lines).credit)}</small></div></div>`,actions:`${btn(c().cancel,{cls:'soft',attrs:'data-manual-journal-close'})}${btn(c().confirm,{icon:'check',cls:'primary',attrs:'data-manual-journal-confirm'})}`});
       document.querySelector('[data-manual-journal-close]')?.addEventListener('click',closeModal);
       document.querySelector('[data-manual-journal-confirm]')?.addEventListener('click',()=>{closeModal();S.saved?post():save(true);});
     }

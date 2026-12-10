@@ -13,6 +13,16 @@
 .ssub.on svg{color:var(--accent);}
 .ssub-sep{width:1px;height:18px;background:var(--hairline);flex:none;margin:0 3px;}
 
+@media(max-width:760px){
+  [data-sales-invoice] .stepper{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:start;gap:4px;}
+  [data-sales-invoice] .stepper .step{flex-direction:column;align-items:center;text-align:center;white-space:normal;}
+  [data-sales-invoice] .stepper .stepline{display:none;}
+  [data-sales-invoice] .docmeta{grid-template-columns:repeat(2,minmax(0,1fr));}
+  [data-sales-invoice] .docmeta .dm:last-child{grid-column:1/-1;}
+  [data-sales-invoice] .docmeta .partner{overflow-wrap:anywhere;}
+  [data-sales-invoice] [data-invoice-delivery]{display:inline-flex;align-items:center;min-width:44px;min-height:44px;}
+}
+
 /* ---- generic sales body wrapper ---- */
 .sales-body{padding:2px 24px 48px;}
 .sales-tablewrap{margin-top:4px;border:1px solid var(--hairline);border-radius:var(--r-l);overflow:hidden;background:var(--surface);}

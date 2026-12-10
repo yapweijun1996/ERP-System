@@ -545,7 +545,7 @@
       const draft=readDraft();
       const resume=()=>{closeModal();openNewEnquiry(data,onDone,draft);};
       appModal({
-        icon:'user',title:s('newCustomer'),width:520,
+        icon:'user',title:s('newCustomer'),width:520,mobileMode:'sheet',
         body:`<div class="fld"><span>${esc(s('customerName'))} *</span><input id="quickCustomerName" maxlength="200" placeholder="${esc(s('customerNamePlaceholder'))}" autofocus></div>
           <div class="fld"><span>${esc(s('customerCode'))}</span><input id="quickCustomerCode" maxlength="40" placeholder="${esc(s('customerCodePlaceholder'))}"><small class="hint">${esc(s('customerCodeHelp'))}</small></div>
           <div class="fld"><span>${esc(s('industry'))}</span><input id="quickCustomerIndustry" maxlength="120"></div>`,
@@ -560,7 +560,7 @@
       createButton?.addEventListener('click',async()=>{
         const name=nameInput?.value.trim()||'';
         if(!name){ nameInput?.classList.add('is-invalid'); nameInput?.focus(); return; }
-        createButton.disabled=true;
+        setActionBusy(createButton,true);
         try{
           const result=await adapter().create('sales/customers',{
             name,
@@ -574,7 +574,7 @@
           toast(s('customerCreated'),'ok');
           openNewEnquiry(data,onDone,{...draft,customerId:Number(created.id)});
         }catch(error){
-          createButton.disabled=false;
+          setActionBusy(createButton,false);
           toast(error&&error.message||s('createFailed'),'danger');
         }
       });
@@ -637,7 +637,7 @@
       const signature=JSON.stringify(payload);
       if(signature!==lastSubmission){ lastSubmission=signature; idempotencyKey=requestKey(); }
       const submitButtons=[query('[data-enquiry-save]'),query('[data-enquiry-save-open]')].filter(Boolean);
-      submitButtons.forEach(item=>{item.disabled=true;});
+      submitButtons.forEach(item=>{setActionBusy(item,true);});
       try{
         const result=await adapter().create('sales/enquiries',payload,idempotencyKey);
         const created=result?.data;
@@ -645,7 +645,7 @@
         closeModal(); toast(s('created'),'ok');
         if(openDetails) openEnquiry(created.id); else onDone&&onDone(created);
       }catch(error){
-        submitButtons.forEach(item=>{item.disabled=false;});
+        submitButtons.forEach(item=>{setActionBusy(item,false);});
         toast(error&&error.message||s('createFailed'),'danger');
       }
     };
@@ -673,7 +673,7 @@
     });
     document.querySelector('[data-convert-cancel]')?.addEventListener('click',closeModal);
     document.querySelector('[data-convert-save]')?.addEventListener('click',async event=>{
-      const button=event.currentTarget; button.disabled=true;
+      const button=event.currentTarget; setActionBusy(button,true);
       try{
         const lines=[...document.querySelectorAll('[data-convert-line]')].map(row=>({
           lineType:sourceLines[Number(row.dataset.convertLine)].lineType,
@@ -692,7 +692,7 @@
           lines,
         },`convert-sales-enquiry-${enquiry.id}`);
         closeModal(); toast(s('converted'),'ok'); openQuote(result.data.quotationId);
-      }catch(error){ button.disabled=false; toast(error&&error.message||s('conversionFailed'),'danger'); }
+      }catch(error){ setActionBusy(button,false); toast(error&&error.message||s('conversionFailed'),'danger'); }
     });
   }
   /* txn-view owns the record-specific read workspace, while this module owns
@@ -823,14 +823,14 @@
     root.querySelector('[data-back-quotes]')?.addEventListener('click',()=>navigate('quotations'));
     root.querySelector('[data-view-order]')?.addEventListener('click',async event=>{
       const button=event.currentTarget;
-      button.disabled=true;
+      setActionBusy(button,true);
       try{
         const order=(await a.get('sales/orders',quotation.orderId)).data;
         await navigate('sales-order',{no:order.docNo});
-      }catch(error){button.disabled=false;toast(error&&error.message||s('actionFailed'),'danger');}
+      }catch(error){setActionBusy(button,false);toast(error&&error.message||s('actionFailed'),'danger');}
     });
     root.querySelectorAll('[data-quote-action]').forEach(button=>button.addEventListener('click',async()=>{
-      const name=button.dataset.quoteAction; button.disabled=true;
+      const name=button.dataset.quoteAction; setActionBusy(button,true);
       try{
         const payload=name==='convert-to-order'?{docNo:sequence('SO'),orderDate:today()}:{};
         const result=await adapter().action(
@@ -843,7 +843,7 @@
           return;
         }
         navigate('quotation');
-      }catch(error){ button.disabled=false; toast(error&&error.message||s('actionFailed'),'danger'); }
+      }catch(error){ setActionBusy(button,false); toast(error&&error.message||s('actionFailed'),'danger'); }
     }));
   };
 
@@ -1021,14 +1021,14 @@
       });
       if(!state.customerId){toast(s('customerRequired'),'warn');customerSearch.focus();return;}
       if(!state.lines.length||invalidIndex>=0){toast(s('lineRequired'),'warn');root.querySelector(`[data-quote-line="${Math.max(0,invalidIndex)}"] [data-line-${invalidIndex>=0&&state.lines[invalidIndex]?.lineType==='stock'?'product':'description'}]`)?.focus();return;}
-      button.disabled=true;
+      setActionBusy(button,true);
       try{
         const result=await adapter().create('sales/quotations',{
           docNo:state.docNo.trim(),customerId:state.customerId,quoteDate:state.quoteDate,validUntil:state.validUntil,currency:currency(),probability:state.probability,
           lines:state.lines.map(line=>({lineType:line.lineType,productId:line.lineType==='stock'?Number(line.productId):null,description:line.description.trim(),uom:line.uom.trim(),qty:line.qty,unitPrice:line.unitPrice,taxCode:line.taxCode.trim().toUpperCase()})),
         },requestKey());
         toast(s('created'),'ok');openQuote(result.data.id);
-      }catch(error){button.disabled=false;toast(error&&error.message||s('createFailed'),'danger');}
+      }catch(error){setActionBusy(button,false);toast(error&&error.message||s('createFailed'),'danger');}
     });
     renderLines();
   };
