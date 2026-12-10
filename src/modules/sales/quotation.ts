@@ -4,13 +4,16 @@ import type { DB } from '../../data/db';
 import type { Scope } from '../../data/repo';
 import { getEffectiveTaxRate } from '../../data/repo';
 import {
+  company,
   customer,
+  salesPriceList,
   product,
   salesEnquiry,
   salesEnquiryLine,
   salesQuotation,
   salesQuotationLine,
 } from '../../data/schema';
+import { resolveWarehouseWithin } from '../inventory/warehouse';
 import { createSalesOrderWithin } from './createSalesOrder';
 
 export class SalesQuotationError extends Error {
@@ -399,6 +402,8 @@ export interface CreateSalesQuotationInput {
   docNo: string;
   customerId: number;
   enquiryId?: number | null;
+  warehouseId?: number | null;
+  priceListId?: number | null;
   quoteDate: string;
   validUntil: string;
   currency: string;
@@ -410,14 +415,15 @@ export async function createSalesQuotationWithin(
   exec: DB,
   scope: Scope,
   input: CreateSalesQuotationInput,
+  previous?: { id: number; revision: number },
 ) {
   const docNo = required(input.docNo, 'Quotation number');
   if (!Number.isSafeInteger(input.customerId) || input.customerId <= 0) {
     throw new SalesQuotationError('customerId must be a positive integer.');
   }
   if (
-    !/^\d{4}-\d{2}-\d{2}$/.test(input.quoteDate)
-    || !/^\d{4}-\d{2}-\d{2}$/.test(input.validUntil)
+    !isDate(input.quoteDate)
+    || !isDate(input.validUntil)
     || input.validUntil < input.quoteDate
   ) {
     throw new SalesQuotationError('Quotation dates are invalid.');
@@ -432,7 +438,7 @@ export async function createSalesQuotationWithin(
   if (probability.gt(100)) throw new SalesQuotationError('probability cannot exceed 100.');
   await assertCustomer(exec, scope, input.customerId);
 
-  if (input.enquiryId != null) {
+  if (input.enquiryId != null && !previous) {
     const [enquiry] = await exec.select({
       customerId: salesEnquiry.customerId,
       status: salesEnquiry.status,
@@ -447,6 +453,18 @@ export async function createSalesQuotationWithin(
   }
 
   const identities = await prepareCommercialLineIdentities(exec, scope, input.lines);
+  const warehouseId = await resolveWarehouseWithin(exec, scope, input.warehouseId);
+  if (input.priceListId != null) {
+    const [list] = await exec.select().from(salesPriceList).where(and(
+      eq(salesPriceList.masterFn, scope.masterFn), eq(salesPriceList.companyFn, scope.companyFn),
+      eq(salesPriceList.id, input.priceListId),
+    ));
+    if (!list || list.status !== 'active' || list.currency !== input.currency
+      || (list.customerId != null && list.customerId !== input.customerId)
+      || list.effectiveFrom > input.quoteDate || (list.effectiveTo && list.effectiveTo < input.quoteDate)) {
+      throw new SalesQuotationError('Price list is unavailable for this customer, currency and date.');
+    }
+  }
 
   const [quotation] = await exec.insert(salesQuotation).values({
     masterFn: scope.masterFn,
@@ -454,6 +472,10 @@ export async function createSalesQuotationWithin(
     docNo,
     customerId: input.customerId,
     enquiryId: input.enquiryId ?? null,
+    previousRevisionId: previous?.id,
+    revision: previous ? previous.revision + 1 : 1,
+    warehouseId,
+    priceListId: input.priceListId,
     quoteDate: input.quoteDate,
     validUntil: input.validUntil,
     currency: input.currency,
@@ -486,6 +508,7 @@ export async function createSalesQuotationWithin(
       unitPrice: unitPrice.toFixed(4),
       netAmount: net.toFixed(2),
       taxCode,
+      taxFacts: taxRule,
       taxRate: rate.toFixed(3),
       taxAmount: tax.toFixed(2),
     });
@@ -498,7 +521,7 @@ export async function createSalesQuotationWithin(
     taxAmount: taxTotal.toFixed(2),
     totalAmount: total.toFixed(2),
     updatedAt: sql`now()`,
-  }).where(eq(salesQuotation.id, quotation.id)).returning({
+  }).where(quotationScope(scope, quotation.id)).returning({
     id: salesQuotation.id,
     docNo: salesQuotation.docNo,
     status: salesQuotation.status,
@@ -573,34 +596,67 @@ export async function convertEnquiryToQuotationWithin(
   return { enquiryId: enquiry.id, quotationId: quotation.id, status: 'quoted' };
 }
 
-export async function transitionQuotationWithin(
-  exec: DB,
-  scope: Scope,
-  quotationId: number,
-  transition: 'issue' | 'accept',
+function quotationScope(scope: Scope, id: number) {
+  return and(eq(salesQuotation.masterFn, scope.masterFn), eq(salesQuotation.companyFn, scope.companyFn),
+    eq(salesQuotation.id, id));
+}
+
+function isDate(value: unknown): value is string {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+async function assertQuotationValidity(
+  exec: DB, scope: Scope, quotation: typeof salesQuotation.$inferSelect, now: Date,
 ) {
-  const [quotation] = await exec.select({
-    id: salesQuotation.id,
-    docNo: salesQuotation.docNo,
-    status: salesQuotation.status,
-  }).from(salesQuotation).where(and(
-    eq(salesQuotation.masterFn, scope.masterFn),
-    eq(salesQuotation.companyFn, scope.companyFn),
-    eq(salesQuotation.id, quotationId),
-  )).for('update');
+  const [row] = await exec.select({ timeZone: company.timeZone }).from(company).where(and(
+    eq(company.masterFn, scope.masterFn), eq(company.companyFn, scope.companyFn),
+  ));
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: row?.timeZone ?? 'UTC',
+    year: 'numeric', month: '2-digit', day: '2-digit',
+  }).format(now);
+  if (today > quotation.validUntil) throw new SalesQuotationError('Quotation validity has expired.');
+  if (today < quotation.quoteDate) throw new SalesQuotationError('Quotation date is in the future.');
+}
+
+export async function reviseSalesQuotationWithin(
+  exec: DB, scope: Scope, quotationId: number,
+  input: Omit<CreateSalesQuotationInput, 'customerId' | 'enquiryId' | 'currency'> & { version: number },
+) {
+  const [previous] = await exec.select().from(salesQuotation).where(quotationScope(scope, quotationId)).for('update');
+  if (!previous || previous.version !== input.version || ['converted', 'superseded'].includes(previous.status)) {
+    throw new SalesQuotationError('Quotation has changed or can no longer be revised.');
+  }
+  const revised = await createSalesQuotationWithin(exec, scope, {
+    ...input, customerId: previous.customerId, enquiryId: previous.enquiryId, currency: previous.currency,
+  }, previous);
+  await exec.update(salesQuotation).set({
+    status: 'superseded', version: previous.version + 1, updatedAt: sql`now()`,
+  }).where(quotationScope(scope, quotationId));
+  return revised;
+}
+
+export async function transitionQuotationWithin(
+  exec: DB, scope: Scope, quotationId: number, transition: 'issue' | 'accept',
+  version?: number, now = new Date(),
+) {
+  const [quotation] = await exec.select().from(salesQuotation).where(quotationScope(scope, quotationId)).for('update');
   if (!quotation) throw new SalesQuotationError('Quotation does not exist in this company.');
   const expected = transition === 'issue' ? 'draft' : 'sent';
   const next = transition === 'issue' ? 'sent' : 'accepted';
-  if (quotation.status !== expected) {
+  if (quotation.status !== expected || (version != null && version !== quotation.version)) {
     throw new SalesQuotationError(
-      `Quotation ${quotation.docNo} is '${quotation.status}', expected '${expected}'.`,
+      `Quotation ${quotation.docNo} is '${quotation.status}', expected '${expected}'. Reload the current version.`,
     );
   }
+  await assertQuotationValidity(exec, scope, quotation, now);
   const [updated] = await exec.update(salesQuotation).set({
     status: next,
-    version: sql`${salesQuotation.version} + 1`,
+    ...(transition === 'issue' ? { issuedAt: now } : { acceptedAt: now }),
+    version: quotation.version + 1,
     updatedAt: sql`now()`,
-  }).where(eq(salesQuotation.id, quotation.id)).returning({
+  }).where(quotationScope(scope, quotation.id)).returning({
     quotationId: salesQuotation.id,
     status: salesQuotation.status,
     version: salesQuotation.version,
@@ -609,31 +665,18 @@ export async function transitionQuotationWithin(
 }
 
 export async function convertQuotationToOrderWithin(
-  exec: DB,
-  scope: Scope,
-  quotationId: number,
-  input: { docNo: string; orderDate: string },
+  exec: DB, scope: Scope, quotationId: number,
+  input: { docNo: string; orderDate: string; version?: number }, now = new Date(),
 ) {
   const docNo = required(input.docNo, 'Sales order number');
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.orderDate)) {
-    throw new SalesQuotationError('orderDate must use YYYY-MM-DD.');
+  if (!isDate(input.orderDate)) throw new SalesQuotationError('orderDate must use YYYY-MM-DD.');
+  const [quotation] = await exec.select().from(salesQuotation).where(quotationScope(scope, quotationId)).for('update');
+  if (!quotation || quotation.status !== 'accepted' || (input.version != null && input.version !== quotation.version)) {
+    throw new SalesQuotationError('Only the current accepted quotation can be converted to an order.');
   }
-  const [quotation] = await exec.select({
-    id: salesQuotation.id,
-    docNo: salesQuotation.docNo,
-    status: salesQuotation.status,
-    customerId: salesQuotation.customerId,
-    currency: salesQuotation.currency,
-    netAmount: salesQuotation.netAmount,
-    taxAmount: salesQuotation.taxAmount,
-    totalAmount: salesQuotation.totalAmount,
-  }).from(salesQuotation).where(and(
-    eq(salesQuotation.masterFn, scope.masterFn),
-    eq(salesQuotation.companyFn, scope.companyFn),
-    eq(salesQuotation.id, quotationId),
-  )).for('update');
-  if (!quotation || quotation.status !== 'accepted') {
-    throw new SalesQuotationError('Only an accepted quotation can be converted to an order.');
+  await assertQuotationValidity(exec, scope, quotation, now);
+  if (input.orderDate < quotation.quoteDate || input.orderDate > quotation.validUntil) {
+    throw new SalesQuotationError('Order date must be within quotation validity.');
   }
   const lines = await exec.select().from(salesQuotationLine).where(and(
     eq(salesQuotationLine.masterFn, scope.masterFn),
@@ -647,23 +690,25 @@ export async function convertQuotationToOrderWithin(
     customerId: quotation.customerId,
     orderDate: input.orderDate,
     currency: quotation.currency,
+    warehouseId: quotation.warehouseId,
     approvalReason: `Accepted quotation ${quotation.docNo} requires order approval.`,
     lines: lines.map((line) => ({
       lineType: line.lineType as 'stock' | 'non_stock',
-      productId: line.productId == null ? null : Number(line.productId),
+      productId: line.productId,
       description: line.description,
       uom: line.uom,
       qty: line.qty,
       unitPrice: line.unitPrice,
       taxCode: line.taxCode,
     })),
-  });
+  }, { priceListId: quotation.priceListId, lines });
   await exec.update(salesQuotation).set({
     status: 'converted',
     orderId: order.orderId,
-    version: sql`${salesQuotation.version} + 1`,
+    convertedAt: now,
+    version: quotation.version + 1,
     updatedAt: sql`now()`,
-  }).where(eq(salesQuotation.id, quotation.id));
+  }).where(quotationScope(scope, quotation.id));
   return {
     quotationId: quotation.id,
     orderId: order.orderId,

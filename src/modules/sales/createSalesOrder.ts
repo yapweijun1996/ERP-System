@@ -14,6 +14,7 @@ import {
   salesOrder,
   salesOrderApproval,
   salesOrderLine,
+  salesQuotationLine,
 } from '../../data/schema';
 
 export class SalesOrderValidationError extends Error {
@@ -72,6 +73,7 @@ export async function createSalesOrderWithin(
   exec: DB,
   scope: Scope,
   input: CreateSalesOrderInput,
+  quotation?: { priceListId: number | null; lines: (typeof salesQuotationLine.$inferSelect)[] },
 ) {
   const docNo = required(input.docNo, 'Sales order number');
   if (!Number.isSafeInteger(input.customerId) || input.customerId <= 0) {
@@ -143,6 +145,7 @@ export async function createSalesOrderWithin(
     docNo,
     customerId: buyer.id,
     warehouseId,
+    priceListId: quotation?.priceListId,
     salespersonUserId: buyer.salespersonUserId,
     status: 'pending_approval',
     orderDate: input.orderDate,
@@ -171,15 +174,14 @@ export async function createSalesOrderWithin(
     const qty = decimal(line.qty, `Line ${index + 1} quantity`);
     const unitPrice = decimal(line.unitPrice, `Line ${index + 1} unit price`, true);
     const taxCode = required(line.taxCode, `Line ${index + 1} tax code`);
-    const taxRule = await getEffectiveTaxRate(exec, scope, taxCode, input.orderDate);
-    if (!taxRule) {
-      throw new SalesOrderValidationError(
-        `No tax rule for ${taxCode} on ${input.orderDate}.`,
-      );
+    const snapshot = quotation?.lines[index];
+    const taxRule = snapshot ? null : await getEffectiveTaxRate(exec, scope, taxCode, input.orderDate);
+    if (!snapshot && !taxRule) {
+      throw new SalesOrderValidationError(`No tax rule for ${taxCode} on ${input.orderDate}.`);
     }
-    const rate = new Decimal(taxRule.rate);
-    const net = qty.mul(unitPrice).toDecimalPlaces(2);
-    const tax = net.mul(rate).div(100).toDecimalPlaces(2);
+    const rate = new Decimal(snapshot?.taxRate ?? taxRule!.rate);
+    const net = snapshot ? new Decimal(snapshot.netAmount) : qty.mul(unitPrice).toDecimalPlaces(2);
+    const tax = snapshot ? new Decimal(snapshot.taxAmount) : net.mul(rate).div(100).toDecimalPlaces(2);
     await exec.insert(salesOrderLine).values({
       masterFn: scope.masterFn,
       companyFn: scope.companyFn,
@@ -193,6 +195,7 @@ export async function createSalesOrderWithin(
       unitPrice: unitPrice.toFixed(4),
       netAmount: net.toFixed(2),
       taxCode,
+      taxFacts: snapshot ? snapshot.taxFacts : taxRule,
       taxRate: rate.toFixed(3),
       taxAmount: tax.toFixed(2),
     });

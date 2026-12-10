@@ -127,7 +127,7 @@ describe('sales enquiry and quotation API vertical slice', () => {
       docNo: 'Q-API-MULTI-LINE',
       customerId: buyer.id,
       quoteDate: '2026-08-04',
-      validUntil: '2026-09-04',
+      validUntil: '2099-09-04',
       currency: 'SGD',
       lines: [
         {
@@ -351,7 +351,7 @@ describe('sales enquiry and quotation API vertical slice', () => {
     const quotePayload = {
       docNo: 'Q-API-1',
       quoteDate: '2026-07-19',
-      validUntil: '2026-08-19',
+      validUntil: '2099-08-19',
       currency: 'SGD',
       probability: '65',
       lines: [{
@@ -481,7 +481,7 @@ describe('sales enquiry and quotation API vertical slice', () => {
     expect((await saved.json()).data).toMatchObject({ lineCount: 1, estimatedValue: '250.00' });
 
     const converted = await action('convert-to-quotation', 'sales-api-free-text-convert', {
-      docNo: 'Q-API-FREE-TEXT', quoteDate: '2026-08-04', validUntil: '2026-09-04',
+      docNo: 'Q-API-FREE-TEXT', quoteDate: '2026-08-04', validUntil: '2099-09-04',
       currency: 'SGD', lines: [{
         lineType: 'non_stock', productId: null,
         description: 'On-site installation and commissioning', uom: 'job',

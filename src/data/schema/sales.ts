@@ -2,7 +2,7 @@
 // See docs/DATA_MODEL.md. Document-level totals are denormalized for reporting; lines hold
 // the per-line tax snapshot so a confirmed order reproduces its tax even if rules change.
 import {
-  pgTable, text, bigint, integer, numeric, date, boolean, timestamp, index, uniqueIndex, check,
+  pgTable, text, bigint, integer, numeric, date, boolean, timestamp, index, uniqueIndex, check, jsonb, type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 import { tenant, timestamps } from './_shared';
@@ -26,6 +26,7 @@ export const salesOrder = pgTable('sales_order', {
   ...tenant,
   docNo: text('doc_no').notNull(),
   warehouseId: bigint('warehouse_id', { mode: 'number' }).references(() => warehouse.id),
+  priceListId: bigint('price_list_id', { mode: 'number' }).references(() => salesPriceList.id),
   customerId: bigint('customer_id', { mode: 'number' }).notNull().references(() => customer.id),
   // Immutable commercial owner snapshot. Customer ownership can change after
   // an order is booked, but historical revenue/commission attribution cannot.
@@ -94,6 +95,7 @@ export const salesOrderLine = pgTable('sales_order_line', {
   unitPrice: numeric('unit_price', { precision: 18, scale: 4 }).notNull(),
   netAmount: numeric('net_amount', { precision: 18, scale: 2 }).notNull(),
   taxCode: text('tax_code').notNull(),
+  taxFacts: jsonb('tax_facts'),
   taxRate: numeric('tax_rate', { precision: 6, scale: 3 }).notNull(),   // snapshot
   taxAmount: numeric('tax_amount', { precision: 18, scale: 2 }).notNull(),
   ...timestamps,
@@ -177,6 +179,13 @@ export const salesQuotation = pgTable('sales_quotation', {
   customerId: bigint('customer_id', { mode: 'number' }).notNull().references(() => customer.id),
   enquiryId: bigint('enquiry_id', { mode: 'number' }).references(() => salesEnquiry.id),
   orderId: bigint('order_id', { mode: 'number' }).references(() => salesOrder.id),
+  previousRevisionId: bigint('previous_revision_id', { mode: 'number' }).references((): AnyPgColumn => salesQuotation.id),
+  revision: integer('revision').notNull().default(1),
+  issuedAt: timestamp('issued_at', { withTimezone: true }),
+  acceptedAt: timestamp('accepted_at', { withTimezone: true }),
+  convertedAt: timestamp('converted_at', { withTimezone: true }),
+  warehouseId: bigint('warehouse_id', { mode: 'number' }).references(() => warehouse.id),
+  priceListId: bigint('price_list_id', { mode: 'number' }).references(() => salesPriceList.id),
   quoteDate: date('quote_date').notNull(),
   validUntil: date('valid_until').notNull(),
   currency: text('currency').notNull(),
@@ -187,10 +196,12 @@ export const salesQuotation = pgTable('sales_quotation', {
   ...timestamps,
 }, (t) => [
   uniqueIndex('uq_sales_quotation_docno').on(t.masterFn, t.companyFn, t.docNo),
-  uniqueIndex('uq_sales_quotation_enquiry').on(t.masterFn, t.companyFn, t.enquiryId),
+  uniqueIndex('uq_sales_quotation_enquiry').on(t.masterFn, t.companyFn, t.enquiryId)
+    .where(sql`${t.previousRevisionId} is null`),
+  uniqueIndex('uq_sales_quotation_previous').on(t.masterFn, t.companyFn, t.previousRevisionId),
   index('idx_sales_quotation_status').on(t.masterFn, t.companyFn, t.status, t.quoteDate, t.id),
   index('idx_sales_quotation_customer').on(t.masterFn, t.companyFn, t.customerId, t.id),
-  check('ck_sales_quotation_status', sql`${t.status} in ('draft', 'sent', 'accepted', 'converted', 'rejected', 'expired')`),
+  check('ck_sales_quotation_status', sql`${t.status} in ('draft', 'sent', 'accepted', 'converted', 'rejected', 'expired', 'superseded')`),
   check('ck_sales_quotation_probability', sql`${t.probability} >= 0 and ${t.probability} <= 100`),
   check('ck_sales_quotation_dates', sql`${t.validUntil} >= ${t.quoteDate}`),
 ]);
@@ -209,6 +220,7 @@ export const salesQuotationLine = pgTable('sales_quotation_line', {
   unitPrice: numeric('unit_price', { precision: 18, scale: 4 }).notNull(),
   netAmount: numeric('net_amount', { precision: 18, scale: 2 }).notNull(),
   taxCode: text('tax_code').notNull(),
+  taxFacts: jsonb('tax_facts'),
   taxRate: numeric('tax_rate', { precision: 6, scale: 3 }).notNull(),
   taxAmount: numeric('tax_amount', { precision: 18, scale: 2 }).notNull(),
   ...timestamps,

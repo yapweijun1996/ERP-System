@@ -312,6 +312,7 @@ import {
   createSalesQuotationWithin,
   getSalesEnquiryAggregateWithin,
   replaceSalesEnquiryLinesWithin,
+  reviseSalesQuotationWithin,
   saveSalesEnquiryDraftWithin,
   transitionQuotationWithin,
   type ConvertEnquiryInput,
@@ -1519,14 +1520,19 @@ export const erpDemoRuntime = Object.freeze({
       scope: Scope,
       quotationId: number,
       transition: 'issue' | 'accept',
+      version?: number,
     ) {
-      return transitionQuotationWithin(asDomainDb(db), scope, quotationId, transition);
+      return transitionQuotationWithin(asDomainDb(db), scope, quotationId, transition, version);
+    },
+    reviseSalesQuotationWithin(db: DemoOrm, scope: Scope, quotationId: number,
+      input: Parameters<typeof reviseSalesQuotationWithin>[3]) {
+      return reviseSalesQuotationWithin(asDomainDb(db), scope, quotationId, input);
     },
     convertQuotationToOrderWithin(
       db: DemoOrm,
       scope: Scope,
       quotationId: number,
-      input: { docNo: string; orderDate: string },
+      input: Parameters<typeof convertQuotationToOrderWithin>[3],
     ) {
       return convertQuotationToOrderWithin(asDomainDb(db), scope, quotationId, input);
     },

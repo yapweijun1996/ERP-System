@@ -251,7 +251,7 @@ describe('sales enquiry and quotation chain', () => {
     const converted = await db.transaction((tx) => convertEnquiryToQuotationWithin(tx, SCOPE, enquiry.id, {
       docNo: 'Q-NON-STOCK',
       quoteDate: '2026-08-04',
-      validUntil: '2026-09-04',
+      validUntil: '2099-09-04',
       currency: 'SGD',
       lines: [
         { qty: '999', unitPrice: '35', taxCode: 'SR' },
@@ -341,7 +341,7 @@ describe('sales enquiry and quotation chain', () => {
       {
         docNo: 'Q-1',
         quoteDate: '2026-07-19',
-        validUntil: '2026-08-19',
+        validUntil: '2099-08-19',
         currency: 'SGD',
         probability: '75',
         lines: [{ productId: fx.productId, qty: '999', unitPrice: '100', taxCode: 'SR' }],
@@ -372,7 +372,7 @@ describe('sales enquiry and quotation chain', () => {
       docNo: 'Q-ORDER',
       customerId: fx.customerId,
       quoteDate: '2026-07-19',
-      validUntil: '2026-08-19',
+      validUntil: '2099-08-19',
       currency: 'SGD',
       lines: [{ productId: fx.productId, qty: '2.5', unitPrice: '40', taxCode: 'SR' }],
     });
@@ -413,7 +413,7 @@ describe('sales enquiry and quotation chain', () => {
       docNo: 'Q-MULTI-LINE',
       customerId: fx.customerId,
       quoteDate: '2026-08-04',
-      validUntil: '2026-09-04',
+      validUntil: '2099-09-04',
       currency: 'SGD',
       lines: [
         {
@@ -444,7 +444,7 @@ describe('sales enquiry and quotation chain', () => {
       docNo: 'Q-GUARD',
       customerId: fx.customerId,
       quoteDate: '2026-07-19',
-      validUntil: '2026-08-19',
+      validUntil: '2099-08-19',
       currency: 'SGD',
       lines: [{ productId: fx.productId, qty: '1', unitPrice: '10', taxCode: 'SR' }],
     });
@@ -458,7 +458,7 @@ describe('sales enquiry and quotation chain', () => {
       docNo: 'Q-BAD-PRODUCT',
       customerId: fx.customerId,
       quoteDate: '2026-07-19',
-      validUntil: '2026-08-19',
+      validUntil: '2099-08-19',
       currency: 'SGD',
       lines: [{ productId: 999999, qty: '1', unitPrice: '10', taxCode: 'SR' }],
     })).rejects.toThrow(SalesQuotationError);
@@ -479,7 +479,7 @@ describe('sales enquiry and quotation chain', () => {
       docNo: 'Q-ZERO-QTY',
       customerId: fx.customerId,
       quoteDate: '2026-07-19',
-      validUntil: '2026-08-19',
+      validUntil: '2099-08-19',
       currency: 'SGD',
       lines: [{ productId: fx.productId, qty: '0', unitPrice: '10', taxCode: 'SR' }],
     })).rejects.toThrow('Line quantity must be greater than zero.');

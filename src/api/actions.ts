@@ -60,6 +60,7 @@ import {
   convertEnquiryToQuotationWithin,
   convertQuotationToOrderWithin,
   replaceSalesEnquiryLinesWithin,
+  reviseSalesQuotationWithin,
   saveSalesEnquiryDraftWithin,
   transitionQuotationWithin,
 } from '../modules/sales/quotation';
@@ -934,7 +935,7 @@ const ACTIONS: Record<string, ActionDefinition> = {
     idempotency: 'required',
     audit: 'required',
     async execute(tx, scope, input) {
-      return transitionQuotationWithin(tx, scope, input.resourceId, 'issue');
+      return transitionQuotationWithin(tx, scope, input.resourceId, 'issue', input.payload.version as number | undefined);
     },
   },
   'sales/quotations/accept': {
@@ -942,7 +943,16 @@ const ACTIONS: Record<string, ActionDefinition> = {
     idempotency: 'required',
     audit: 'required',
     async execute(tx, scope, input) {
-      return transitionQuotationWithin(tx, scope, input.resourceId, 'accept');
+      return transitionQuotationWithin(tx, scope, input.resourceId, 'accept', input.payload.version as number | undefined);
+    },
+  },
+  'sales/quotations/revise': {
+    permission: 'sales.write',
+    idempotency: 'required',
+    audit: 'required',
+    execute(tx, scope, input) {
+      return reviseSalesQuotationWithin(tx, scope, input.resourceId,
+        input.payload as unknown as Parameters<typeof reviseSalesQuotationWithin>[3]);
     },
   },
   'sales/quotations/convert-to-order': {
@@ -950,7 +960,7 @@ const ACTIONS: Record<string, ActionDefinition> = {
     idempotency: 'required',
     audit: 'required',
     async execute(tx, scope, input) {
-      const payload = input.payload as { docNo?: unknown; orderDate?: unknown };
+      const payload = input.payload as { docNo?: unknown; orderDate?: unknown; version?: number };
       if (typeof payload.docNo !== 'string' || typeof payload.orderDate !== 'string') {
         throw new ActionDispatchError(
           400,
@@ -961,6 +971,7 @@ const ACTIONS: Record<string, ActionDefinition> = {
       return convertQuotationToOrderWithin(tx, scope, input.resourceId, {
         docNo: payload.docNo,
         orderDate: payload.orderDate,
+        version: payload.version,
       });
     },
   },

@@ -37,7 +37,7 @@
   var PG_DATA_DIR = 'idb://erp-system-demo';
   var PG_IDB_NAME = '/pglite/erp-system-demo';
   var BOOT_TIMEOUT_MS = 45000;
-  var DEMO_SCHEMA_VERSION = 128;
+  var DEMO_SCHEMA_VERSION = 129;
   var DEMO_PACK_VERSION = '17';
   var DEMO_IMPERSONATOR_KEY = 'aria-demo-impersonator-email';
 
@@ -2283,7 +2283,7 @@
     var numericFilters={
       'sales/commission-lines':{runId:'run_id'},
       'sales/commission-sources':{runId:'run_id'},
-      'sales/quotations':{enquiryId:'enquiry_id'},
+      'sales/quotations':{enquiryId:'enquiry_id',orderId:'order_id',previousRevisionId:'previous_revision_id'},
       'sales/enquiry-lines':{enquiryId:'enquiry_id'},
       'sales/quotation-lines':{quotationId:'quotation_id'},
       'sales/order-lines':{orderId:'order_id'},
@@ -3312,10 +3312,19 @@
     if(key==='sales/quotations'&&(name==='issue'||name==='accept')){
       var transitionedQuotation = await requireDemoDb().transaction(function(tx){
         return state.runtime.commands.transitionQuotationWithin(
-          state.runtime.createOrm(tx), SCOPE, Number(id), name);
+          state.runtime.createOrm(tx), SCOPE, Number(id), name, payload?.version);
       });
       await refresh();
       return {data:transitionedQuotation,meta:{}};
+    }
+    if(key==='sales/quotations'&&name==='revise'){
+      if(!userHasAnyPermission(['sales.write'])) throw new Error('Permission denied');
+      var revisedQuotation = await requireDemoDb().transaction(function(tx){
+        return state.runtime.commands.reviseSalesQuotationWithin(
+          state.runtime.createOrm(tx), SCOPE, Number(id), payload);
+      });
+      await refresh();
+      return {data:revisedQuotation,meta:{}};
     }
     if(key==='sales/quotations'&&name==='convert-to-order'){
       var convertedQuotation = await requireDemoDb().transaction(function(tx){
