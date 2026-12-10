@@ -1,5 +1,17 @@
 # Project Status — reviewed 2026-09-29
 
+EPIC-072 / TASK-300–304 (2026-12-10) delivers sales order to cash through
+the shared Demo and API commands. Quote revisions keep their history and
+conversion preserves the tax, pricing and warehouse snapshots. Order confirmation
+issues stock and posts the linked delivery and invoice atomically. Finance can
+allocate and reverse customer receipts, retain overpayments on account, apply
+invoice credits or refund them. Physical returns post stock, original valuation
+and credit together. Open invoices drive aging and company credit-limit checks,
+and customer statements reconcile the open items and available credits.
+
+See the [Pass 11 audit and verification record](evidence/PASS11-ORDER-TO-CASH.md)
+for browser journeys and the eight Chinese screenshots at 1440 and 375 px.
+
 EPIC-071 / TASK-288–290 (2026-12-09) adds a scoped perpetual inventory valuation ledger and an
 on-hand valuation report by product and warehouse. New receipts and deliveries
 post their balanced inventory journals in the stock transaction. Supplier invoices
