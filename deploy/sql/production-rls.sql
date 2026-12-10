@@ -27,6 +27,7 @@ DECLARE
     'sales_enquiry', 'sales_enquiry_line', 'sales_quotation', 'sales_quotation_line',
     'sales_delivery', 'sales_delivery_line',
     'sales_return', 'sales_return_line', 'sales_credit_note', 'sales_credit_note_line',
+    'customer_receipt', 'receivable_settlement',
     'sales_debit_note',
     'sales_price_list', 'sales_price_list_line', 'sales_discount_rule',
     'sales_credit_profile',

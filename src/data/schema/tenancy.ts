@@ -30,6 +30,7 @@ export const company = pgTable('company', {
   timeZone: text('time_zone').notNull().default('UTC'),
   fiscalYearStart: date('fiscal_year_start'),
   inventoryCostingMethod: text('inventory_costing_method').notNull().default('average'),
+  salesCreditLimitMode: text('sales_credit_limit_mode').notNull().default('block'),
   stockCountApprovalThreshold: numeric('stock_count_approval_threshold', { precision: 18, scale: 2 }),
   /** Monotonic tenant authorization state version. Any role, scope, module or
    * policy mutation advances this value so capability/session consumers can
@@ -40,6 +41,7 @@ export const company = pgTable('company', {
   index('idx_company_master').on(t.masterFn),
   uniqueIndex('uq_company_master_company').on(t.masterFn, t.companyFn),
   check('ck_company_inventory_costing', sql`${t.inventoryCostingMethod} in ('standard', 'average', 'fifo')`),
+  check('ck_company_sales_credit_limit_mode', sql`${t.salesCreditLimitMode} in ('warn', 'block')`),
   check('ck_company_stock_count_threshold', sql`${t.stockCountApprovalThreshold} >= 0`),
   check('ck_company_time_zone',
     sql`char_length(${t.timeZone}) between 1 and 80 and ${t.timeZone} !~ '[[:space:]]'`),

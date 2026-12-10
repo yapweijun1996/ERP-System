@@ -97,8 +97,8 @@ describe('canonical AR aging', () => {
     expect(report.meta).toMatchObject({
       nextCursor: null,
       totalCount: 1,
-      source: 'unpaid_sales_invoices',
-      balanceBasis: 'unpaid_invoice_total',
+      source: 'open_sales_invoices',
+      balanceBasis: 'invoice_total_less_allocations',
     });
   });
 

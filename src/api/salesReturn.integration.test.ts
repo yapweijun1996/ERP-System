@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { and, eq } from 'drizzle-orm';
 import type { DB } from '../data/db';
 import {
+  accountingPeriod,
   customer,
   glEntry,
   product,
@@ -42,6 +43,10 @@ describe('sales return API vertical slice', () => {
   beforeEach(async () => {
     db = await freshDb();
     await seedDemo(db);
+    await db.insert(accountingPeriod).values({
+      masterFn: 'M1', companyFn: 'C-SG', fiscalYear: 2026, periodNo: 7, label: 'July 2026',
+      startDate: '2026-07-01', endDate: '2026-07-31',
+    });
     server = createApp(db).listen(0, '127.0.0.1');
     await new Promise<void>((resolve) => server.once('listening', resolve));
     const address = server.address();

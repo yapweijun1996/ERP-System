@@ -3,17 +3,16 @@ import Decimal from 'decimal.js';
 import type { DB } from '../../data/db';
 import type { Scope } from '../../data/repo';
 import {
-  account,
-  glEntry,
   invoice,
-  salesCreditNote,
-  salesCreditNoteLine,
   salesDelivery,
   salesDeliveryLine,
   salesOrderLine,
   salesReturn,
   salesReturnLine,
 } from '../../data/schema';
+import { z } from 'zod';
+import { resolveWarehouseWithin } from '../inventory/warehouse';
+import { lockInvoiceForCreditWithin, postSalesCreditWithin, priceCreditLineWithin } from './salesCredit';
 import { receiveStockWithin } from '../inventory/stock';
 
 export class SalesReturnError extends Error {
@@ -42,16 +41,6 @@ function positive(value: string | number, label: string) {
   return result;
 }
 
-async function accountId(exec: DB, scope: Scope, code: string) {
-  const [row] = await exec.select({ id: account.id }).from(account).where(and(
-    eq(account.masterFn, scope.masterFn),
-    eq(account.companyFn, scope.companyFn),
-    eq(account.code, code),
-  ));
-  if (!row) throw new SalesReturnError(`Account ${code} is not configured.`);
-  return row.id;
-}
-
 export interface CreateSalesReturnInput {
   docNo: string;
   deliveryId: number;
@@ -69,7 +58,7 @@ export async function createSalesReturnWithin(
 ) {
   const docNo = required(input.docNo, 'Return number');
   const reason = required(input.reason, 'Reason');
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.returnDate)) {
+  if (!z.iso.date().safeParse(input.returnDate).success) {
     throw new SalesReturnError('returnDate must use YYYY-MM-DD.');
   }
   if (
@@ -78,6 +67,7 @@ export async function createSalesReturnWithin(
     || !Number.isSafeInteger(input.warehouseId)
     || !Array.isArray(input.lines)
     || input.lines.length === 0
+    || new Set(input.lines.map(line => line.deliveryLineId)).size !== input.lines.length
   ) {
     throw new SalesReturnError('Delivery, invoice, warehouse and at least one line are required.');
   }
@@ -104,6 +94,7 @@ export async function createSalesReturnWithin(
     throw new SalesReturnError('Return must reference a delivered document and its invoice.');
   }
 
+  await resolveWarehouseWithin(exec, scope, input.warehouseId);
   const [header] = await exec.insert(salesReturn).values({
     masterFn: scope.masterFn,
     companyFn: scope.companyFn,
@@ -120,6 +111,7 @@ export async function createSalesReturnWithin(
   for (let index = 0; index < input.lines.length; index += 1) {
     const requested = input.lines[index];
     const qty = positive(requested.qty, 'Return quantity');
+    if (qty.decimalPlaces() > 4) throw new SalesReturnError('Return quantity supports at most four decimal places.');
     const [source] = await exec.select({
       id: salesDeliveryLine.id,
       deliveryId: salesDeliveryLine.deliveryId,
@@ -211,7 +203,7 @@ export async function receiveAndCreditSalesReturnWithin(
   input: CreditSalesReturnInput,
 ) {
   const creditDocNo = required(input.creditDocNo, 'Credit note number');
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.noteDate)) {
+  if (!z.iso.date().safeParse(input.noteDate).success) {
     throw new SalesReturnError('noteDate must use YYYY-MM-DD.');
   }
   const [header] = await exec.select().from(salesReturn).where(and(
@@ -222,12 +214,8 @@ export async function receiveAndCreditSalesReturnWithin(
   if (!header || header.status !== 'requested') {
     throw new SalesReturnError('Only a requested return can be received and credited.');
   }
-  const [originalInvoice] = await exec.select().from(invoice).where(and(
-    eq(invoice.masterFn, scope.masterFn),
-    eq(invoice.companyFn, scope.companyFn),
-    eq(invoice.id, header.invoiceId),
-  ));
-  if (!originalInvoice) throw new SalesReturnError('Original invoice is unavailable.');
+  if (input.noteDate < header.returnDate) throw new SalesReturnError('Credit date precedes the return.');
+  const originalInvoice = await lockInvoiceForCreditWithin(exec, scope, header.invoiceId, input.noteDate);
   const lines = await exec.select({
     ...getTableColumns(salesReturnLine), orderLineId: salesDeliveryLine.orderLineId,
   }).from(salesReturnLine).innerJoin(salesDeliveryLine, and(
@@ -241,22 +229,21 @@ export async function receiveAndCreditSalesReturnWithin(
   )).orderBy(salesReturnLine.lineNo);
   if (!lines.length) throw new SalesReturnError('Return has no lines.');
 
-  const net = lines.reduce((sum, line) => sum.plus(line.netAmount), new Decimal(0));
-  const tax = lines.reduce((sum, line) => sum.plus(line.taxAmount), new Decimal(0));
-  const total = net.plus(tax);
-  const [credit] = await exec.insert(salesCreditNote).values({
-    masterFn: scope.masterFn,
-    companyFn: scope.companyFn,
-    docNo: creditDocNo,
-    returnId: header.id,
-    invoiceId: header.invoiceId,
-    status: 'posted',
-    noteDate: input.noteDate,
-    currency: originalInvoice.currency,
-    netAmount: net.toFixed(2),
-    taxAmount: tax.toFixed(2),
-    totalAmount: total.toFixed(2),
-  }).returning({ id: salesCreditNote.id });
+  const creditLines = [];
+  for (const line of lines) {
+    const [source] = await exec.select().from(salesOrderLine).where(and(
+      eq(salesOrderLine.masterFn, scope.masterFn), eq(salesOrderLine.companyFn, scope.companyFn),
+      eq(salesOrderLine.id, line.orderLineId), eq(salesOrderLine.orderId, originalInvoice.orderId),
+    ));
+    if (!source) throw new SalesReturnError('Original invoice line is unavailable.');
+    creditLines.push({
+      returnLineId: line.id, orderLineId: source.id, productId: line.productId, description: source.description,
+      qty: line.qty, ...await priceCreditLineWithin(exec, scope, originalInvoice.id, source, new Decimal(line.qty)),
+    });
+  }
+  const credit = await postSalesCreditWithin(exec, scope, originalInvoice, {
+    docNo: creditDocNo, noteDate: input.noteDate, returnId: header.id, reason: header.reason,
+  }, creditLines);
   const tracking = new Map((input.tracking ?? []).map((row) => [row.returnLineId, row]));
   const movementIds: number[] = [];
   for (const line of [...lines].sort((a, b) => a.productId - b.productId)) {
@@ -277,48 +264,19 @@ export async function receiveAndCreditSalesReturnWithin(
     });
     movementIds.push(movement.movementId);
   }
-  await exec.insert(salesCreditNoteLine).values(lines.map((line) => ({
-    masterFn: scope.masterFn,
-    companyFn: scope.companyFn,
-    creditNoteId: credit.id,
-    lineNo: line.lineNo,
-    returnLineId: line.id,
-    productId: line.productId,
-    qty: line.qty,
-    netAmount: line.netAmount,
-    taxAmount: line.taxAmount,
-  })));
-
-  const revenueId = await accountId(exec, scope, '4000');
-  const taxId = await accountId(exec, scope, '2200');
-  const arId = await accountId(exec, scope, '1100');
-  await exec.insert(glEntry).values([
-    {
-      masterFn: scope.masterFn, companyFn: scope.companyFn, journalRef: creditDocNo,
-      accountId: revenueId, debit: net.toFixed(2), credit: '0', memo: 'Sales return',
-    },
-    {
-      masterFn: scope.masterFn, companyFn: scope.companyFn, journalRef: creditDocNo,
-      accountId: taxId, debit: tax.toFixed(2), credit: '0', memo: 'Output tax reversal',
-    },
-    {
-      masterFn: scope.masterFn, companyFn: scope.companyFn, journalRef: creditDocNo,
-      accountId: arId, debit: '0', credit: total.toFixed(2), memo: 'AR credit',
-    },
-  ]);
   await exec.update(salesReturn).set({
     status: 'credited',
     version: sql`${salesReturn.version} + 1`,
     updatedAt: sql`now()`,
-  }).where(eq(salesReturn.id, header.id));
+  }).where(and(eq(salesReturn.masterFn, scope.masterFn), eq(salesReturn.companyFn, scope.companyFn), eq(salesReturn.id, header.id)));
   return {
     returnId: header.id,
     creditNoteId: credit.id,
     creditDocNo,
     status: 'credited',
-    netAmount: net.toFixed(2),
-    taxAmount: tax.toFixed(2),
-    totalAmount: total.toFixed(2),
+    netAmount: credit.netAmount,
+    taxAmount: credit.taxAmount,
+    totalAmount: credit.totalAmount,
     movementIds,
   };
 }
@@ -339,7 +297,7 @@ export async function rejectSalesReturnWithin(exec: DB, scope: Scope, returnId: 
     status: 'rejected',
     version: sql`${salesReturn.version} + 1`,
     updatedAt: sql`now()`,
-  }).where(eq(salesReturn.id, row.id));
+  }).where(and(eq(salesReturn.masterFn, scope.masterFn), eq(salesReturn.companyFn, scope.companyFn), eq(salesReturn.id, row.id)));
   return { returnId: row.id, status: 'rejected' };
 }
 

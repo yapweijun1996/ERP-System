@@ -385,9 +385,9 @@
     return window.ErpSystemData;
   }
   function byId(rows){ return new Map((rows||[]).map(row=>[Number(row.id),row])); }
-  function today(){ return new Date().toISOString().slice(0,10); }
+  function today(){ return pass11Date(); }
   function plusDays(days){
-    return new Date(Date.now()+days*86400000).toISOString().slice(0,10);
+    return addCalendarDays(today(),days);
   }
   function sequence(prefix){
     return `${prefix}-${Date.now().toString().slice(-7)}`;
@@ -409,7 +409,7 @@
     return ({
       new:s('newStatus'),quoted:s('quoted'),lost:s('lost'),draft:s('draft'),sent:s('sent'),
       accepted:s('acceptedStatus'),converted:s('convertedStatus'),rejected:s('rejected'),
-      expired:s('expired'),
+      expired:s('expired'),superseded:pass11Copy('superseded'),
     })[status]||status;
   }
   function statusTone(status){
@@ -420,7 +420,7 @@
   }
   function openQuote(id){
     window.ACTIVE_SALES_QUOTATION_ID=Number(id);
-    navigate('quotation');
+    navigate('quotation',{id:Number(id)});
   }
   function openEnquiry(id){
     window.ACTIVE_SALES_ENQUIRY_ID=Number(id);
@@ -759,9 +759,9 @@
     });
   };
 
-  SCREENS['quotation']=async function(root){
+  SCREENS['quotation']=async function(root,params){
     const s=copy(),a=adapter();
-    const id=Number(window.ACTIVE_SALES_QUOTATION_ID);
+    const id=Number(params?.id||window.ACTIVE_SALES_QUOTATION_ID);
     const quotation=id
       ?(await a.get('sales/quotations',id)).data
       :(await a.list('sales/quotations',{limit:1})).data?.[0];
@@ -771,10 +771,14 @@
       return;
     }
     window.ACTIVE_SALES_QUOTATION_ID=Number(quotation.id);
-    const [customerRecord,productResponse,lineResponse]=await Promise.all([
+    const [customerRecord,productResponse,lineResponse,newer,previous,warehouse,priceList]=await Promise.all([
       readVisibleSalesCustomer(quotation.customerId),
       a.list('inventory/products',{limit:100}),
-      a.list('sales/quotation-lines',{limit:100,quotationId:quotation.id}),
+      listAllPages('sales/quotation-lines',{quotationId:quotation.id}),
+      quotation.status==='superseded'?a.list('sales/quotations',{limit:1,previousRevisionId:quotation.id}).then(result=>result.data[0]):null,
+      quotation.previousRevisionId?a.get('sales/quotations',quotation.previousRevisionId).then(result=>result.data):null,
+      quotation.warehouseId?a.get('inventory/warehouses',quotation.warehouseId).then(result=>result.data):null,
+      quotation.priceListId?a.get('sales/price-lists',quotation.priceListId).then(result=>result.data):null,
     ]);
     const customer=customerRecord||{};
     const products=byId(productResponse.data||[]);
@@ -787,10 +791,17 @@
         <td class="tnum">${esc(amountLabel(line.netAmount,quotation.currency))}</td>
         <td class="tnum">${esc(amountLabel(line.taxAmount,quotation.currency))}</td></tr>`;
     }).join('');
+    const p=pass11Copy;
+    const expired=quotation.validUntil<today()&&['draft','sent','accepted'].includes(quotation.status);
+    const currentStatus=expired?'expired':quotation.status;
+    const timeline=[['draft',quotation.createdAt,1],['sent',quotation.issuedAt,2],
+      ['accepted',quotation.acceptedAt,3],['converted',quotation.convertedAt,4]];
+    const currentStage=['draft','sent','accepted','converted'].indexOf(quotation.status)+1;
     const actions=[
-      quotation.status==='draft'?btn(s('issue'),{icon:'send',cls:'primary',attrs:'data-quote-action="issue"'}):'',
-      quotation.status==='sent'?btn(s('accept'),{icon:'check',cls:'primary',attrs:'data-quote-action="accept"'}):'',
-      quotation.status==='accepted'?btn(s('toOrder'),{icon:'bag',cls:'primary',attrs:'data-quote-action="convert-to-order"'}):'',
+      !['converted','superseded'].includes(quotation.status)?btn(p('revise'),{icon:'edit',cls:'soft',attrs:'data-revise-quote'}):'',
+      currentStatus==='draft'?btn(s('issue'),{icon:'send',cls:'primary',attrs:'data-quote-action="issue"'}):'',
+      currentStatus==='sent'?btn(s('accept'),{icon:'check',cls:'primary',attrs:'data-quote-action="accept"'}):'',
+      currentStatus==='accepted'?btn(s('toOrder'),{icon:'bag',cls:'primary',attrs:'data-quote-action="convert-to-order"'}):'',
       quotation.status==='converted'&&quotation.orderId
         ?btn(s('toOrder'),{icon:'bag',cls:'primary',attrs:'data-view-order'}):'',
     ].join('');
@@ -800,26 +811,42 @@
       <div class="dochead"><div class="dh-row1"><div><h1 class="dt">${ic('receipt')}${esc(s('details'))}
         <span class="dnum">${esc(quotation.docNo)}</span></h1>
         <div class="h1sub">${esc(customer.name||'#'+quotation.customerId)}</div></div>
-        <div class="dactions">${cap(statusLabel(s,quotation.status),statusTone(quotation.status))}</div></div>
+        <div class="dactions">${cap(statusLabel(s,currentStatus),statusTone(currentStatus))}
+          ${btn(t('common.print'),{icon:'print',attrs:'data-quote-print'})}
+          ${btn(t('pnl.exportPdf'),{icon:'filepdf',attrs:'data-quote-pdf'})}</div></div>
+        <ol class="sales-quotation-timeline" aria-label="${esc(t('col.status'))}">${timeline.map(([key,at,stage])=>`
+          <li ${quotation.status===key&&!expired?'aria-current="step"':''}>
+            ${cap(statusLabel(s,key),stage<=currentStage||at?'ok':'neutral')}
+            ${at?`<small>${esc(dateValue(at))}</small>`:''}</li>`).join('')}</ol>
         <div class="docmeta">
           <div class="dm"><small>${esc(s('customer'))}</small><b>${esc(customer.name||'#'+quotation.customerId)}</b></div>
           <div class="dm"><small>${esc(s('quoteDate'))}</small><b>${esc(dateValue(quotation.quoteDate))}</b></div>
           <div class="dm"><small>${esc(s('validUntil'))}</small><b>${esc(dateValue(quotation.validUntil))}</b></div>
           <div class="dm"><small>${esc(s('probability'))}</small><b>${num(Number(quotation.probability))}%</b></div>
-          <div class="dm"><small>${esc(s('currency'))}</small><b>${esc(quotation.currency)}</b></div>
+          <div class="dm"><small>${esc(p('revision'))}</small><b>${num(quotation.revision)}</b></div>
+          <div class="dm"><small>${esc(t('common.warehouse'))}</small><b data-business-text>${esc(warehouse?.name||'—')}</b></div>
+          <div class="dm"><small>${esc(p('priceList'))}</small><b data-business-text>${esc(priceList?.name||p('noPriceList'))}</b></div>
         </div></div>
       <div class="doclayout"><div class="docmain"><div class="panel"><div class="panel-h"><h3>${esc(s('lines'))}</h3></div>
-        <table class="lines"><thead><tr><th class="lineno">#</th><th class="l">${esc(s('product'))}</th>
+        <div class="tablewrap"><table class="lines"><thead><tr><th class="lineno">#</th><th class="l">${esc(s('product'))}</th>
           <th>${esc(s('quantity'))}</th><th>${esc(s('unitPrice'))}</th><th>${esc(s('net'))}</th><th>${esc(s('tax'))}</th>
-        </tr></thead><tbody>${rows}</tbody></table></div></div>
+        </tr></thead><tbody>${rows}</tbody></table></div></div></div>
         <aside class="summary"><div class="sumcard"><div class="sumrow"><span class="sk2">${esc(s('net'))}</span>
           <span class="sv tnum">${esc(amountLabel(quotation.netAmount,quotation.currency))}</span></div>
           <div class="sumrow"><span class="sk2">${esc(s('tax'))}</span><span class="sv tnum">${esc(amountLabel(quotation.taxAmount,quotation.currency))}</span></div>
           <div class="sumrow total"><span class="sk2">${esc(s('total'))}</span><span class="sv tnum">${esc(amountLabel(quotation.totalAmount,quotation.currency))}</span></div>
-        </div></aside></div>
+        </div>${previous||newer?`<div class="sumcard"><h3>${esc(t('doc.tab.related'))}</h3>
+          <div class="sales-linked-documents">
+          ${previous?btn(p('previousRevision')+' · '+previous.docNo,{attrs:'data-quote-previous'}):''}
+          ${newer?btn(p('nextRevision')+' · '+newer.docNo,{attrs:'data-quote-newer'}):''}</div></div>`:''}</aside></div>
       </div></div>
       <div class="set-savebar">${btn(s('back'),{icon:'chevL',cls:'soft',attrs:'data-back-quotes'})}<div class="grow"></div>${actions}</div>
     </section></div>`;
+    bindSalesDocumentOutput(root.querySelector('[data-quote-pdf]'),'sales/quotations',quotation.id,s('details'),true);
+    bindSalesDocumentOutput(root.querySelector('[data-quote-print]'),'sales/quotations',quotation.id,s('details'),false);
+    root.querySelector('[data-quote-previous]')?.addEventListener('click',()=>openQuote(previous.id));
+    root.querySelector('[data-quote-newer]')?.addEventListener('click',()=>openQuote(newer.id));
+    root.querySelector('[data-revise-quote]')?.addEventListener('click',()=>navigate('new-quotation',{revisionId:quotation.id}));
     root.querySelector('[data-back-quotes]')?.addEventListener('click',()=>navigate('quotations'));
     root.querySelector('[data-view-order]')?.addEventListener('click',async event=>{
       const button=event.currentTarget;
@@ -832,7 +859,7 @@
     root.querySelectorAll('[data-quote-action]').forEach(button=>button.addEventListener('click',async()=>{
       const name=button.dataset.quoteAction; setActionBusy(button,true);
       try{
-        const payload=name==='convert-to-order'?{docNo:sequence('SO'),orderDate:today()}:{};
+        const payload=name==='convert-to-order'?{docNo:sequence('SO'),orderDate:today(),version:quotation.version}:{version:quotation.version};
         const result=await adapter().action(
           'sales/quotations',quotation.id,name,payload,`sales-quotation-${quotation.id}-${name}`);
         if(name==='issue') toast(s('issued'),'ok');
@@ -842,27 +869,40 @@
           navigate('sales-order',{no:result.data.orderDocNo});
           return;
         }
-        navigate('quotation');
-      }catch(error){ setActionBusy(button,false); toast(error&&error.message||s('actionFailed'),'danger'); }
+        openQuote(quotation.id);
+      }catch(error){ setActionBusy(button,false); toast(getLang()==='en'&&error?.message?error.message:p('expiryError'),'danger'); }
     }));
   };
 
   /* The canonical quotation editor follows the same Header–Detail contract in
      Demo and Production; the older Demo-only CRUD path is not used here. */
-  SCREENS['new-quotation']=async function(root){
+  SCREENS['new-quotation']=async function(root,params){
     const s=copy(),a=adapter();
-    const [customerResponse,productResponse]=await Promise.all([
+    const revisionId=Number(params?.revisionId);
+    const p=pass11Copy;
+    const [customerResponse,productResponse,warehouses,priceLists,source,oldLines]=await Promise.all([
       a.list('sales/customers',{limit:100}),
       a.list('inventory/products',{limit:100}),
+      listAllPages('inventory/warehouses'),
+      listAllPages('sales/price-lists',{status:'active'}),
+      revisionId?a.get('sales/quotations',revisionId).then(result=>result.data):null,
+      revisionId?listAllPages('sales/quotation-lines',{quotationId:revisionId}).then(result=>result.data):null,
     ]);
     const customers=customerResponse.data||[];
+    if(source&&!customers.some(row=>row.id===source.customerId)){
+      const buyer=await readVisibleSalesCustomer(source.customerId);
+      if(buyer) customers.push(buyer);
+    }
+    const editorTitle=source?p('revise'):s('newQuotation');
     const products=productResponse.data||[];
     const customerOptions=rows=>rows.map(row=>`<option value="${row.id}">${esc(row.code||('#'+row.id))} · ${esc(row.name||'')}</option>`).join('');
     const company=DB.company||{};
     const defaultTaxCode=company.country==='MY'||company.taxRegime==='SST'?'SV':'SR';
     const fallbackTaxRate=defaultTaxCode==='SV'?8:9;
     const state={
-      docNo:sequence('Q'),customerId:0,quoteDate:today(),validUntil:plusDays(30),probability:'50',lines:[],
+      docNo:sequence('Q'),customerId:source?.customerId||0,quoteDate:today(),validUntil:plusDays(30),
+      probability:source?.probability||'50',warehouseId:source?.warehouseId||null,priceListId:source?.priceListId||null,
+      lines:oldLines?oldLines.slice().sort((a,b)=>a.lineNo-b.lineNo):[],
     };
     const configuredTaxRules=DB.taxRules||DB.erpSystem?.taxRules||DB.dashboardMetrics?.taxRules||
       (DB.erpSystem?.dataMode==='api'?[]:(DB.taxCodes||[]));
@@ -887,7 +927,7 @@
     };
     const taxRateFor=code=>taxRulesFor(state.quoteDate).find(row=>row.code===code)?.rate??0;
     const newLine=lineType=>({lineType,productId:null,description:'',uom:'unit',qty:'1',unitPrice:'0',taxCode:defaultTaxCode});
-    state.lines.push(newLine('stock'));
+    if(!source) state.lines.push(newLine('stock'));
     const number=value=>{const parsed=Number(value);return Number.isFinite(parsed)?parsed:0;};
     const lineNet=line=>Math.max(0,number(line.qty))*Math.max(0,number(line.unitPrice));
     const totals=()=>state.lines.reduce((result,line)=>{const net=lineNet(line);result.net+=net;result.tax+=net*taxRateFor(line.taxCode)/100;return result;},{net:0,tax:0});
@@ -966,11 +1006,14 @@
       root.querySelector(`[data-quote-line="${state.lines.length-1}"] [data-line-${lineType==='stock'?'product':'description'}]`)?.focus();
     };
     root.innerHTML=`<div class="content full"><section class="master">
-      <div class="pagehead">${crumbs([DB.company.name,{label:t('nav.sales'),route:'sales-home'},{label:s('quotations'),route:'quotations'},{cur:s('newQuotation')}])}${typeof salesNav==='function'?salesNav('quotations'):''}</div>
-      <div class="docwrap"><div class="docpage sales-quotation-authoring-page"><div class="dochead"><div class="dh-row1"><div><div class="dt">${ic('receipt')}${esc(s('newQuotation'))}</div><div class="h1sub">${esc(s('quotationHelp'))}</div></div>${cap(s('draft'),'neutral')}</div></div>
-        <div class="panel sales-quotation-header-panel"><div class="panel-h"><h3>${esc(s('details'))}</h3></div><div class="panel-body"><div class="fldrow c2"><div class="fld"><span>${esc(s('quotationNo'))}</span><input id="newQuoteNo" value="${esc(state.docNo)}"></div><div class="fld"><label for="newQuoteCustomer">${esc(s('customer'))} <i class="req">*</i></label><input type="search" class="select-filter" id="newQuoteCustomerSearch" maxlength="200" autocomplete="off" aria-label="${esc(s('selectCustomer'))}" placeholder="${esc(s('selectCustomer'))}"><select id="newQuoteCustomer" required aria-describedby="newQuoteCustomerStatus"><option value="">${esc(s('selectCustomer'))}</option>${customerOptions(customers)}</select><small id="newQuoteCustomerStatus" class="hint" role="status" hidden></small></div></div><div class="fldrow c3"><div class="fld"><span>${esc(s('quoteDate'))}</span><input id="newQuoteDate" type="date" value="${esc(state.quoteDate)}"></div><div class="fld"><span>${esc(s('validUntil'))}</span><input id="newQuoteValid" type="date" value="${esc(state.validUntil)}"></div><div class="fld"><span>${esc(s('probability'))}</span><input id="newQuoteProbability" type="number" min="0" max="100" step="1" value="${esc(state.probability)}"></div></div></div></div>
+      <div class="pagehead">${crumbs([DB.company.name,{label:t('nav.sales'),route:'sales-home'},{label:s('quotations'),route:'quotations'},{cur:editorTitle}])}${typeof salesNav==='function'?salesNav('quotations'):''}</div>
+      <div class="docwrap"><div class="docpage sales-quotation-authoring-page"><div class="dochead"><div class="dh-row1"><div><div class="dt">${ic('receipt')}${esc(editorTitle)}</div><div class="h1sub">${esc(s('quotationHelp'))}</div></div>${cap(s('draft'),'neutral')}</div></div>
+        <div class="panel sales-quotation-header-panel"><div class="panel-h"><h3>${esc(s('details'))}</h3></div><div class="panel-body"><div class="fldrow c2"><div class="fld"><span>${esc(s('quotationNo'))}</span><input id="newQuoteNo" value="${esc(state.docNo)}"></div><div class="fld"><label for="newQuoteCustomer">${esc(s('customer'))} <i class="req">*</i></label><input type="search" class="select-filter" id="newQuoteCustomerSearch" maxlength="200" autocomplete="off" aria-label="${esc(s('selectCustomer'))}" placeholder="${esc(s('selectCustomer'))}"><select id="newQuoteCustomer" required aria-describedby="newQuoteCustomerStatus"><option value="">${esc(s('selectCustomer'))}</option>${customerOptions(customers)}</select><small id="newQuoteCustomerStatus" class="hint" role="status" hidden></small></div></div><div class="fldrow c3"><div class="fld"><span>${esc(s('quoteDate'))}</span><input id="newQuoteDate" type="date" value="${esc(state.quoteDate)}"></div><div class="fld"><span>${esc(s('validUntil'))}</span><input id="newQuoteValid" type="date" value="${esc(state.validUntil)}"></div><div class="fld"><span>${esc(s('probability'))}</span><input id="newQuoteProbability" type="number" min="0" max="100" step="1" value="${esc(state.probability)}"></div></div><div class="fldrow c2">
+          <label class="fld"><span>${esc(t('common.warehouse'))}</span><select id="newQuoteWarehouse">${warehouseOptionsHtml(warehouses.data,state.warehouseId)}</select></label>
+          <label class="fld"><span>${esc(p('priceList'))}</span><select id="newQuotePriceList"></select></label>
+        </div></div></div>
         <div class="doclayout sales-quotation-authoring-layout"><div class="docmain"><div class="panel sales-quotation-lines-panel"><div class="panel-h">${ic('box')}<h3>${esc(s('lines'))}</h3><span class="sales-quotation-line-count" data-quote-line-count></span></div><div class="panel-body sales-quotation-lines-body"><div data-quote-lines></div><div class="sales-quotation-add-row-bar"><span>${esc(s('addRow'))}</span><div>${btn(s('addStockLine'),{icon:'plus',cls:'soft',attrs:'data-add-line="stock"'})}${btn(s('addNonStockLine'),{icon:'plus',cls:'soft',attrs:'data-add-line="non_stock"'})}</div></div><p class="sales-quotation-pricing-note">${ic('info')}${esc(s('pricingNote'))}</p></div></div></div><aside class="summary sales-quotation-summary" data-quote-summary>${summary()}</aside></div>
-      </div></div><div class="set-savebar sales-quotation-savebar">${btn(s('cancel'),{icon:'chevL',cls:'soft',attrs:'data-cancel-quote'})}<div class="grow"></div>${btn(s('createQuotation'),{icon:'plus',cls:'primary',attrs:'data-create-quote'})}</div>
+      </div></div><div class="set-savebar sales-quotation-savebar">${btn(s('cancel'),{icon:'chevL',cls:'soft',attrs:'data-cancel-quote'})}<div class="grow"></div>${btn(source?p('revise'):s('createQuotation'),{icon:'plus',cls:'primary',attrs:'data-create-quote'})}</div>
     </section></div>`;
     root.querySelector('#newQuoteNo')?.addEventListener('input',event=>{state.docNo=event.currentTarget.value;});
     const customerSearch=root.querySelector('#newQuoteCustomerSearch');
@@ -1006,12 +1049,30 @@
         }
       },180);
     });
-    customerSelect.addEventListener('change',()=>{state.customerId=Number(customerSelect.value)||0;});
-    root.querySelector('#newQuoteDate')?.addEventListener('change',event=>{state.quoteDate=event.currentTarget.value;renderLines();});
+    const priceSelect=root.querySelector('#newQuotePriceList');
+    const warehouseSelect=root.querySelector('#newQuoteWarehouse');
+    const renderPriceLists=()=>{
+      const active=priceLists.data.filter(row=>row.currency===(source?.currency||currency())
+        &&(!row.customerId||row.customerId===state.customerId)&&row.effectiveFrom<=state.quoteDate
+        &&(!row.effectiveTo||row.effectiveTo>=state.quoteDate));
+      priceSelect.innerHTML=`<option value="">${esc(p('noPriceList'))}</option>`+active.map(row=>
+        `<option value="${row.id}">${esc(row.code)} · ${esc(row.name)}</option>`).join('');
+      priceSelect.value=active.some(row=>row.id===state.priceListId)?String(state.priceListId):'';
+      state.priceListId=Number(priceSelect.value)||null;
+    };
+    customerSelect.value=String(state.customerId||'');
+    if(source){customerSearch.hidden=true;customerSelect.disabled=true;}
+    customerSelect.addEventListener('change',()=>{state.customerId=Number(customerSelect.value)||0;renderPriceLists();});
+    priceSelect.addEventListener('change',()=>{state.priceListId=Number(priceSelect.value)||null;});
+    warehouseSelect.addEventListener('change',()=>{state.warehouseId=Number(warehouseSelect.value)||null;});
+    state.warehouseId=Number(warehouseSelect.value)||null;
+    renderPriceLists();
+    root.querySelector('#newQuoteDate')?.addEventListener('change',event=>{state.quoteDate=event.currentTarget.value;renderPriceLists();renderLines();});
     root.querySelector('#newQuoteValid')?.addEventListener('change',event=>{state.validUntil=event.currentTarget.value;});
     root.querySelector('#newQuoteProbability')?.addEventListener('input',event=>{state.probability=event.currentTarget.value;});
     root.querySelectorAll('[data-add-line]').forEach(button=>button.addEventListener('click',()=>addLine(button.dataset.addLine)));
-    root.querySelector('[data-cancel-quote]')?.addEventListener('click',()=>navigate('quotations'));
+    root.querySelector('[data-cancel-quote]')?.addEventListener('click',()=>source?openQuote(source.id):navigate('quotations'));
+    let signature,submissionKey;
     root.querySelector('[data-create-quote]')?.addEventListener('click',async event=>{
       const button=event.currentTarget;
       const invalidIndex=state.lines.findIndex(line=>{
@@ -1023,12 +1084,17 @@
       if(!state.lines.length||invalidIndex>=0){toast(s('lineRequired'),'warn');root.querySelector(`[data-quote-line="${Math.max(0,invalidIndex)}"] [data-line-${invalidIndex>=0&&state.lines[invalidIndex]?.lineType==='stock'?'product':'description'}]`)?.focus();return;}
       setActionBusy(button,true);
       try{
-        const result=await adapter().create('sales/quotations',{
-          docNo:state.docNo.trim(),customerId:state.customerId,quoteDate:state.quoteDate,validUntil:state.validUntil,currency:currency(),probability:state.probability,
+        const payload={
+          docNo:state.docNo.trim(),customerId:state.customerId,quoteDate:state.quoteDate,validUntil:state.validUntil,
+          currency:source?.currency||currency(),probability:state.probability,warehouseId:state.warehouseId,priceListId:state.priceListId,
           lines:state.lines.map(line=>({lineType:line.lineType,productId:line.lineType==='stock'?Number(line.productId):null,description:line.description.trim(),uom:line.uom.trim(),qty:line.qty,unitPrice:line.unitPrice,taxCode:line.taxCode.trim().toUpperCase()})),
-        },requestKey());
+        };
+        const current=JSON.stringify(payload);
+        if(signature!==current){signature=current;submissionKey=requestKey();}
+        const result=source?await a.action('sales/quotations',source.id,'revise',{...payload,version:source.version},submissionKey)
+          :await a.create('sales/quotations',payload,submissionKey);
         toast(s('created'),'ok');openQuote(result.data.id);
-      }catch(error){setActionBusy(button,false);toast(error&&error.message||s('createFailed'),'danger');}
+      }catch(error){setActionBusy(button,false);toast(getLang()==='en'&&error?.message?error.message:s('createFailed'),'danger');}
     });
     renderLines();
   };

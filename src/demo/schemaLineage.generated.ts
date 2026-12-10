@@ -4644,6 +4644,78 @@ export const DEMO_SCHEMA_LINEAGE = {
           "count": 29
         }
       }
+    },
+    {
+      "version": 129,
+      "tag": "0129_puzzling_valkyrie",
+      "sqlHash": "0529dae4c8dc79f6fa88cf82627ae10f6f46cadfaf05fe29c7e6bc8772ff5466",
+      "structuralHash": "f30972aea3a17db4e851901db60710df1dcca4734377fbce5146f44dd22e7ebd",
+      "categories": {
+        "tables": {
+          "hash": "bfd623f34a3a3b38b03de2b09f244ae4f36d516b0e310be045e55a4efc8e5949",
+          "count": 274
+        },
+        "columns": {
+          "hash": "920391152aebf08eda8eb258832b13f222bc1bb83658c2a6f7a878aee55aea36",
+          "count": 3776
+        },
+        "constraints": {
+          "hash": "475a0fae5c2de74f1cd0f38ce3b6ce2931baac2c6178e89c9be839d5a59c16b1",
+          "count": 4882
+        },
+        "indexes": {
+          "hash": "2e2d308f3c91118ac57a20849efc301f0a2d0f3bdb5dec05a19fd33020b32df3",
+          "count": 857
+        },
+        "sequences": {
+          "hash": "39f980e4ad9a0ea4f563e97b15ef9ecf984543cdf9b2edf9c857078f737e3ded",
+          "count": 252
+        },
+        "triggers": {
+          "hash": "fc967c1fc3d0d62df9ad4a362eec603491702d5a4fa3d38f95a988c851882f55",
+          "count": 68
+        },
+        "functions": {
+          "hash": "d3b4f75ac34fc6b4b6c821d8778203536fef3de7b7560e2aabfb2ee3fc965b1d",
+          "count": 29
+        }
+      }
+    },
+    {
+      "version": 130,
+      "tag": "0130_yummy_yellow_claw",
+      "sqlHash": "21efc3163989ed64baf8b19314275ae3e8995a7724bcc0645045e99562fcc912",
+      "structuralHash": "bfa2b11d02e26c054f276b6f9063cae3f98233e2d455fb0a0037fa658334d1e1",
+      "categories": {
+        "tables": {
+          "hash": "0409685f2fe9c36284fcb681c7c7a0e6c8e016e35cbb641d2c8d19bb9e2fa23f",
+          "count": 276
+        },
+        "columns": {
+          "hash": "607740e00d22939cf414498c9da4069c880c3b3846b8e8cb2bd81c647395f283",
+          "count": 3811
+        },
+        "constraints": {
+          "hash": "0e73d7882524346da1bf8b208a5733202a9bdcbff1f2122743d1195bbcf366d4",
+          "count": 4921
+        },
+        "indexes": {
+          "hash": "ef9e0f6fb2a9d23e6e1d101ffb5e517ce3263cbc838e6331eb88ba49a952ad07",
+          "count": 865
+        },
+        "sequences": {
+          "hash": "0dee9edb9962d61dc7b91c678ae63561c5cb59e4287aaf0f814b8f3c4cf06dd6",
+          "count": 254
+        },
+        "triggers": {
+          "hash": "fc967c1fc3d0d62df9ad4a362eec603491702d5a4fa3d38f95a988c851882f55",
+          "count": 68
+        },
+        "functions": {
+          "hash": "d3b4f75ac34fc6b4b6c821d8778203536fef3de7b7560e2aabfb2ee3fc965b1d",
+          "count": 29
+        }
+      }
     }
   ],
   "ownedTables": [
@@ -4707,6 +4779,7 @@ export const DEMO_SCHEMA_LINEAGE = {
     "corporate_card_transaction",
     "currency",
     "customer",
+    "customer_receipt",
     "depreciation_run",
     "depreciation_run_line",
     "document_access_event",
@@ -4833,6 +4906,7 @@ export const DEMO_SCHEMA_LINEAGE = {
     "quality_ncr",
     "receipt_inbox_item",
     "receipt_upload_authorization",
+    "receivable_settlement",
     "reimbursement_bank_export",
     "reimbursement_bank_export_access_event",
     "reimbursement_bank_export_line",
@@ -4954,8 +5028,8 @@ export const DEMO_SCHEMA_LINEAGE = {
     "prevent_tax_evidence_fact_change()"
   ],
   "assetHashes": {
-    "erp-system-schema.sql": "8cef3e5bc640f5c0a40917ad29d5657401ac00d122033861c19e264df1b6db74",
-    "erp-system-migrations.sql": "8a6d3e3b79890ec204d2f860a5ad112b87b086ca1b0e645c8386acdbe4ab4c5f"
+    "erp-system-schema.sql": "79d72dc7cb4298ec8b7bff2d877e5b2e70583f9f742f711fba71ed8cf0ac9e11",
+    "erp-system-migrations.sql": "fda47bd50c7879573546213f99b112507a4c72263c5a8db4567d468e520d44de"
   },
   "legacyRoleRepair": {
     "absentSinceVersion": 73,

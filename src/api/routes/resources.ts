@@ -1,3 +1,4 @@
+import { ReceivableError } from '../../modules/finance/receivables';
 import { ReplenishmentError } from '../../modules/inventory/replenishment';
 import { InventoryValuationError } from '../../modules/inventory/valuation';
 import { resolveHrEmployeeAccessWithin } from '../../auth/hrDataAccess';
@@ -343,6 +344,7 @@ export function createResourceRouter(db: DB): Router {
         || error instanceof InvalidOpportunityStateError
         || error instanceof QualityInspectionError
         || error instanceof SalesQuotationError
+        || error instanceof ReceivableError
         || error instanceof SalesReturnError
         || error instanceof SalesDebitNoteError
         || error instanceof SalesPricingError
@@ -825,6 +827,10 @@ export function createResourceRouter(db: DB): Router {
       }
       if (error instanceof SalesQuotationError) {
         apiError(res, 409, 'invalid_state', error.message);
+        return;
+      }
+      if (error instanceof ReceivableError) {
+        apiError(res, 422, 'receivable_invalid', error.message);
         return;
       }
       if (error instanceof SalesReturnError) {

@@ -22,6 +22,7 @@ import {
 import {
   ArAgingError,
   buildArAgingReport,
+  buildCustomerStatement,
   getArAgingOptions,
 } from '../../modules/finance/arAging';
 import {
@@ -146,6 +147,23 @@ export function createFinanceReportsRouter(db: DB): Router {
         ...(customerId ? { customerId } : {}),
         ...(req.query.cursor ? { cursor: String(req.query.cursor) } : {}),
         ...(limit == null ? {} : { limit }),
+      }));
+    } catch (error) {
+      if (!sendKnownError(res, error)) throw error;
+    }
+  });
+
+  router.get('/reports/ar-aging/statement', async (req, res) => {
+    const session = await requireSession(db, req, res);
+    if (!session) return;
+    if (!await hasPermission(db, session, PERMISSIONS.financeRead)) {
+      apiError(res, 403, 'permission_denied', 'You cannot read financial reports.');
+      return;
+    }
+    try {
+      res.json(await buildCustomerStatement(db, {
+        masterFn: session.masterFn, activeCompanyFn: session.activeCompanyFn, actorUserId: session.userId,
+        customerId: Number(req.query.customerId), offset: req.query.offset == null ? undefined : Number(req.query.offset),
       }));
     } catch (error) {
       if (!sendKnownError(res, error)) throw error;

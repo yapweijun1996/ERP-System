@@ -30,8 +30,8 @@ describe('idempotency and audit services', () => {
     )).toEqual({ kind: 'conflict', reason: 'different_request' });
   });
 
-  it('hashes object payloads independently of key insertion order', () => {
-    expect(requestHash('op', { a: 1, b: 2 })).toBe(requestHash('op', { b: 2, a: 1 }));
+  it('hashes object payloads independently of key insertion order', async () => {
+    expect(await requestHash('op', { a: 1, b: 2 })).toBe(await requestHash('op', { b: 2, a: 1 }));
   });
 
   it('releases an incomplete claim so a failed transactional request can retry', async () => {

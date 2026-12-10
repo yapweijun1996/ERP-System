@@ -22,7 +22,7 @@ import { createApp } from './app';
 import { createPomeloSatellite } from './pomeloSatellite';
 
 const exec = promisify(execFile);
-const PG_BIN = '/usr/lib/postgresql/16/bin';
+const PG_BIN = process.env.ERP_TEST_PG_BIN ?? '/usr/lib/postgresql/16/bin';
 const COMPANY_A = 'company-alpha';
 const COMPANY_B = 'company-beta';
 const PATH = '/api/hr/organization/business_unit';

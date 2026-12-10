@@ -102,15 +102,15 @@
   }
   function adapter(){ if(!window.ErpSystemData) throw new Error('ERP data adapter is unavailable.'); return window.ErpSystemData; }
   function byId(rows){ return new Map((rows||[]).map(row=>[Number(row.id),row])); }
-  function today(){ return new Date().toISOString().slice(0,10); }
+  function today(){ return pass11Date(); }
   function seq(prefix){ return `${prefix}-${Date.now().toString().slice(-7)}`; }
   function money(value,currency){
     try{return new Intl.NumberFormat(undefined,{style:'currency',currency:currency||DB.company.currency||'SGD'}).format(Number(value||0));}
     catch{return Number(value||0).toFixed(2);}
   }
   function tone(status){return status==='credited'||status==='posted'?'ok':status==='rejected'||status==='cancelled'?'danger':'info';}
-  function openReturn(id){window.ACTIVE_SALES_RETURN_ID=Number(id);navigate('sales-return');}
-  function openCredit(id){window.ACTIVE_SALES_CREDIT_ID=Number(id);navigate('credit-note');}
+  function openReturn(id){window.ACTIVE_SALES_RETURN_ID=Number(id);navigate('sales-return',{id:Number(id)});}
+  function openCredit(id){window.ACTIVE_SALES_CREDIT_ID=Number(id);navigate('credit-note',{id:Number(id)});}
   async function load(){
     const a=adapter(),pages=await Promise.all([
       a.list('sales/returns',{limit:100}),a.list('sales/return-lines',{limit:100}),
@@ -145,11 +145,12 @@
       <div class="fld"><span>${esc(s('date'))}</span><input id="returnDate" type="date" value="${today()}"></div></div>
       <div class="fld"><span>${esc(s('items'))}</span><select id="returnSourceLine">${options}</select></div>
       <div class="fldrow c2"><div class="fld"><span>${esc(s('qty'))}</span><input id="returnQty" type="number" min="0.0001" step="0.0001" value="1"></div>
-      <div class="fld"><span>${esc(s('reason'))}</span><input id="returnReason" value="Fictional packaging damage"></div></div>`,
+      <div class="fld"><span>${esc(s('reason'))}</span><input id="returnReason" maxlength="200" required></div></div>`,
       actions:btn(s('cancel'),{cls:'soft',attrs:'data-return-cancel'})+btn(s('create'),{icon:'plus',cls:'primary',attrs:'data-return-create'})});
     document.querySelector('[data-return-cancel]')?.addEventListener('click',closeModal);
     document.querySelector('[data-return-create]')?.addEventListener('click',async event=>{
       const button=event.currentTarget,select=document.querySelector('#returnSourceLine'),option=select.selectedOptions[0];
+      if(!option||!document.querySelector('#returnReason').reportValidity()||!document.querySelector('#returnQty').reportValidity()) return;
       setActionBusy(button,true);
       try{
         const result=await adapter().create('sales/returns',{
@@ -163,6 +164,16 @@
       }catch(error){setActionBusy(button,false);toast(translateApiError(error,t('common.operationFailed')),'danger');}
     });
   }
+
+  window.openReturnForDelivery=async function(delivery){
+    const a=adapter();
+    const [lines,invoice,products]=await Promise.all([
+      listAllPages('sales/delivery-lines',{deliveryId:delivery.id}),
+      a.get('sales/invoices',delivery.invoiceId).then(result=>result.data),
+      listPage('inventory/products'),
+    ]);
+    newReturnModal({deliveries:[delivery],deliveryLines:lines.data,invoices:[invoice],products:products.data},openReturn);
+  };
 
   SCREENS['sales-returns']=async function(root){
     const s=copy(),data=await load(),deliveries=byId(data.deliveries),invoices=byId(data.invoices);
@@ -186,9 +197,9 @@
     });
   };
 
-  SCREENS['sales-return']=async function(root){
-    const s=copy(),data=await load(),id=Number(window.ACTIVE_SALES_RETURN_ID)||Number(data.returns[0]?.id);
-    const row=data.returns.find(item=>Number(item.id)===id)||data.returns[0];
+  SCREENS['sales-return']=async function(root,params){
+    const s=copy(),data=await load(),id=Number(params?.id||window.ACTIVE_SALES_RETURN_ID)||Number(data.returns[0]?.id);
+    const row=id?data.returns.find(item=>Number(item.id)===id)||(await adapter().get('sales/returns',id)).data:data.returns[0];
     const crumb=[DB.company.name,{label:t('nav.sales'),route:'sales-home'},{label:s('returns'),route:'sales-returns'}];
     if(!row){
       caseDetailPage(root,{
@@ -200,8 +211,14 @@
     }
     window.ACTIVE_SALES_RETURN_ID=Number(row.id);
     const deliveries=byId(data.deliveries),invoices=byId(data.invoices),products=byId(data.products),warehouses=byId(data.warehouses);
-    const delivery=deliveries.get(Number(row.deliveryId))||{},inv=invoices.get(Number(row.invoiceId))||{},cust=customerFor(data,delivery);
-    const lines=data.returnLines.filter(line=>Number(line.returnId)===Number(row.id));
+    const [delivery,inv,{data:lines}]=await Promise.all([
+      deliveries.get(Number(row.deliveryId))||adapter().get('sales/deliveries',row.deliveryId).then(result=>result.data),
+      invoices.get(Number(row.invoiceId))||adapter().get('sales/invoices',row.invoiceId).then(result=>result.data),
+      listAllPages('sales/return-lines',{returnId:row.id}),
+    ]);
+    const cust=await readVisibleSalesCustomer(inv.customerId);
+    const credit=data.credits.find(note=>note.returnId===row.id)||
+      (row.status==='credited'?(await listAllPages('sales/credit-notes',{invoiceId:row.invoiceId})).data.find(note=>note.returnId===row.id):null);
     const rows=lines.map((line,index)=>`<tr><td class="lineno">${index+1}</td><td class="l li-name"><b>${esc((products.get(Number(line.productId))||{}).name||'#'+line.productId)}</b></td>
       <td class="tnum">${num(Number(line.qty))}</td><td class="tnum">${esc(money(line.unitPrice,inv.currency))}</td>
       <td class="tnum">${esc(money(line.netAmount,inv.currency))}</td><td class="tnum">${esc(money(line.taxAmount,inv.currency))}</td></tr>`).join('');
@@ -213,11 +230,11 @@
     const actions=row.status==='requested'
       ?btn(s('reject'),{icon:'x',cls:'danger',attrs:'data-return-action="reject"'})
         +btn(s('receiveCredit'),{icon:'coins',cls:'primary',attrs:'data-return-action="receive-and-credit"'})
-      :'';
+      :credit?btn(pass11Copy('credit')+' · '+credit.docNo,{icon:'coins',cls:'primary',attrs:'data-return-credit'}):'';
     caseDetailPage(root,{
       module:'sales',route:'sales-return',active:'sales-returns',title:s('returnDoc'),
       description:s('help'),crumb:[...crumb,{cur:row.docNo}],
-      identity:{title:cust.name||'—',code:row.docNo,meta:row.reason},
+      identity:{title:cust?.name||'—',code:row.docNo,meta:row.reason},
       statuses:[{label:s(row.status),tone:tone(row.status)}],
       lifecycle:{label:s('status'),current:row.status,steps:lifecycleSteps},
       facts:[
@@ -231,6 +248,7 @@
       context:{title:s('total'),body:`<div class="sumcard"><div class="sumrow"><span class="sk2">${esc(s('net'))}</span><span class="sv tnum">${esc(money(netTotal,inv.currency))}</span></div><div class="sumrow"><span class="sk2">${esc(s('tax'))}</span><span class="sv tnum">${esc(money(taxTotal,inv.currency))}</span></div><div class="sumrow total"><span class="sk2">${esc(s('total'))}</span><span class="sv tnum">${esc(money(netTotal+taxTotal,inv.currency))}</span></div></div><div class="callout info">${ic('info')}<span>${esc(s('help'))}</span></div>`},
       actions,
     });
+    root.querySelector('[data-return-credit]')?.addEventListener('click',()=>openCredit(credit.id));
     root.querySelectorAll('[data-return-action]').forEach(button=>button.addEventListener('click',async()=>{
       const action=button.dataset.returnAction;root.querySelectorAll('[data-return-action]').forEach(node=>setActionBusy(node,true));
       try{
@@ -263,22 +281,79 @@
     });
   };
 
-  SCREENS['credit-note']=async function(root){
-    const s=copy(),data=await load(),id=Number(window.ACTIVE_SALES_CREDIT_ID)||Number(data.credits[0]?.id);
-    const credit=data.credits.find(row=>Number(row.id)===id)||data.credits[0];
-    if(!credit){root.innerHTML=`<div class="content full"><section class="master"><div class="pagehead"><div class="h1row"><h1>${esc(s('creditNotes'))}</h1></div><div class="h1sub">${esc(s('creditHelp'))}</div></div><div class="statepanel empty"><h3>${esc(s('emptyCredit'))}</h3></div></section></div>`;return;}
-    const inv=byId(data.invoices).get(Number(credit.invoiceId))||{},ret=byId(data.returns).get(Number(credit.returnId))||{};
-    const creditLines=data.creditLines.filter(line=>Number(line.creditNoteId)===Number(credit.id)),products=byId(data.products);
-    const rows=creditLines.map((line,index)=>`<tr><td class="lineno">${index+1}</td><td class="l">${esc((products.get(Number(line.productId))||{}).name||'#'+line.productId)}</td>
-      <td class="tnum">${num(Number(line.qty))}</td><td class="tnum">${esc(money(line.netAmount,credit.currency))}</td><td class="tnum">${esc(money(line.taxAmount,credit.currency))}</td></tr>`).join('');
-    root.innerHTML=`<div class="content full"><section class="master"><div class="pagehead">${crumbs([DB.company.name,{label:t('nav.sales'),route:'sales-home'},{label:s('creditNotes'),route:'credit-notes'},{cur:credit.docNo}])}${salesNav('credit-notes')}</div>
-      <div class="docwrap"><div class="docpage"><div class="dochead"><div class="dh-row1"><div><h1 class="dt">${ic('coins')}${esc(s('creditNote'))} <span class="dnum">${esc(credit.docNo)}</span></h1>
-      <div class="h1sub">${esc(s('against'))} ${esc(inv.docNo||'—')} · ${esc(ret.docNo||'—')}</div></div>${cap(s(credit.status),tone(credit.status))}</div>
-      <div class="docmeta"><div class="dm"><small>${esc(s('date'))}</small><b>${esc(dateValue(credit.noteDate))}</b></div><div class="dm"><small>${esc(s('net'))}</small><b>${esc(money(credit.netAmount,credit.currency))}</b></div>
-      <div class="dm"><small>${esc(s('tax'))}</small><b>${esc(money(credit.taxAmount,credit.currency))}</b></div><div class="dm"><small>${esc(s('total'))}</small><b>${esc(money(credit.totalAmount,credit.currency))}</b></div></div></div>
-      <div class="panel"><div class="panel-h"><h3>${esc(s('items'))}</h3></div><table class="lines"><thead><tr><th class="lineno">#</th><th class="l">${esc(s('product'))}</th><th>${esc(s('qty'))}</th><th>${esc(s('net'))}</th><th>${esc(s('tax'))}</th></tr></thead><tbody>${rows}</tbody></table></div>
-      <div class="doclayout"><div class="panel"><div class="panel-body">${indicator({tone:'ok',icon:'box',label:s('movement'),value:creditLines.length,sub:s('gl')})}</div></div></div>
-      </div></div></section></div>`;
+  SCREENS['credit-note']=async function(root,params){
+    const s=copy(),p=pass11Copy,a=adapter(),id=Number(params?.id||window.ACTIVE_SALES_CREDIT_ID);
+    const credit=id?(await a.get('sales/credit-notes',id)).data:
+      (await a.list('sales/credit-notes',{limit:1})).data[0];
+    if(!credit){
+      root.innerHTML=modulePage({module:'sales',route:'credit-note',title:s('creditNotes'),
+        body:statePanel({icon:'coins',title:s('emptyCredit')})});
+      return;
+    }
+    const [inv,ret,{data:creditLines},{data:products},settlements]=await Promise.all([
+      a.get('sales/invoices',credit.invoiceId).then(result=>result.data),
+      credit.returnId?a.get('sales/returns',credit.returnId).then(result=>result.data):null,
+      listAllPages('sales/credit-note-lines',{creditNoteId:credit.id}),
+      listPage('inventory/products'),
+      pass11CanRead()?listAllPages('finance/receivable-settlements',{creditNoteId:credit.id}).then(result=>result.data):[],
+    ]);
+    const buyer=await readVisibleSalesCustomer(inv.customerId);
+    const destination=new Map();
+    await Promise.all([...new Set(settlements.map(row=>row.invoiceId).filter(Boolean))].map(async id=>{
+      destination.set(id,(await a.get('sales/invoices',id)).data);
+    }));
+    const reload=()=>navigate('credit-note',{id:credit.id});
+    const available=Number(credit.totalAmount)-Number(credit.settledAmount);
+    const canSettle=credit.status==='posted'&&available>0&&pass11CanPost();
+    const value=amount=>esc(pass11Money(amount,credit.currency));
+    const items=byId(products);
+    const rows=creditLines.map((line,index)=>`<tr><td class="lineno">${index+1}</td>
+      <td class="l" data-business-text>${esc(line.description||items.get(Number(line.productId))?.name||'—')}</td>
+      <td class="tnum">${num(Number(line.qty))}</td><td class="tnum">${value(line.netAmount)}</td><td class="tnum">${value(line.taxAmount)}</td></tr>`).join('');
+    root.innerHTML=`<div class="content full"><section class="master" data-credit-document><div class="pagehead">
+      ${crumbs([DB.company.name,{label:t('nav.sales'),route:'sales-home'},{label:s('creditNotes'),route:'credit-notes'},{cur:credit.docNo}])}${salesNav('credit-notes')}</div>
+      <div class="docwrap"><div class="docpage"><div class="dochead"><div class="dh-row1"><div>
+      <h1 class="dt">${ic('coins')}${esc(s('creditNote'))} <span class="dnum">${esc(credit.docNo)}</span></h1>
+      <div class="h1sub" data-business-text>${esc(buyer?.name||'—')}${credit.reason?' · '+esc(credit.reason):''}</div></div>${cap(s(credit.status),tone(credit.status))}</div>
+      <div class="docmeta"><div class="dm"><small>${esc(s('date'))}</small><b>${esc(dateValue(credit.noteDate))}</b></div>
+      <div class="dm"><small>${esc(s('net'))}</small><b>${value(credit.netAmount)}</b></div>
+      <div class="dm"><small>${esc(s('tax'))}</small><b>${value(credit.taxAmount)}</b></div>
+      <div class="dm"><small>${esc(s('total'))}</small><b>${value(credit.totalAmount)}</b></div></div></div>
+      <div class="doclayout"><div class="docmain">
+        <div class="panel"><div class="panel-h"><h3>${esc(s('items'))}</h3></div><div class="tablewrap">
+          <table class="lines"><thead><tr><th class="lineno">#</th><th class="l">${esc(s('product'))}</th>
+          <th>${esc(s('qty'))}</th><th>${esc(s('net'))}</th><th>${esc(s('tax'))}</th></tr></thead><tbody>${rows}</tbody></table>
+        </div></div>
+        <div class="panel"><div class="panel-h"><h3>${esc(p('allocated'))}</h3></div><div class="panel-body">
+          ${settlements.length?settlements.map(row=>`<div class="sales-settlement-entry"><div>
+            ${row.invoiceId?btn(destination.get(row.invoiceId).docNo,{attrs:`data-credit-invoice="${row.invoiceId}"`}):
+              `<strong>${esc(p('refunded'))} · ${esc(p(row.refundMethod))}</strong>`}
+            <small>${esc(dateValue(row.settlementDate))}${row.refundReference?' · '+esc(row.refundReference):''}</small></div><b>${value(row.amount)}</b></div>`).join(''):
+            `<span class="muted">${esc(t('common.noRecords'))}</span>`}
+        </div></div>
+      </div><aside class="summary">
+        <div class="sumcard"><div class="sumrow"><span>${esc(p('allocated'))}</span><b>${value(credit.settledAmount)}</b></div>
+          <div class="sumrow total"><span>${esc(p('unapplied'))}</span><b>${value(available)}</b></div></div>
+        <div class="sumcard"><h3>${esc(t('doc.tab.related'))}</h3><div class="sales-linked-documents">
+          ${btn(inv.docNo,{icon:'receipt',attrs:'data-credit-source'})}
+          ${ret?btn(ret.docNo,{icon:'refresh',attrs:'data-credit-return'}):''}
+          ${ret?btn(s('delivery'),{icon:'truck',attrs:'data-credit-delivery'}):''}
+        </div></div>
+      </aside></div></div></div>
+      ${canSettle?`<div class="set-savebar"><div class="grow"></div>
+        ${btn(p('refund'),{icon:'coins',attrs:'data-credit-refund'})}
+        ${btn(p('applyCredit'),{icon:'check',cls:'primary',attrs:'data-credit-apply'})}</div>`:''}
+    </section></div>`;
+    root.querySelector('[data-credit-source]').addEventListener('click',()=>pass11OpenInvoice(inv.docNo));
+    root.querySelector('[data-credit-return]')?.addEventListener('click',()=>openReturn(ret.id));
+    root.querySelector('[data-credit-delivery]')?.addEventListener('click',()=>navigate('delivery-order',{id:ret.deliveryId}));
+    root.querySelectorAll('[data-credit-invoice]').forEach(button=>button.addEventListener('click',()=>{
+      pass11OpenInvoice(destination.get(Number(button.dataset.creditInvoice)).docNo);
+    }));
+    root.querySelector('[data-credit-apply]')?.addEventListener('click',event=>{
+      if(buyer)pass11Run(event.currentTarget,()=>pass11Allocation({buyer,invoiceRecord:inv,note:credit,onDone:reload}));
+    });
+    root.querySelector('[data-credit-refund]')?.addEventListener('click',()=>pass11Refund(credit,reload));
   };
 
   SCREENS['debit-notes']=async function(root){

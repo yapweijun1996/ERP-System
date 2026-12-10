@@ -37,7 +37,7 @@
   var PG_DATA_DIR = 'idb://erp-system-demo';
   var PG_IDB_NAME = '/pglite/erp-system-demo';
   var BOOT_TIMEOUT_MS = 45000;
-  var DEMO_SCHEMA_VERSION = 129;
+  var DEMO_SCHEMA_VERSION = 130;
   var DEMO_PACK_VERSION = '17';
   var DEMO_IMPERSONATOR_KEY = 'aria-demo-impersonator-email';
 
@@ -254,6 +254,23 @@
       });
     }
     return !seeded;
+  }
+
+  async function ensureSalesDemoPostingPeriod(db){
+    await db.query(
+      `with sample_month as (
+         select date_trunc('month', now() at time zone 'Asia/Singapore')::date as first_day
+       )
+       insert into accounting_period (master_fn, company_fn, fiscal_year, period_no, label, start_date, end_date)
+       select c.master_fn, c.company_fn, extract(year from m.first_day)::int,
+         extract(month from m.first_day)::int, to_char(m.first_day,'YYYY-MM'),
+         m.first_day, (m.first_day + interval '1 month - 1 day')::date
+       from company c cross join sample_month m
+       where c.master_fn = 'M1' and c.company_fn in ('C-SG', 'C-MY')
+         and not exists (select 1 from accounting_period p
+           where p.master_fn = c.master_fn and p.company_fn = c.company_fn
+             and p.end_date >= m.first_day and p.start_date < m.first_day + interval '1 month')
+       on conflict (master_fn, company_fn, fiscal_year, period_no) do nothing`);
   }
 
   async function ensureDemoDrafts(db){
@@ -1279,6 +1296,7 @@
       }
       // Table/column presence and version markers do not prove ON CONFLICT arbiters exist.
       await runtime.ensureDemoUniqueIndexes(db);
+      await optionalTopUp('ensureSalesDemoPostingPeriod',function(){ return ensureSalesDemoPostingPeriod(db); },freshlySeeded);
       await optionalTopUp('ensureDemoDrafts',function(){ return ensureDemoDrafts(db); },freshlySeeded);
       reportBootProgress(45,'Loading showcase data','Preparing the deterministic enterprise demo pack…','loading');
       var showcaseLoaded = await ensureShowcasePack(db, freshlySeeded);
@@ -2001,6 +2019,8 @@
     'sales/commission-lines':'sales_commission_line',
     'sales/commission-sources':'sales_commission_source',
     'finance/accounts':'account',
+    'finance/customer-receipts':'customer_receipt',
+    'finance/receivable-settlements':'receivable_settlement',
     'finance/gl-entries':'gl_entry',
     'finance/journals':'journal_header',
     'finance/journal-lines':'journal_line',
@@ -2175,9 +2195,17 @@
     }
     return null;
   }
+  async function assertReceivableRead(key){
+    if(['finance/customer-receipts','finance/receivable-settlements'].includes(key)){
+      if(!await state.runtime.commands.hasPermissionWithin(state.orm,SCOPE,Number(state.activeUserId),'finance.read')){
+        throw new Error('Permission denied');
+      }
+    }
+  }
   async function list(resource, query){
     var key=normalizeResource(resource);
     requireEffectiveModuleForResource(key);
+    await assertReceivableRead(key);
     var adminResult=await listAdminResource(key, query);
     if(adminResult) return adminResult;
     if(key==='account/activity'){
@@ -2288,6 +2316,14 @@
       'sales/quotation-lines':{quotationId:'quotation_id'},
       'sales/order-lines':{orderId:'order_id'},
       'sales/deliveries':{orderId:'order_id'},
+      'sales/delivery-lines':{deliveryId:'delivery_id'},
+      'sales/return-lines':{returnId:'return_id'},
+      'sales/returns':{deliveryId:'delivery_id',invoiceId:'invoice_id'},
+      'sales/invoices':{customerId:'customer_id',orderId:'order_id'},
+      'sales/credit-notes':{invoiceId:'invoice_id'},
+      'sales/credit-note-lines':{creditNoteId:'credit_note_id'},
+      'finance/customer-receipts':{customerId:'customer_id'},
+      'finance/receivable-settlements':{invoiceId:'invoice_id',receiptId:'receipt_id',creditNoteId:'credit_note_id'},
       'finance/journal-lines':{journalId:'journal_id'},
       'finance/gl-entries':{accountId:'account_id'},
       'inventory/stock-movements':{refId:'ref_id'},
@@ -2314,6 +2350,8 @@
       sql+=' and '+numericFilters[filter]+'=$'+params.length;
     });
     var textFilters={
+      'sales/orders':{docNo:'doc_no'},
+      'sales/invoices':{docNo:'doc_no'},
       'inventory/adjustments':{kind:'kind'},
       'inventory/stock-movements':{refType:'ref_type'},
       'finance/gl-entries':{journalRef:'journal_ref'},
@@ -2333,6 +2371,10 @@
         sql+=' and (strpos(lower(name),lower('+searchParam+'))>0 or strpos(lower(code),lower('+searchParam+'))>0)';
       }
     }
+    if(query.status!=null&&['sales/invoices','finance/customer-receipts','sales/deliveries','sales/price-lists'].includes(key)){
+      params.push(String(query.status));
+      sql+=' and status=$'+params.length;
+    }
     params.push(limit+1);
     sql+=' order by id asc limit $'+params.length;
     var rows=(await requireDemoDb().query(sql,params)).rows;
@@ -2343,6 +2385,7 @@
   async function get(resource,id){
     var key=normalizeResource(resource);
     requireEffectiveModuleForResource(key);
+    await assertReceivableRead(key);
     if(key==='hr/employee-accounts'){
       return {data:await state.runtime.commands.readEmployeeAccount(
         state.orm,SCOPE,Number(id)),meta:{}};
@@ -2399,7 +2442,18 @@
       if(typeof console!=='undefined'&&console.warn) console.warn('[erp-system] demo audit write failed', e);
     }
   }
-  async function create(resource,payload){
+  async function writeReceivable(resource,id,name,payload,key){
+    requireEffectiveModuleForResource(resource);
+    return requireDemoDb().transaction(function(tx){
+      return state.runtime.commands.writeReceivableWithin(
+        state.runtime.createOrm(tx),SCOPE,Number(state.activeUserId),resource,id,name,payload,key);
+    });
+  }
+  async function create(resource,payload,idempotencyKey){
+    var key=normalizeResource(resource);
+    if(['finance/customer-receipts','sales/credit-notes'].includes(key)){
+      return writeReceivable(key,null,'create',payload,idempotencyKey);
+    }
     var result=await createInner(resource,payload);
     var entityId=result&&result.data&&(result.data.id!=null?result.data.id:null);
     if(normalizeResource(resource)!=='inventory/adjustments') await recordDemoAudit(normalizeResource(resource), entityId, 'create');
@@ -2895,9 +2949,13 @@
     }
     throw new Error('Update is not implemented for ERP resource: '+key);
   }
-  async function action(resource,id,name,payload){
-    var result=await actionInner(resource,id,name,payload);
+  async function action(resource,id,name,payload,idempotencyKey){
     var key=normalizeResource(resource);
+    if((key==='finance/customer-receipts'&&['allocate','reverse'].includes(name))||
+      (key==='sales/credit-notes'&&['apply','refund'].includes(name))){
+      return writeReceivable(key,Number(id),name,payload,idempotencyKey);
+    }
+    var result=await actionInner(resource,id,name,payload);
     if(key!=='inventory/adjustments'&&!['post-invoice','set-stock-count-threshold'].includes(name)) await recordDemoAudit(key,id,name);
     return result;
   }
@@ -3698,6 +3756,14 @@
       meta:{},
     };
   }
+  async function customerStatement(query){
+    requireEffectiveModuleForResource('finance/receivable-settlements');
+    await assertReceivableRead('finance/receivable-settlements');
+    return state.runtime.commands.buildCustomerStatement(state.orm,{
+      masterFn:SCOPE.masterFn,activeCompanyFn:SCOPE.companyFn,actorUserId:reportActorUserId(),
+      customerId:Number(query.customerId),offset:query.offset,
+    });
+  }
   async function arAging(query){
     query=query||{};
     return state.runtime.commands.buildArAgingReport(state.orm,{
@@ -3768,6 +3834,7 @@
   }
   var financeReports={
     arAgingOptions:arAgingOptions,
+    customerStatement:customerStatement,
     arAging:arAging,
     options:profitLossOptions,
     profitLoss:profitLoss,

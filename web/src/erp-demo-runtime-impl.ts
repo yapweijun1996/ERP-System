@@ -25,6 +25,8 @@ import type { DB } from '../../src/data/db';
 import type { Scope } from '../../src/data/repo';
 import { seedDemo } from '../../src/data/seed';
 import { hasPermission } from '../../src/auth/permissions';
+import { receivableActions, receivableCreates } from '../../src/api/receivableCommands';
+import { beginIdempotentRequest, completeIdempotentRequest } from '../../src/api/idempotency';
 import { appendAudit, listEntityAudit } from '../../src/api/audit';
 import { validateReceiptUpload } from '../../src/modules/documents/receiptValidation';
 import {
@@ -481,6 +483,7 @@ import {
 } from '../../src/modules/finance/profitLoss';
 import {
   buildArAgingReport,
+  buildCustomerStatement,
   getArAgingOptions,
   type ArAgingRequest,
 } from '../../src/modules/finance/arAging';
@@ -721,6 +724,35 @@ export const erpDemoRuntime = Object.freeze({
       return executeCompanyReceiptPackPurge(
         asDomainDb(db), scope, actorUserId, packId, requestId, expectedVersion, now,
       );
+    },
+    async writeReceivableWithin(
+      db: DemoOrm, scope: Scope, actorUserId: number, resource: string,
+      id: number | null, action: string, payload: Record<string, unknown>, key: string,
+    ) {
+      const tx = asDomainDb(db);
+      const create = Object.hasOwn(receivableCreates, resource)
+        ? receivableCreates[resource as keyof typeof receivableCreates] : null;
+      const definition = receivableActions[`${resource}/${action}`];
+      const permission = id == null ? create?.permission : definition?.permission;
+      if (!permission || !await hasPermission(tx, demoSession(scope, actorUserId), permission)) {
+        throw new Error('Permission denied.');
+      }
+      if (!key || key.length > 200 || 'masterFn' in payload || 'companyFn' in payload) {
+        throw new Error('Invalid request or idempotency key.');
+      }
+      const operation = id == null ? `${resource}:create` : `${resource}:${id}:${action}`;
+      const claim = await beginIdempotentRequest(tx, { ...scope, actorUserId }, key, operation, payload);
+      if (claim.kind === 'replay') return claim.body;
+      if (claim.kind === 'conflict') throw new Error('This idempotency key has already been used.');
+      const data = id == null ? await create!.execute(tx, scope, payload)
+        : await definition.execute(tx, scope, id, payload);
+      const body = { data, meta: {} };
+      await appendAudit(tx, {
+        ...scope, actorUserId, requestId: key, entity: resource, action,
+        entityId: id ?? (data as { id: number }).id, after: data,
+      });
+      await completeIdempotentRequest(tx, claim.recordId, id == null ? 201 : 200, body);
+      return body;
     },
     hasPermissionWithin(
       db: DemoOrm,
@@ -1210,6 +1242,9 @@ export const erpDemoRuntime = Object.freeze({
       input: Pick<ArAgingRequest, 'masterFn' | 'activeCompanyFn' | 'actorUserId'>,
     ) {
       return getArAgingOptions(asDomainDb(db), input);
+    },
+    buildCustomerStatement(db: DemoOrm, input: Parameters<typeof buildCustomerStatement>[1]) {
+      return buildCustomerStatement(asDomainDb(db), input);
     },
     buildArAgingReport(db: DemoOrm, input: ArAgingRequest) {
       return buildArAgingReport(asDomainDb(db), input);

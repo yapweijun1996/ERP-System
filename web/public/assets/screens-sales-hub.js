@@ -108,7 +108,7 @@ function salesInvoiceViewFacts(invoice,asOf,periodStart,periodEnd){
   const settled=statusKey==='paid'||(!draft&&!cancelled&&balance<=0);
   const outstanding=!draft&&!cancelled&&!settled&&balance>0;
   const overdue=outstanding&&due<String(asOf||'');
-  const displayStatus=draft?'Draft':cancelled?'Cancelled':settled?'Paid':overdue?'Overdue':'Posted';
+  const displayStatus=draft?'Draft':cancelled?'Cancelled':settled?'Paid':paid>0?'Partially Paid':overdue?'Overdue':'Posted';
   const postedInPeriod=!draft&&!cancelled
     &&date>=String(periodStart||'')
     &&date<=String(periodEnd||'');
@@ -121,7 +121,7 @@ function salesInvoiceViewFacts(invoice,asOf,periodStart,periodEnd){
     balance,
     rawStatus,
     status:displayStatus,
-    agingStatus:displayStatus,
+    agingStatus:overdue?'Overdue':displayStatus,
     isOutstanding:outstanding,
     isOverdue:overdue,
     postedInPeriod,
@@ -138,7 +138,7 @@ async function readVisibleSalesCustomer(id){
   }
 }
 
-async function prepareCanonicalSalesData(){
+async function prepareCanonicalSalesData(selected={}){
   const adapter=window.ErpSystemData;
   if(adapter&&adapter.mode==='fallback'){
     if(
@@ -181,6 +181,26 @@ async function prepareCanonicalSalesData(){
   const [
     customers,orders,orderLines,invoices,products,warehouses,warehouseDefaults,stockLevels,approvals,
   ]=pages.map(page=>page.data);
+  if(selected.orderNo||selected.invoiceNo){
+    const directInvoice=selected.invoiceNo?(await listPage('sales/invoices',{docNo:selected.invoiceNo,limit:1})).data[0]:null;
+    const directOrder=directInvoice?(await adapter.get('sales/orders',directInvoice.orderId)).data:
+      selected.orderNo?(await listPage('sales/orders',{docNo:selected.orderNo,limit:1})).data[0]:null;
+    const replace=(collection,row)=>{
+      if(!row)return;
+      const index=collection.findIndex(item=>item.id===row.id);
+      if(index<0)collection.push(row);else collection[index]=row;
+    };
+    if(directOrder){
+      replace(orders,directOrder);
+      const [relatedLines,relatedInvoice]=await Promise.all([
+        listAllPages('sales/order-lines',{orderId:directOrder.id}),
+        directInvoice||listPage('sales/invoices',{orderId:directOrder.id,limit:1}).then(result=>result.data[0]),
+      ]);
+      const otherLines=orderLines.filter(line=>Number(line.orderId)!==Number(directOrder.id));
+      orderLines.splice(0,orderLines.length,...otherLines,...relatedLines.data);
+      replace(invoices,relatedInvoice);
+    }
+  }
   const customerById=new Map(customers.map(row=>[row.id,row]));
   const orderById=new Map(orders.map(row=>[row.id,row]));
   const productById=new Map(products.map(row=>[row.id,row]));
@@ -351,7 +371,7 @@ async function prepareCanonicalSalesData(){
       so:order.docNo||`Order #${row.orderId}`,
       orderId:row.orderId,
       total,
-      paid:row.status==='paid'?total:0,
+      paid:row.status==='paid'?total:salesNumber(row.appliedAmount),
       rawStatus:row.status,
       currency:row.currency,
       doc:true,

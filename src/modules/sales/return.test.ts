@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { DB } from '../../data/db';
 import {
   account,
+  accountingPeriod,
   company,
   currency,
   customer,
@@ -49,10 +50,12 @@ async function fixture(db: DB, fifo = false) {
     warehouseId: location.id,
     qty: '0',
   });
+  await db.insert(master).values({ masterFn: SCOPE.masterFn, name: 'Sales Group', loginCode: 'SALES' });
+  await db.insert(currency).values({ code: 'SGD', name: 'Singapore Dollar', symbol: 'S$' });
+  await db.insert(company).values({ ...SCOPE, name: 'Sales company', currency: 'SGD', country: 'SG', taxRegime: 'GST' });
+  await db.insert(accountingPeriod).values({ ...SCOPE, fiscalYear: 2024, periodNo: 6,
+    label: 'June 2024', startDate: '2024-06-01', endDate: '2024-06-30' });
   if (fifo) {
-    await db.insert(master).values({ masterFn: SCOPE.masterFn, name: 'Sales Group', loginCode: 'SALES' });
-    await db.insert(currency).values({ code: 'SGD', name: 'Singapore Dollar', symbol: 'S$' });
-    await db.insert(company).values({ ...SCOPE, name: 'Sales company', currency: 'SGD', country: 'SG', taxRegime: 'GST' });
     await db.transaction(tx => setInventoryCostingWithin(tx, SCOPE, 'fifo'));
     await receiveStock(db, SCOPE, {
       productId: item.id, warehouseId: location.id, qty: 2,

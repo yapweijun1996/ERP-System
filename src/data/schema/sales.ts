@@ -250,7 +250,8 @@ export const invoice = pgTable('invoice', {
   // customer's mutable current owner.
   salespersonUserId: bigint('salesperson_user_id', { mode: 'number' })
     .references(() => appUser.userId),
-  status: text('status').notNull().default('unpaid'),  // unpaid | paid | cancelled
+  status: text('status').notNull().default('unpaid'),  // unpaid | partially_paid | paid | cancelled
+  appliedAmount: numeric('applied_amount', { precision: 18, scale: 2 }).notNull().default('0'),
   version: integer('version').notNull().default(1),
   invoiceDate: date('invoice_date').notNull(),
   currency: text('currency').notNull(),
@@ -261,6 +262,8 @@ export const invoice = pgTable('invoice', {
 }, (t) => [
   uniqueIndex('uq_invoice_docno').on(t.masterFn, t.companyFn, t.docNo),
   index('idx_invoice_order').on(t.masterFn, t.companyFn, t.orderId),
+  index('idx_invoice_customer_status').on(t.masterFn, t.companyFn, t.customerId, t.status, t.id),
+  check('ck_invoice_applied_amount', sql`${t.appliedAmount} >= 0 and ${t.appliedAmount} <= ${t.totalAmount}`),
   index('idx_invoice_salesperson_date').on(
     t.masterFn, t.companyFn, t.salespersonUserId, t.invoiceDate, t.id,
   ),
@@ -364,11 +367,13 @@ export const salesCreditNote = pgTable('sales_credit_note', {
   id: bigint('id', { mode: 'number' }).generatedAlwaysAsIdentity().primaryKey(),
   ...tenant,
   docNo: text('doc_no').notNull(),
-  returnId: bigint('return_id', { mode: 'number' }).notNull().references(() => salesReturn.id),
+  returnId: bigint('return_id', { mode: 'number' }).references(() => salesReturn.id),
   invoiceId: bigint('invoice_id', { mode: 'number' }).notNull().references(() => invoice.id),
   status: text('status').notNull().default('posted'),
   version: integer('version').notNull().default(1),
   noteDate: date('note_date').notNull(),
+  reason: text('reason'),
+  settledAmount: numeric('settled_amount', { precision: 18, scale: 2 }).notNull().default('0'),
   currency: text('currency').notNull(),
   netAmount: numeric('net_amount', { precision: 18, scale: 2 }).notNull(),
   taxAmount: numeric('tax_amount', { precision: 18, scale: 2 }).notNull(),
@@ -378,6 +383,7 @@ export const salesCreditNote = pgTable('sales_credit_note', {
   uniqueIndex('uq_sales_credit_note_docno').on(t.masterFn, t.companyFn, t.docNo),
   uniqueIndex('uq_sales_credit_note_return').on(t.masterFn, t.companyFn, t.returnId),
   index('idx_sales_credit_note_invoice').on(t.masterFn, t.companyFn, t.invoiceId, t.id),
+  check('ck_sales_credit_note_settled', sql`${t.settledAmount} >= 0 and ${t.settledAmount} <= ${t.totalAmount}`),
   check('ck_sales_credit_note_status', sql`${t.status} in ('posted', 'cancelled')`),
 ]);
 
@@ -387,9 +393,11 @@ export const salesCreditNoteLine = pgTable('sales_credit_note_line', {
   creditNoteId: bigint('credit_note_id', { mode: 'number' }).notNull()
     .references(() => salesCreditNote.id),
   lineNo: integer('line_no').notNull(),
-  returnLineId: bigint('return_line_id', { mode: 'number' }).notNull()
+  returnLineId: bigint('return_line_id', { mode: 'number' })
     .references(() => salesReturnLine.id),
-  productId: bigint('product_id', { mode: 'number' }).notNull().references(() => product.id),
+  productId: bigint('product_id', { mode: 'number' }).references(() => product.id),
+  orderLineId: bigint('order_line_id', { mode: 'number' }).references(() => salesOrderLine.id),
+  description: text('description'),
   qty: numeric('qty', { precision: 18, scale: 4 }).notNull(),
   netAmount: numeric('net_amount', { precision: 18, scale: 2 }).notNull(),
   taxAmount: numeric('tax_amount', { precision: 18, scale: 2 }).notNull(),
@@ -398,6 +406,56 @@ export const salesCreditNoteLine = pgTable('sales_credit_note_line', {
   uniqueIndex('uq_sales_credit_note_line').on(
     t.masterFn, t.companyFn, t.creditNoteId, t.lineNo,
   ),
+  check('ck_sales_credit_note_line_source', sql`${t.returnLineId} is not null or ${t.orderLineId} is not null`),
+]);
+
+/** Sales AR receipts are distinct from treasury receipts for project progress claims. */
+export const customerReceipt = pgTable('customer_receipt', {
+  id: bigint('id', { mode: 'number' }).generatedAlwaysAsIdentity().primaryKey(),
+  ...tenant,
+  customerId: bigint('customer_id', { mode: 'number' }).notNull().references(() => customer.id),
+  docNo: text('doc_no').notNull(),
+  receivedDate: date('received_date').notNull(),
+  currency: text('currency').notNull(),
+  method: text('method').notNull(),
+  reference: text('reference').notNull(),
+  amount: numeric('amount', { precision: 18, scale: 2 }).notNull(),
+  allocatedAmount: numeric('allocated_amount', { precision: 18, scale: 2 }).notNull().default('0'),
+  status: text('status').notNull().default('posted'),
+  version: integer('version').notNull().default(1),
+  reversedDate: date('reversed_date'),
+  reversalReason: text('reversal_reason'),
+  ...timestamps,
+}, (t) => [
+  uniqueIndex('uq_customer_receipt_docno').on(t.masterFn, t.companyFn, t.docNo),
+  index('idx_customer_receipt_customer').on(t.masterFn, t.companyFn, t.customerId, t.id),
+  check('ck_customer_receipt_amount', sql`${t.amount} > 0 and ${t.allocatedAmount} >= 0 and ${t.allocatedAmount} <= ${t.amount}`),
+  check('ck_customer_receipt_method', sql`${t.method} in ('bank', 'cash')`),
+  check('ck_customer_receipt_status', sql`(${t.status} = 'posted' and ${t.reversedDate} is null and ${t.reversalReason} is null)
+    or (${t.status} = 'reversed' and ${t.reversedDate} is not null and ${t.reversalReason} is not null)`),
+]);
+
+/** Append-only allocations. A cash refund consumes a credit note without an invoice target. */
+export const receivableSettlement = pgTable('receivable_settlement', {
+  id: bigint('id', { mode: 'number' }).generatedAlwaysAsIdentity().primaryKey(),
+  ...tenant,
+  receiptId: bigint('receipt_id', { mode: 'number' }).references(() => customerReceipt.id),
+  creditNoteId: bigint('credit_note_id', { mode: 'number' }).references(() => salesCreditNote.id),
+  invoiceId: bigint('invoice_id', { mode: 'number' }).references(() => invoice.id),
+  settlementDate: date('settlement_date').notNull(),
+  amount: numeric('amount', { precision: 18, scale: 2 }).notNull(),
+  refundMethod: text('refund_method'),
+  refundReference: text('refund_reference'),
+  ...timestamps,
+}, (t) => [
+  index('idx_receivable_settlement_receipt').on(t.masterFn, t.companyFn, t.receiptId, t.id),
+  index('idx_receivable_settlement_credit').on(t.masterFn, t.companyFn, t.creditNoteId, t.id),
+  index('idx_receivable_settlement_invoice').on(t.masterFn, t.companyFn, t.invoiceId, t.id),
+  check('ck_receivable_settlement_source', sql`num_nonnulls(${t.receiptId}, ${t.creditNoteId}) = 1`),
+  check('ck_receivable_settlement_amount', sql`${t.amount} > 0`),
+  check('ck_receivable_settlement_target', sql`(${t.invoiceId} is not null and ${t.refundMethod} is null and ${t.refundReference} is null)
+    or (${t.invoiceId} is null and ${t.creditNoteId} is not null and ${t.refundMethod} is not null
+      and ${t.refundMethod} in ('bank', 'cash') and ${t.refundReference} is not null)`),
 ]);
 
 export const salesDebitNote = pgTable('sales_debit_note', {

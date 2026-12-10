@@ -23,8 +23,10 @@ export async function renderSalesDocumentPdf(document: SalesOutputDocument) {
     features: receiptPdfFontFeatures,
   });
 
-  const columns = [36, 285, 365, 466];
-  const widths = [237, 68, 89, 91];
+  const widths = document.columns.length === 4 ? [237, 68, 89, 81]
+    : document.columns.length === 6 ? [64, 80, 117, 66, 75, 73]
+      : document.columns.map(() => 523 / document.columns.length - 8);
+  const columns = widths.map((_width, index) => 36 + widths.slice(0, index).reduce((x, width) => x + width + 8, 0));
   const fontSize = 10;
   let page = pdf.addPage([595, 842]);
   let y = 806;
@@ -58,8 +60,13 @@ export async function renderSalesDocumentPdf(document: SalesOutputDocument) {
   }
 
   function headings() {
-    document.columns.forEach((value, index) => text(value, columns[index]));
-    y -= 9;
+    const labels = document.columns.map((value, index) => wrap(value, widths[index]));
+    const count = Math.max(...labels.map(label => label.length));
+    for (let index = 0; index < count; index++) {
+      labels.forEach((label, column) => text(label[index], columns[column]));
+      y -= 14;
+    }
+    y += 5;
     page.drawLine({ start: { x: 36, y }, end: { x: 559, y }, thickness: 0.5 });
     y -= 16;
   }
@@ -90,8 +97,8 @@ export async function renderSalesDocumentPdf(document: SalesOutputDocument) {
   if (y - document.totals.length * 17 < 46) startPage();
   y -= 8;
   for (const [label, value] of document.totals) {
-    text(label, columns[2]);
-    text(value, columns[3]);
+    text(label, 270);
+    text(value, 559 - font.widthOfTextAtSize(value, fontSize));
     y -= 17;
   }
   return savePdfWithOpenTypeFonts(pdf, [font]);

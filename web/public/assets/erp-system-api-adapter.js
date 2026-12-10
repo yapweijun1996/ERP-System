@@ -238,6 +238,9 @@
     arAgingOptions:function(){
       return apiRequest('finance/reports/ar-aging/options');
     },
+    customerStatement:function(query){
+      return apiRequest('finance/reports/ar-aging/statement'+queryString(query));
+    },
     arAging:function(query){
       return apiRequest('finance/reports/ar-aging'+queryString(query));
     },

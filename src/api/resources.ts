@@ -14,6 +14,8 @@ import {
   account,
   activity,
   bankReceipt,
+  customerReceipt,
+  receivableSettlement,
   bankStatement,
   bankStatementLine,
   contact,
@@ -282,6 +284,7 @@ const RESOURCE_DEFINITIONS: Record<string, ResourceDefinition> = {
     status: stockReservation.status,
   }),
   'sales/orders': resource(salesOrder, 'sales.read', {
+    textFilters: { docNo: salesOrder.docNo },
     status: salesOrder.status,
     customerId: salesOrder.customerId,
     versionColumn: salesOrder.version,
@@ -344,19 +347,25 @@ const RESOURCE_DEFINITIONS: Record<string, ResourceDefinition> = {
     versionColumn: salesDelivery.version,
     numericFilters: { orderId: salesDelivery.orderId },
   }),
-  'sales/delivery-lines': resource(salesDeliveryLine, 'sales.read'),
+  'sales/delivery-lines': resource(salesDeliveryLine, 'sales.read', { numericFilters: { deliveryId: salesDeliveryLine.deliveryId } }),
   'sales/returns': resource(salesReturn, 'sales.read', {
     status: salesReturn.status,
     versionColumn: salesReturn.version,
+    numericFilters: { deliveryId: salesReturn.deliveryId, invoiceId: salesReturn.invoiceId },
     allowedActions: ['receive-and-credit', 'reject'],
     createPermission: 'sales.write',
   }),
-  'sales/return-lines': resource(salesReturnLine, 'sales.read'),
+  'sales/return-lines': resource(salesReturnLine, 'sales.read', { numericFilters: { returnId: salesReturnLine.returnId } }),
   'sales/credit-notes': resource(salesCreditNote, 'sales.read', {
     status: salesCreditNote.status,
     versionColumn: salesCreditNote.version,
+    numericFilters: { invoiceId: salesCreditNote.invoiceId },
+    createPermission: 'sales.write',
+    allowedActions: ['apply', 'refund'],
   }),
-  'sales/credit-note-lines': resource(salesCreditNoteLine, 'sales.read'),
+  'sales/credit-note-lines': resource(salesCreditNoteLine, 'sales.read', {
+    numericFilters: { creditNoteId: salesCreditNoteLine.creditNoteId },
+  }),
   'sales/debit-notes': resource(salesDebitNote, 'sales.read', {
     status: salesDebitNote.status,
     versionColumn: salesDebitNote.version,
@@ -420,9 +429,11 @@ const RESOURCE_DEFINITIONS: Record<string, ResourceDefinition> = {
     numericFilters: { quotationId: salesQuotationLine.quotationId },
   }),
   'sales/invoices': resource(invoice, 'sales.read', {
+    textFilters: { docNo: invoice.docNo },
     status: invoice.status,
     customerId: invoice.customerId,
     versionColumn: invoice.version,
+    numericFilters: { orderId: invoice.orderId },
   }),
   'crm/customers': resource(customer, 'crm.read', {
     createPermission: 'crm.write',
@@ -451,6 +462,15 @@ const RESOURCE_DEFINITIONS: Record<string, ResourceDefinition> = {
   }),
   'finance/journal-lines': resource(journalLine, 'finance.read', {
     numericFilters: { journalId: journalLine.journalId },
+  }),
+  'finance/customer-receipts': resource(customerReceipt, 'finance.read', {
+    status: customerReceipt.status, customerId: customerReceipt.customerId,
+    versionColumn: customerReceipt.version, createPermission: 'finance.write',
+    allowedActions: ['allocate', 'reverse'],
+  }),
+  'finance/receivable-settlements': resource(receivableSettlement, 'finance.read', {
+    numericFilters: { invoiceId: receivableSettlement.invoiceId, receiptId: receivableSettlement.receiptId,
+      creditNoteId: receivableSettlement.creditNoteId },
   }),
   'finance/bank-receipts': resource(bankReceipt, 'finance.read', { createPermission: 'finance.write' }),
   'finance/bank-statements': resource(bankStatement, 'finance.read', {

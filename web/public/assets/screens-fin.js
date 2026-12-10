@@ -136,7 +136,7 @@ function salesOrderDetailCopy(){
 }
 
 SCREENS['sales-order'] = async function(root, params){
-  await prepareCanonicalSalesData();
+  await prepareCanonicalSalesData({orderNo:params?.no});
   const copy=salesOrderDetailCopy();
   const d=params?.no?DB.salesOrderDocs?.[params.no]:DB.so0418;
   if(!d){
@@ -147,10 +147,11 @@ SCREENS['sales-order'] = async function(root, params){
     return;
   }
   const a=window.ErpSystemData;
-  const [customer,delivery]=await Promise.all([
+  const [customer,delivery,quote]=await Promise.all([
     d.cust?.id&&d.cust.code==='—'&&a.mode!=='fallback' ? readVisibleSalesCustomer(d.cust.id) : null,
     d.rawStatus==='confirmed'&&routeAllowed('delivery-order')&&a.mode!=='fallback'
       ?a.list('sales/deliveries',{orderId:d.id,limit:1}).then(result=>result.data?.[0]) : null,
+    a.mode==='fallback'?null:a.list('sales/quotations',{orderId:d.id,limit:1}).then(result=>result.data?.[0]),
   ]);
   const c={name:'Unknown customer',balance:0,limit:null,overdue:0,...d.cust,...customer};
   const invoice=DB.salesInvoiceDocs?.['INV-'+d.no];
@@ -219,10 +220,11 @@ SCREENS['sales-order'] = async function(root, params){
         <div class="dactions">${statusBadge(displayStatus)}
           ${d.approvalStatus==='pending'&&routeAllowed('so-approvals')?btn(t('route.so-approvals'),{icon:'flow',cls:'primary',attrs:'data-so-review'}):''}
           ${canConfirm?btn(copy.confirm,{icon:'check',cls:'primary',attrs:'data-act="confirm-order"'}):''}
-          ${delivery?btn(t('route.delivery-order'),{icon:'truck',cls:'soft',attrs:'data-so-delivery'}):''}
-          ${invoice&&routeAllowed('sales-invoice')?btn(t('route.sales-invoice'),{icon:'receipt',cls:'soft',attrs:'data-so-invoice'}):''}
+          ${delivery?btn(t('route.delivery-order'),{icon:'truck',cls:'primary',attrs:'data-so-delivery'}):''}
+          ${invoice&&routeAllowed('sales-invoice')?btn(t('route.sales-invoice'),{icon:'receipt',cls:delivery?'soft':'primary',attrs:'data-so-invoice'}):''}
           ${a.mode==='fallback'?'':btn(t('common.print'),{icon:'print',cls:'soft',attrs:'data-so-print'})}<button class="btn soft sm" id="soMoreBtn" data-tip="${esc(copy.more)}" aria-haspopup="menu" aria-expanded="false" aria-label="${esc(copy.more)}">${ic('more')}<span>${esc(copy.more)}</span></button></div>
       </div>
+      ${quote?`<div class="sales-linked-documents">${btn(t('route.quotation')+' · '+quote.docNo,{icon:'receipt',attrs:'data-so-quote'})}</div>`:''}
       ${stepperHtml}
       <div class="docmeta">
         <div class="dm"><small>${esc(t('common.customer'))}</small><div class="partner">${profileAvatar({name:c.name,cls:'pav',size:26})}<b>${esc(c.name)}</b></div></div>
@@ -323,6 +325,7 @@ SCREENS['sales-order'] = async function(root, params){
   $$('#soTabs .tab').forEach(b=>b.addEventListener('click',()=>tab(b.dataset.t)));
   tab('audit');
   bindSalesDocumentOutput(root.querySelector('[data-so-print]'),'sales/orders',d.id,t('doc.so'),false);
+  root.querySelector('[data-so-quote]')?.addEventListener('click',()=>navigate('quotation',{id:quote.id}));
   root.querySelector('[data-so-review]')?.addEventListener('click',()=>navigate('so-approvals',{orderId:d.id}));
   root.querySelector('[data-so-delivery]')?.addEventListener('click',()=>navigate('delivery-order',{id:delivery.id}));
   root.querySelector('[data-so-invoice]')?.addEventListener('click',()=>navigate('sales-invoice',{no:invoice.no}));
@@ -342,7 +345,12 @@ SCREENS['sales-order'] = async function(root, params){
         'sales-confirm-'+d.id,
       );
       const res=response.data;
-      toast(d.no+' '+copy.confirmed+' · '+res.invDocNo+' ('+money(res.total)+')','ok');
+      if(res.creditWarning){
+        const value=res.creditWarning;
+        toast(`${pass11Copy('creditLimitWarning')} ${formatCurrency(value.exposure,value.currency)} / ${formatCurrency(value.limit,value.currency)}`,'warn');
+      }else{
+        toast(d.no+' '+copy.confirmed+' · '+res.invDocNo+' ('+money(res.total)+')','ok');
+      }
       await prepareCanonicalSalesData();
       navigate('sales-order',{no:d.no});   // re-render from refreshed data
     }catch(e){

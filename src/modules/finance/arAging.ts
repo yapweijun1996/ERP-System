@@ -1,8 +1,8 @@
-import { and, asc, eq, lte } from 'drizzle-orm';
+import { and, asc, eq, inArray, lte, sql } from 'drizzle-orm';
 import Decimal from 'decimal.js';
 import type { DB } from '../../data/db';
 import { withTenantTransaction } from '../../data/tenantTransaction';
-import { company, customer, invoice } from '../../data/schema';
+import { company, customer, customerReceipt, invoice, salesCreditNote } from '../../data/schema';
 
 const DUE_DAYS = 30;
 const DEFAULT_LIMIT = 50;
@@ -51,8 +51,8 @@ export interface ArAgingReport {
     nextCursor: string | null;
     totalCount: number;
     generatedAt: string;
-    source: 'unpaid_sales_invoices';
-    balanceBasis: 'unpaid_invoice_total';
+    source: 'open_sales_invoices';
+    balanceBasis: 'invoice_total_less_allocations';
   };
 }
 
@@ -104,8 +104,10 @@ function decodeCursor(value: string | undefined): Cursor | null {
   }
 }
 
-function isoDate(now: Date): string {
-  return now.toISOString().slice(0, 10);
+function isoDate(now: Date, timeZone: string): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone,
+    year: 'numeric', month: '2-digit', day: '2-digit',
+  }).format(now);
 }
 
 function addUtcDays(value: string, days: number): Date {
@@ -166,6 +168,7 @@ export async function getArAgingOptions(
       companyFn: company.companyFn,
       name: company.name,
       currency: company.currency,
+      timeZone: company.timeZone,
     }).from(company).where(and(
       eq(company.masterFn, scope.masterFn),
       eq(company.companyFn, scope.companyFn),
@@ -180,7 +183,7 @@ export async function getArAgingOptions(
       eq(customer.companyFn, scope.companyFn),
     )).orderBy(asc(customer.name), asc(customer.id));
     return {
-      asOf: isoDate(now),
+      asOf: isoDate(now, companyRow.timeZone),
       currency: companyRow.currency,
       company: companyRow,
       customers,
@@ -205,14 +208,14 @@ export async function buildArAgingReport(
     throw new ArAgingError('invalid_report_query', 'customerId must be a positive integer.');
   }
   const cursor = decodeCursor(input.cursor);
-  const asOf = isoDate(now);
   const scope = { masterFn: input.masterFn, companyFn: input.activeCompanyFn };
   return withTenantTransaction(db, scope, async (tx) => {
-    const [companyRow] = await tx.select({ currency: company.currency }).from(company).where(and(
+    const [companyRow] = await tx.select({ currency: company.currency, timeZone: company.timeZone }).from(company).where(and(
       eq(company.masterFn, scope.masterFn),
       eq(company.companyFn, scope.companyFn),
     )).limit(1);
     if (!companyRow) throw new ArAgingError('company_not_found', 'Active company was not found.');
+    const asOf = isoDate(now, companyRow.timeZone);
 
     const customers = await tx.select({
       id: customer.id,
@@ -231,11 +234,12 @@ export async function buildArAgingReport(
       customerId: invoice.customerId,
       invoiceDate: invoice.invoiceDate,
       currency: invoice.currency,
-      totalAmount: invoice.totalAmount,
+      balance: sql<string>`${invoice.totalAmount} - ${invoice.appliedAmount}`,
     }).from(invoice).where(and(
       eq(invoice.masterFn, scope.masterFn),
       eq(invoice.companyFn, scope.companyFn),
-      eq(invoice.status, 'unpaid'),
+      inArray(invoice.status, ['unpaid', 'partially_paid']),
+      sql`${invoice.totalAmount} > ${invoice.appliedAmount}`,
       lte(invoice.invoiceDate, asOf),
       ...(input.customerId ? [eq(invoice.customerId, input.customerId)] : []),
     ));
@@ -257,7 +261,7 @@ export async function buildArAgingReport(
       const amounts = amountsByCustomer.get(invoiceRow.customerId) ?? emptyAmounts();
       const dueDate = addUtcDays(invoiceRow.invoiceDate, DUE_DAYS);
       const age = Math.floor((asOfDate.getTime() - dueDate.getTime()) / 86_400_000);
-      const amount = decimal(invoiceRow.totalAmount);
+      const amount = decimal(invoiceRow.balance);
       if (age <= 0) amounts.notDue = amounts.notDue.plus(amount);
       else if (age <= 30) amounts.days1To30 = amounts.days1To30.plus(amount);
       else if (age <= 60) amounts.days31To60 = amounts.days31To60.plus(amount);
@@ -323,9 +327,94 @@ export async function buildArAgingReport(
         nextCursor: hasMore && page.length ? encodeCursor(page[page.length - 1]) : null,
         totalCount: allRows.length,
         generatedAt: now.toISOString(),
-        source: 'unpaid_sales_invoices',
-        balanceBasis: 'unpaid_invoice_total',
+        source: 'open_sales_invoices',
+        balanceBasis: 'invoice_total_less_allocations',
       },
     };
   });
+}
+
+
+type StatementRequest = Pick<ArAgingRequest, 'masterFn' | 'activeCompanyFn' | 'actorUserId'> & {
+  customerId: number;
+  offset?: number;
+};
+
+type StatementItem = {
+  id: number; type: 'invoice' | 'receipt' | 'credit'; number: string; date: string;
+  dueDate: string | null; original: string; outstanding: string;
+};
+
+export async function buildCustomerStatement(db: DB, input: StatementRequest, now = new Date()) {
+  const offset = input.offset ?? 0;
+  if (!Number.isSafeInteger(input.customerId) || input.customerId <= 0
+    || !Number.isSafeInteger(offset) || offset < 0) {
+    throw new ArAgingError('invalid_report_query', 'A valid customerId and offset are required.');
+  }
+  const scope = { masterFn: input.masterFn, companyFn: input.activeCompanyFn };
+  return withTenantTransaction(db, scope, async tx => {
+    const [buyer] = await tx.select({ id: customer.id, name: customer.name, code: customer.code,
+      currency: company.currency, timeZone: company.timeZone,
+    }).from(customer).innerJoin(company, and(
+      eq(company.masterFn, customer.masterFn), eq(company.companyFn, customer.companyFn),
+    )).where(and(eq(customer.masterFn, scope.masterFn), eq(customer.companyFn, scope.companyFn),
+      eq(customer.id, input.customerId)));
+    if (!buyer) throw new ArAgingError('customer_not_found', 'Customer was not found in the active company.');
+    const asOf = isoDate(now, buyer.timeZone);
+    const openItems = sql`
+      select i.id, 'invoice' as type, i.doc_no as number, i.invoice_date as date,
+        i.invoice_date + ${DUE_DAYS}::integer as due_date, i.total_amount as original,
+        i.total_amount - i.applied_amount as outstanding, i.currency
+      from ${invoice} i
+      where i.master_fn = ${scope.masterFn} and i.company_fn = ${scope.companyFn}
+        and i.customer_id = ${buyer.id} and i.invoice_date <= ${asOf}
+        and i.status in ('unpaid', 'partially_paid') and i.total_amount > i.applied_amount
+      union all
+      select r.id, 'receipt', r.doc_no, r.received_date, null, r.amount, r.allocated_amount - r.amount, r.currency
+      from ${customerReceipt} r
+      where r.master_fn = ${scope.masterFn} and r.company_fn = ${scope.companyFn}
+        and r.customer_id = ${buyer.id} and r.received_date <= ${asOf}
+        and r.status = 'posted' and r.amount > r.allocated_amount
+      union all
+      select c.id, 'credit', c.doc_no, c.note_date, null, c.total_amount, c.settled_amount - c.total_amount, c.currency
+      from ${salesCreditNote} c join ${invoice} i
+        on i.master_fn = c.master_fn and i.company_fn = c.company_fn and i.id = c.invoice_id
+      where c.master_fn = ${scope.masterFn} and c.company_fn = ${scope.companyFn}
+        and i.customer_id = ${buyer.id} and c.note_date <= ${asOf}
+        and c.status = 'posted' and c.total_amount > c.settled_amount`;
+    type StatementRow = {
+      id: string | null; type: StatementItem['type'] | null; number: string; date: string;
+      due_date: string | null; original: string; outstanding: string;
+      invoices: string; credits: string; balance: string; count: string; mixed: boolean;
+    };
+    const results = await tx.execute<StatementRow>(sql`
+      with items as (${openItems}), totals as (
+        select coalesce(sum(outstanding) filter (where type = 'invoice'), 0)::numeric(18,2) as invoices,
+          coalesce(-sum(outstanding) filter (where type <> 'invoice'), 0)::numeric(18,2) as credits,
+          coalesce(sum(outstanding), 0)::numeric(18,2) as balance,
+          count(*) as count, coalesce(bool_or(currency <> ${buyer.currency}), false) as mixed
+        from items
+      )
+      select p.id, p.type, p.number, p.date::text, p.due_date::text, p.original, p.outstanding, t.*
+      from totals t left join lateral (
+        select * from items order by date, type, id limit ${MAX_LIMIT} offset ${offset}
+      ) p on true order by p.date, p.type, p.id`);
+    const { rows } = results as { rows: StatementRow[] };
+    const totals = rows[0];
+    if (totals.mixed) {
+      throw new ArAgingError('UNSUPPORTED_RECEIVABLE_CURRENCY',
+        'Open items include currencies other than the company functional currency.');
+    }
+    const items: StatementItem[] = rows.flatMap(row => row.type ? [{
+      id: Number(row.id), type: row.type, number: row.number, date: row.date,
+      dueDate: row.due_date, original: row.original, outstanding: row.outstanding,
+    }] : []);
+    return {
+      data: {
+        asOf, customer: { id: buyer.id, name: buyer.name, code: buyer.code }, currency: buyer.currency,
+        items, invoices: totals.invoices, credits: totals.credits, balance: totals.balance,
+      },
+      meta: { nextOffset: offset + items.length < Number(totals.count) ? offset + items.length : null },
+    };
+  }, { isolationLevel: 'repeatable read' });
 }

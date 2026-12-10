@@ -1,8 +1,8 @@
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import Decimal from 'decimal.js';
 import type { DB } from '../../data/db';
 import type { Scope } from '../../data/repo';
-import { customer, invoice, salesCreditProfile } from '../../data/schema';
+import { company, customer, invoice, salesCreditProfile } from '../../data/schema';
 
 export class SalesCreditError extends Error {
   constructor(message: string) {
@@ -125,22 +125,27 @@ export async function assertCustomerCreditWithin(
     throw new SalesCreditError(`Customer is on credit hold: ${profile.holdReason || 'No reason'}.`);
   }
   const [row] = await exec.select({
-    exposure: sql<string>`coalesce(sum(${invoice.totalAmount}), 0)`,
+    exposure: sql<string>`coalesce(sum(${invoice.totalAmount} - ${invoice.appliedAmount}), 0)`,
   }).from(invoice).where(and(
     eq(invoice.masterFn, scope.masterFn),
     eq(invoice.companyFn, scope.companyFn),
     eq(invoice.customerId, customerId),
-    eq(invoice.status, 'unpaid'),
+    inArray(invoice.status, ['unpaid', 'partially_paid']),
     eq(invoice.currency, currency),
   ));
   const current = new Decimal(row?.exposure ?? 0);
   const requested = amount(additionalExposure, 'Additional exposure');
   const limit = new Decimal(profile.creditLimit);
-  if (current.plus(requested).gt(limit)) {
-    throw new SalesCreditError(
-      `Credit limit exceeded: ${current.plus(requested).toFixed(2)} > ${limit.toFixed(2)}.`,
-    );
+  const exposure = current.plus(requested);
+  if (exposure.lte(limit)) return;
+  const [configuration] = await exec.select({ mode: company.salesCreditLimitMode }).from(company).where(and(
+    eq(company.masterFn, scope.masterFn), eq(company.companyFn, scope.companyFn),
+  ));
+  if (configuration?.mode === 'warn') {
+    return { exposure: exposure.toFixed(2), limit: limit.toFixed(2), currency };
   }
+  throw new SalesCreditError(`Credit limit exceeded: ${exposure.toFixed(2)} > ${limit.toFixed(2)}.`);
+
 }
 
 export function createCreditProfile(db: DB, scope: Scope, input: CreateCreditProfileInput) {

@@ -121,14 +121,17 @@
       return;
     }
     window.ACTIVE_SALES_DELIVERY_ID=Number(delivery.id);
-    const order=byId(data.orders).get(Number(delivery.orderId))||{};
-    const invoice=byId(data.invoices).get(Number(delivery.invoiceId))||{};
+    const a=adapter();
+    const [order,invoice,{data:lines},{data:returns}]=await Promise.all([
+      byId(data.orders).get(Number(delivery.orderId))||a.get('sales/orders',delivery.orderId).then(result=>result.data),
+      delivery.invoiceId?(byId(data.invoices).get(Number(delivery.invoiceId))||a.get('sales/invoices',delivery.invoiceId).then(result=>result.data)):{},
+      listAllPages('sales/delivery-lines',{deliveryId:delivery.id}),
+      listAllPages('sales/returns',{deliveryId:delivery.id}),
+    ]);
     const customer=byId(data.customers).get(Number(order.customerId))||
       (order.customerId?await readVisibleSalesCustomer(order.customerId):null)||{};
     const products=byId(data.products),warehouses=byId(data.warehouses);
-    const lines=data.lines.filter(row=>Number(row.deliveryId)===Number(delivery.id))
-      .sort((a,b)=>Number(a.lineNo)-Number(b.lineNo));
-    const rows=lines.map((line,index)=>{
+    const rows=lines.sort((a,b)=>a.lineNo-b.lineNo).map((line,index)=>{
       const item=products.get(Number(line.productId))||{};
       const wh=warehouses.get(Number(line.warehouseId))||{};
       return `<tr><td class="lineno">${index+1}</td><td class="l li-name"><b>${esc(item.name||'#'+line.productId)}</b>
@@ -151,14 +154,24 @@
         <table class="lines"><thead><tr><th class="lineno">#</th><th class="l">${esc(s('product'))}</th>
           <th class="l">${esc(s('warehouse'))}</th><th>${esc(s('quantity'))}</th></tr></thead><tbody>${rows}</tbody></table></div>
       <div class="panel"><div class="panel-h"><h3>${esc(s('trace'))}</h3></div><div class="panel-body">
-        ${relatedDocs([{no:order.docNo||'#'+delivery.orderId,label:s('order'),meta:s('delivered'),status:order.status||'confirmed'},
-          {no:invoice.docNo||'#'+delivery.invoiceId,label:s('invoice'),meta:s('trace'),status:invoice.status||'unpaid'}])}
+        <div class="sales-linked-documents">${btn(order.docNo,{icon:'bag',attrs:'data-view-delivery-order'})}
+        ${invoice.docNo?btn(invoice.docNo,{icon:'receipt',attrs:'data-delivery-linked-invoice'}):''}
+        ${returns.map(record=>btn(record.docNo,{icon:'refresh',attrs:`data-delivery-return="${record.id}"`})).join('')}</div>
       </div></div></div></div>
       <div class="set-savebar"><div class="grow"></div>
-        ${btn(s('viewOrder'),{icon:'bag',cls:'soft',attrs:'data-view-delivery-order'})}
-        ${btn(s('viewInvoice'),{icon:'receipt',cls:'primary',attrs:'data-view-delivery-invoice'})}</div>
+        ${delivery.status==='delivered'&&delivery.invoiceId&&lines.length&&userHasAnyPermission(['sales.write'])
+          ?btn(t('route.sales-return'),{icon:'refresh',attrs:'data-delivery-new-return'}):''}
+        ${invoice.docNo?btn(s('viewInvoice'),{icon:'receipt',cls:'primary',attrs:'data-view-delivery-invoice'}):''}</div>
     </section></div>`;
     root.querySelector('[data-view-delivery-order]')?.addEventListener('click',()=>navigate('sales-order',{no:order.docNo}));
-    root.querySelector('[data-view-delivery-invoice]')?.addEventListener('click',()=>navigate('sales-invoice',{no:invoice.docNo}));
+    root.querySelectorAll('[data-view-delivery-invoice],[data-delivery-linked-invoice]').forEach(button=>{
+      button.addEventListener('click',()=>pass11OpenInvoice(invoice.docNo));
+    });
+    root.querySelector('[data-delivery-new-return]')?.addEventListener('click',event=>{
+      pass11Run(event.currentTarget,()=>window.openReturnForDelivery(delivery));
+    });
+    root.querySelectorAll('[data-delivery-return]').forEach(button=>button.addEventListener('click',()=>{
+      navigate('sales-return',{id:Number(button.dataset.deliveryReturn)});
+    }));
   };
 })();

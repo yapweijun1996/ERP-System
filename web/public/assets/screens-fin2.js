@@ -840,7 +840,8 @@ SCREENS['ar-aging'] = async function(root){
         {label:t('ar.overduePercent'),value:report.data.metrics.overduePercent==null?'—':`${report.data.metrics.overduePercent}%`},
         {label:t('ar.customers'),value:num(report.data.metrics.customerCount)},
       ]:[],
-      toolbarContent:`<div class="report-list-customer">${control}</div>${errorHtml}`,
+      toolbarContent:`<div class="report-list-customer">${control}</div>
+        ${customerId?btn(pass11Copy('statement'),{icon:'receipt',attrs:`data-ar-statement="${Number(customerId)}"`}):''}${errorHtml}`,
       toolbarActions:[{
         label:loading?t('ar.loading'):t('ar.run'),icon:loading?'refresh':'play',
         cls:'primary',disabled:loading,onClick:()=>loadReport({reset:true}),
@@ -849,7 +850,9 @@ SCREENS['ar-aging'] = async function(root){
       columns:[
         {label:t('ar.customer'),sticky:true,render:row=>row.isTotal
           ?`<b>${esc(row.customerName)}</b>`
-          :`<div class="cellsub"><b>${esc(row.customerName)}</b><small>${esc(row.customerCode)}</small></div>`},
+          :`<div class="cellsub">
+            <button class="btn soft" data-ar-statement="${row.customerId}" aria-label="${esc(pass11Copy('statement')+' · '+row.customerName)}">
+              <span data-business-text>${esc(row.customerName)}</span></button><small>${esc(row.customerCode)}</small></div>`},
         {label:t('ar.notDue'),align:'r',render:row=>amount(row.notDue)},
         {label:t('ar.days1To30'),align:'r',render:row=>amount(row.days1To30)},
         {label:t('ar.days31To60'),align:'r',render:row=>amount(row.days31To60)},
@@ -872,6 +875,9 @@ SCREENS['ar-aging'] = async function(root){
             loadReport({reset:true});
           },
         });
+        root.querySelectorAll('[data-ar-statement]').forEach(button=>button.addEventListener('click',()=>{
+          pass11Run(button,()=>pass11Statement(Number(button.dataset.arStatement),button));
+        }));
         root.querySelector('[data-ar-retry]')?.addEventListener('click',()=>loadReport({reset:false}));
         root.querySelector('[data-ar-prev]')?.addEventListener('click',()=>{
           if(pageIndex<=0||loading) return;

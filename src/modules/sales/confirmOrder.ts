@@ -3,6 +3,7 @@ import { resolveWarehouseWithin } from '../inventory/warehouse';
 //   sales_order + lines → issue stock per line → invoice → balanced gl_entry.
 // Any failure (e.g. a line with insufficient stock) rolls the ENTIRE chain back: no order,
 // no lines, no stock movements, no invoice, no ledger postings. See docs/DATA_MODEL.md §4.
+import Decimal from 'decimal.js';
 import { and, eq, sql } from 'drizzle-orm';
 import type { DB } from '../../data/db';
 import type { Scope } from '../../data/repo';
@@ -92,7 +93,10 @@ async function postOrderWithin(
   lineCount = lines.length,
 ) {
   if (lineCount === 0) throw new PostingError(`Sales order ${order.docNo} has no lines`);
-  await assertCustomerCreditWithin(
+  if (!new Decimal(money(order.net)).plus(money(order.tax)).eq(money(order.total))) {
+    throw new PostingError('Sales invoice journal must balance.');
+  }
+  const creditWarning = await assertCustomerCreditWithin(
     exec,
     scope,
     order.customerId,
@@ -180,7 +184,7 @@ async function postOrderWithin(
       status: 'delivered',
       version: 2,
       updatedAt: sql`now()`,
-    }).where(eq(salesDelivery.id, delivery.id));
+    }).where(and(eq(salesDelivery.masterFn, scope.masterFn), eq(salesDelivery.companyFn, scope.companyFn), eq(salesDelivery.id, delivery.id)));
   }
 
   return {
@@ -194,6 +198,7 @@ async function postOrderWithin(
     total: order.total,
     lines: lineCount,
     movementIds,
+    ...(creditWarning ? { creditWarning } : {}),
   };
 }
 

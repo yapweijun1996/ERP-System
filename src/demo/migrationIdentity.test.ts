@@ -45,7 +45,7 @@ async function fixture(version=118,current: boolean|'hr'|'preInventory'|'preFifo
 async function preserved(db:PGlite) {
   const result:Record<string,unknown>={};
   for(const table of ['master','app_user','role','user_company_role','retained_custom_note'])result[table]=(await db.query('select * from '+table+' order by 1')).rows;
-  result.company=(await db.query(`select to_jsonb(company) - 'inventory_costing_method' - 'stock_count_approval_threshold'
+  result.company=(await db.query(`select to_jsonb(company) - 'inventory_costing_method' - 'stock_count_approval_threshold' - 'sales_credit_limit_mode'
     as company from company order by company_fn`)).rows;
   result.employee=(await db.query('select id,master_fn,company_fn,employee_no,full_name,department,job_title from employee order by id')).rows;
   result.company_profile=(await db.query<{n:number}>("select count(*)::int as n from pg_tables where schemaname='public' and tablename='company_profile'")).rows[0].n?(await db.query('select * from company_profile order by master_fn,company_fn')).rows:[];

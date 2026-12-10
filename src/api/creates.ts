@@ -1,3 +1,4 @@
+import { receivableCreates } from './receivableCommands';
 import { saveReorderRuleWithin } from '../modules/inventory/replenishment';
 import { createWarehouseWithin } from '../modules/inventory/warehouse';
 import type { DB } from '../data/db';
@@ -496,6 +497,14 @@ const CREATES: Record<string, CreateDefinition> = {
     execute(tx, scope, payload) {
       return createSalesOrderWithin(tx, scope, payload as unknown as CreateSalesOrderInput);
     },
+  },
+  'finance/customer-receipts': {
+    ...receivableCreates['finance/customer-receipts'],
+    idempotency: 'required', audit: 'required',
+  },
+  'sales/credit-notes': {
+    ...receivableCreates['sales/credit-notes'],
+    idempotency: 'required', audit: 'required',
   },
   'sales/quotations': {
     permission: 'sales.write',

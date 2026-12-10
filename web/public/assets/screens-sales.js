@@ -32,9 +32,10 @@ async function salesDocumentOutput(button, resource, id, title, download){
       const adapter=window.ErpSystemData;
       const companyName=DB.company.name;
       const {data:record}=await adapter.get(resource,id);
+      const isQuote=resource==='sales/quotations';
       const [customer,{data:lines}]=await Promise.all([
         readVisibleSalesCustomer(record.customerId),
-        listAllPages('sales/order-lines',{orderId:record.orderId??id}),
+        isQuote?listAllPages('sales/quotation-lines',{quotationId:id}):listAllPages('sales/order-lines',{orderId:record.orderId??id}),
       ]);
       if(!button.isConnected)return;
       const quantity=new Intl.NumberFormat(document.documentElement.lang,{maximumFractionDigits:4});
@@ -43,7 +44,8 @@ async function salesDocumentOutput(button, resource, id, title, download){
       });
       const output={
         title:`${title} ${record.docNo}`,
-        details:[companyName,customer?.name||`#${record.customerId}`,dateValue(record.invoiceDate||record.orderDate)],
+        details:[companyName,customer?.name||`#${record.customerId}`,dateValue(record.invoiceDate||record.orderDate||record.quoteDate),
+          ...(isQuote?[pass11Copy('revision')+' '+record.revision, dateValue(record.quoteDate)+' → '+dateValue(record.validUntil)]:[])],
         columns:[t('appr.col.item'),t('appr.col.qty'),t('appr.col.unitprice'),t('appr.col.amount')],
         rows:lines.sort((a,b)=>a.lineNo-b.lineNo).map(line=>[
           line.description,`${quantity.format(Number(line.qty))} ${line.uom}`,
@@ -242,7 +244,7 @@ SCREENS['delivery-order'] = function(root){
 
 /* ---------------- SALES INVOICE (document) ---------------- */
 SCREENS['sales-invoice'] = async function(root, params){
-  await prepareCanonicalSalesData();
+  await prepareCanonicalSalesData({invoiceNo:params?.no});
   const record=params?.no?DB.salesInvoiceDocs?.[params.no]:DB.invoice0331;
   if(!record){
     root.innerHTML=modulePage({module:'sales',route:'sales-invoice',title:t('route.sales-invoice'),
@@ -252,17 +254,30 @@ SCREENS['sales-invoice'] = async function(root, params){
     return;
   }
   const adapter=window.ErpSystemData;
-  const [customer,delivery]=await Promise.all([
+  const [customer,delivery,credits,settlements]=await Promise.all([
     record.customerId&&record.code==='—'&&adapter.mode!=='fallback'
       ?readVisibleSalesCustomer(record.customerId):null,
     record.orderId&&adapter.mode!=='fallback'
       ?listPage('sales/deliveries',{orderId:record.orderId,status:'delivered',limit:1})
         .then(result=>result.data.find(row=>Number(row.invoiceId)===Number(record.id)))
       :null,
+    adapter.mode!=='fallback'?listAllPages('sales/credit-notes',{invoiceId:record.id}).then(result=>result.data):[],
+    adapter.mode!=='fallback'&&pass11CanRead()
+      ?listAllPages('finance/receivable-settlements',{invoiceId:record.id}).then(result=>result.data):[],
   ]);
   const d={...record,cust:customer?.name||record.cust};
+  const p=pass11Copy;
+  const receipts=new Map();
+  await Promise.all([...new Set(settlements.map(row=>row.receiptId).filter(Boolean))].map(async id=>{
+    receipts.set(id,(await adapter.get('finance/customer-receipts',id)).data);
+  }));
+  const creditById=new Map(credits.map(note=>[note.id,note]));
+  await Promise.all([...new Set(settlements.map(row=>row.creditNoteId).filter(id=>id&&!creditById.has(id)))].map(async id=>{
+    creditById.set(id,(await adapter.get('sales/credit-notes',id)).data);
+  }));
+  const reload=()=>navigate('sales-invoice',{no:d.no});
   const {sub,discGiven,tax,total}=docTotals(d);
-  const balance=total-d.paid, paidPct=total?Math.round(d.paid/total*100):0;
+  const balance=d.balance??Math.max(0,total-d.paid), paidPct=total?Math.round(d.paid/total*100):0;
   const hasPayment=d.paid>0;
   root.innerHTML=`<div class="content full"><section class="master" data-sales-invoice><div class="docwrap"><div class="docpage">
     ${crumbs([DB.company.name,{label:t('nav.sales'),route:'sales-home'},{label:t('route.sales-invoices'),route:'sales-invoices'},{cur:d.no}])}
@@ -298,7 +313,14 @@ SCREENS['sales-invoice'] = async function(root, params){
             statePanel({icon:'receipt',title:t('common.noRecords')})}
         </div>
         <div class="panel"><div class="panel-h"><h3>${esc(t('col.payment'))}</h3></div>
-          <div class="panel-body" style="color:var(--muted);font-size:13px">${esc(hasPayment?t('sales.invoice.recordedPayment'):t('sales.invoice.noPayment'))}</div>
+          <div class="panel-body">${settlements.length?settlements.map(row=>{
+            const source=row.receiptId?receipts.get(row.receiptId):creditById.get(row.creditNoteId);
+            const label=row.receiptId?p('receipt'):p('credit');
+            return `<div class="sales-settlement-entry"><div><button class="btn soft"
+              ${row.receiptId?'data-invoice-receipt':'data-invoice-credit'}="${source.id}">${esc(source.docNo)}</button>
+              <small>${esc(label)} · ${esc(dateValue(row.settlementDate))}${source.status==='reversed'?' · '+esc(p('reversed')):''}</small></div>
+              <b>${esc(pass11Money(row.amount,d.currency))}</b></div>`;
+          }).join(''):`<span class="muted">${esc(hasPayment?t('sales.invoice.recordedPayment'):t('sales.invoice.noPayment'))}</span>`}</div>
         </div>
         <div class="panel"><div class="panel-h"><h3>${esc(t('doc.tab.audit'))}</h3></div><div class="panel-body">${auditTrail([
           {kind:'current',when:formatDate(d.date),what:`<span>${esc(t('col.status'))}</span> · <b>${esc(ts(d.status))}</b>`,who:salesOrderDetailCopy().system},
@@ -319,21 +341,43 @@ SCREENS['sales-invoice'] = async function(root, params){
           ${indicator({tone:balance>0?'warn':'ok',icon:'receipt',label:t('col.payment'),value:esc(`${paidPct}%`),pct:paidPct})}
         </div>
         <div class="sumcard"><div class="sectitle" style="margin-top:0">${esc(t('doc.tab.related'))}</div>
-          ${relatedDocs([
-            {no:d.so,label:t('doc.so'),meta:d.cust,status:'Completed'},
-          ])}
+          <div class="sales-linked-documents">
+            ${btn(t('doc.so')+' · '+d.so,{icon:'bag',attrs:'data-invoice-order'})}
+            ${credits.map(note=>btn(p('credit')+' · '+note.docNo,{icon:'coins',attrs:`data-invoice-credit="${note.id}"`})).join('')}
+          </div>
         </div>
       </aside>
     </div>
     <div class="responsive-actionbar" style="position:sticky;bottom:0;background:var(--surface);border-top:1px solid var(--hairline);padding:12px 24px;display:flex;gap:10px;align-items:center;flex:none">
       <div style="font-size:12.5px;color:var(--muted)" class="hideonsmall">${esc(t('sales.invoice.balance'))} <b class="tnum" style="color:var(--fg)">${formatCurrency(balance,d.currency)}</b></div>
       <div class="grow"></div>
-      ${btn(t('ar.title'),{icon:'clock',cls:'soft',attrs:'onclick="navigate(\'ar-aging\')"'})}
+      ${pass11CanRead()?btn(p('statement'),{icon:'receipt',cls:'soft',attrs:'data-invoice-statement'}):''}
+      ${d.rawStatus!=='cancelled'&&adapter.mode!=='fallback'&&userHasAnyPermission(['sales.write'])
+        ?btn(p('newCredit'),{icon:'coins',cls:'soft',attrs:'data-new-invoice-credit'}):''}
+      ${balance>0&&d.rawStatus!=='cancelled'&&adapter.mode!=='fallback'&&pass11CanPost()
+        ?btn(p('record'),{icon:'receipt',cls:'primary',attrs:'data-record-receipt'}):''}
     </div>
   </div></div></section></div>`;
   root.querySelector('[data-invoice-delivery]')?.addEventListener('click',event=>{
     event.preventDefault();
     navigate('delivery-order',{id:delivery.id});
+  });
+  root.querySelector('[data-invoice-order]')?.addEventListener('click',()=>navigate('sales-order',{no:d.so}));
+  root.querySelectorAll('[data-invoice-receipt]').forEach(button=>button.addEventListener('click',()=>{
+    pass11Run(button,()=>pass11ViewReceipt(Number(button.dataset.invoiceReceipt),reload));
+  }));
+  root.querySelectorAll('[data-invoice-credit]').forEach(button=>button.addEventListener('click',()=>{
+    navigate('credit-note',{id:Number(button.dataset.invoiceCredit)});
+  }));
+  root.querySelector('[data-invoice-statement]')?.addEventListener('click',event=>{
+    const button=event.currentTarget;pass11Run(button,()=>pass11Statement(d.customerId,button));
+  });
+  const invoiceRecord={docNo:d.no,id:d.id,orderId:d.orderId,currency:d.currency,totalAmount:total,appliedAmount:d.paid};
+  root.querySelector('[data-record-receipt]')?.addEventListener('click',event=>{
+    pass11Run(event.currentTarget,()=>pass11Allocation({buyer:{id:d.customerId,name:d.cust},invoiceRecord,onDone:reload}));
+  });
+  root.querySelector('[data-new-invoice-credit]')?.addEventListener('click',event=>{
+    pass11Run(event.currentTarget,()=>pass11NewCredit(invoiceRecord));
   });
   bindSalesDocumentOutput(root.querySelector('[data-invoice-pdf]'),'sales/invoices',d.id,t('route.sales-invoice'),true);
 };

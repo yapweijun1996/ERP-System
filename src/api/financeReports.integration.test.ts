@@ -92,8 +92,8 @@ describe('finance reporting API', () => {
       },
       meta: {
         totalCount: expect.any(Number),
-        source: 'unpaid_sales_invoices',
-        balanceBasis: 'unpaid_invoice_total',
+        source: 'open_sales_invoices',
+        balanceBasis: 'invoice_total_less_allocations',
       },
     });
     for (const query of ['limit=101', 'cursor=not-a-cursor', 'customerId=invalid']) {

@@ -74,6 +74,7 @@ export async function readCompanyProfileWithin(exec: DB, scope: CompanyProfileSc
     taxRegime: company.taxRegime,
     locale: company.locale,
     fiscalYearStart: company.fiscalYearStart,
+    salesCreditLimitMode: company.salesCreditLimitMode,
   }).from(company).where(and(
     eq(company.masterFn, scope.masterFn), eq(company.companyFn, scope.companyFn),
   )).limit(1);

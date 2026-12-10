@@ -1,3 +1,4 @@
+import { receivableActions } from './receivableCommands';
 import { createReplenishmentOrdersWithin } from '../modules/inventory/replenishment';
 import { submitDraftPurchaseOrderWithin } from '../modules/purchasing/purchaseOrderApproval';
 import { authorizeWithin } from '../auth/authorization';
@@ -930,6 +931,10 @@ const ACTIONS: Record<string, ActionDefinition> = {
       });
     },
   },
+  ...Object.fromEntries(Object.entries(receivableActions).map(([key, definition]) => [key, {
+    permission: definition.permission, idempotency: 'required', audit: 'required',
+    execute: (tx, scope, input) => definition.execute(tx, scope, input.resourceId, input.payload),
+  } satisfies ActionDefinition])),
   'sales/quotations/issue': {
     permission: 'sales.write',
     idempotency: 'required',

@@ -165,6 +165,7 @@ export interface UpdateCompanyPolicyInput {
   approvalThreshold: string;
   sessionTimeoutMinutes: number;
   defaultWarehouseCode?: string | null;
+  salesCreditLimitMode?: 'warn' | 'block';
 }
 
 export async function updateCompanyPolicyWithin(
@@ -182,6 +183,24 @@ export async function updateCompanyPolicyWithin(
   }
   if (!Number.isInteger(input.sessionTimeoutMinutes) || input.sessionTimeoutMinutes < 15 || input.sessionTimeoutMinutes > 1440) {
     throw new ControlPlaneError('invalid_timeout', 'Session timeout must be between 15 and 1440 minutes.');
+  }
+  if (input.salesCreditLimitMode != null && !['warn', 'block'].includes(input.salesCreditLimitMode)) {
+    throw new ControlPlaneError('invalid_credit_limit_mode', 'Sales credit limit policy must be block or warn.');
+  }
+  if (input.salesCreditLimitMode != null) {
+    const [current] = await exec.select({ mode: company.salesCreditLimitMode }).from(company).where(and(
+      eq(company.masterFn, scope.masterFn), eq(company.companyFn, scope.companyFn),
+    )).for('update');
+    if (!current) throw new ControlPlaneError('company_not_found', 'Active company not found.');
+    if (current.mode !== input.salesCreditLimitMode) {
+      await exec.update(company).set({ salesCreditLimitMode: input.salesCreditLimitMode, updatedAt: new Date() }).where(and(
+        eq(company.masterFn, scope.masterFn), eq(company.companyFn, scope.companyFn),
+      ));
+      await appendAudit(exec, { ...scope, actorUserId: actor.userId, requestId: actor.requestId,
+        entity: 'company', entityId: scope.companyFn, action: 'sales_credit_limit_mode',
+        before: { mode: current.mode }, after: { mode: input.salesCreditLimitMode },
+      });
+    }
   }
   const [existing] = await exec.select().from(companyPolicy).where(and(
     eq(companyPolicy.masterFn, scope.masterFn), eq(companyPolicy.companyFn, scope.companyFn),

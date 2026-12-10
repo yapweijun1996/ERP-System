@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { and, eq, isNull, lt } from 'drizzle-orm';
 import type { DB } from '../data/db';
 import { apiIdempotency } from '../data/schema';
@@ -24,12 +23,10 @@ function canonicalize(value: unknown): unknown {
   return value;
 }
 
-export function requestHash(operation: string, payload: unknown): string {
-  return createHash('sha256')
-    .update(operation)
-    .update('\0')
-    .update(JSON.stringify(canonicalize(payload)))
-    .digest('hex');
+export async function requestHash(operation: string, payload: unknown): Promise<string> {
+  const bytes = new TextEncoder().encode(`${operation}\0${JSON.stringify(canonicalize(payload))}`);
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
 }
 
 export async function beginIdempotentRequest(
@@ -40,7 +37,7 @@ export async function beginIdempotentRequest(
   payload: unknown,
   ttlMs = 24 * 60 * 60 * 1000,
 ): Promise<IdempotencyBeginResult> {
-  const hash = requestHash(operation, payload);
+  const hash = await requestHash(operation, payload);
   const [created] = await db.insert(apiIdempotency).values({
     ...scope,
     idempotencyKey: key,
