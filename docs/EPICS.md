@@ -2810,3 +2810,14 @@ and rollout prerequisites.
 | TASK-297 | Parallel Vitest fixture isolation and reliability |
 | TASK-298 | Stock-count approval thresholds and lot/serial counts |
 | TASK-299 | Finance and Sales usability and localization |
+
+## EPIC-072 — Sales order to cash
+
+Deliver quotation revision and conversion, customer receipt and credit settlement,
+receivables reporting and a guided Demo/API workflow.
+
+- TASK-300 — Preserve and revise sales quotations.
+- TASK-301 — Record and allocate customer payments.
+- TASK-302 — Apply and refund sales credit notes.
+- TASK-303 — Reconcile AR aging, statements and credit limits.
+- TASK-304 — Guide and verify the order-to-cash workflow.
