@@ -2075,8 +2075,9 @@ the net adjustment between 1400 and 5800 in one transaction. An optional Company
 threshold in its base currency compares the absolute net change and each absolute
 line change. Exceeding either sends the saved count to Pending Approval with the
 threshold and requester recorded. A different user with company-scoped
-`inventory.approve` authority can approve and post the same version. The requester
-can withdraw a pending count and preview it again. The audit log records the
+`inventory.approve` authority can approve and post the same version. The Manager
+template includes this grant. Existing companies can assign it to their chosen
+approval role. The requester can withdraw a pending count and preview it again. The audit log records the
 transitions and the deciding actor. See
 `src/modules/inventory/adjustment.ts` and `src/modules/inventory/valuation.ts`.
 

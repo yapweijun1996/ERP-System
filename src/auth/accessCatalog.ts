@@ -126,7 +126,7 @@ export const ROLE_TEMPLATES: readonly RoleTemplate[] = [
       PERMISSIONS.employeeClaimsWrite, PERMISSIONS.expensesManagerApprove,
       ...read('sales', 'crm', 'inventory', 'project', 'service'),
       ...actions('sales', 'approve'), ...actions('purchasing', 'approve'),
-      ...actions('project', 'approve'),
+      ...actions('project', 'approve'), ...actions('inventory', 'approve'),
     ],
     // Generic module collections contain many reference/master-data rows that
     // do not have an owner column. A team scope therefore makes an otherwise

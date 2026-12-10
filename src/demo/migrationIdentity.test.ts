@@ -18,11 +18,12 @@ const profileIdentity = DEMO_SCHEMA_LINEAGE.identities.find(identity => identity
 const priorSchema=schema.slice(0,schema.indexOf('-- 0118_classy_ronan'));
 const profileSql=readFileSync('drizzle/0119_company_profile.sql','utf8');
 const hrSchema=schema.slice(0,schema.indexOf('-- 0119_company_profile'));
-async function fixture(version=118,current: boolean|'hr'|'preInventory'|'preFifo'=false) {
+async function fixture(version=118,current: boolean|'hr'|'preInventory'|'preFifo'|'preCountApproval'=false) {
   const db=new PGlite();
   const inventoryStart = schema.search(/^-- 0122_/m);
   const fifoStart = schema.search(/^-- 0125_/m);
-  await db.exec(current==='preInventory'?schema.slice(0,inventoryStart):current==='preFifo'
+  const countApprovalStart = schema.search(/^-- 0128_/m);
+  await db.exec(current==='preCountApproval'?schema.slice(0,countApprovalStart):current==='preInventory'?schema.slice(0,inventoryStart):current==='preFifo'
     ?schema.slice(0,fifoStart):current==='hr'?hrSchema:current?schema:priorSchema);
   await db.exec('create table "_erp_demo_migration"(version integer primary key,applied_at timestamptz not null default now())');
   await db.query('insert into "_erp_demo_migration"(version) values($1)',[version]);
@@ -44,7 +45,8 @@ async function fixture(version=118,current: boolean|'hr'|'preInventory'|'preFifo
 async function preserved(db:PGlite) {
   const result:Record<string,unknown>={};
   for(const table of ['master','app_user','role','user_company_role','retained_custom_note'])result[table]=(await db.query('select * from '+table+' order by 1')).rows;
-  result.company=(await db.query("select to_jsonb(company) - 'inventory_costing_method' as company from company order by company_fn")).rows;
+  result.company=(await db.query(`select to_jsonb(company) - 'inventory_costing_method' - 'stock_count_approval_threshold'
+    as company from company order by company_fn`)).rows;
   result.employee=(await db.query('select id,master_fn,company_fn,employee_no,full_name,department,job_title from employee order by id')).rows;
   result.company_profile=(await db.query<{n:number}>("select count(*)::int as n from pg_tables where schemaname='public' and tablename='company_profile'")).rows[0].n?(await db.query('select * from company_profile order by master_fn,company_fn')).rows:[];
   return result;
@@ -81,6 +83,33 @@ const demoOpeningLegs = `select account.code, gl_entry.debit, gl_entry.credit fr
     and journal_ref = 'DEMO-INVENTORY-OPENING' order by account.code`;
 
 describe('identity-aware bounded retained Demo compatibility',()=>{
+  it('retains a saved stock count from v127 with approval disabled and its preview intact', async () => {
+    const db = await fixture(127, 'preCountApproval');
+    try {
+      await db.exec(`
+        insert into product(master_fn,company_fn,sku,name,uom,category,standard_cost)
+          values('M-FIXTURE','C-FIXTURE','COUNT-SKU','Counted stock','unit','Components',5);
+        insert into warehouse(master_fn,company_fn,code,name)
+          values('M-FIXTURE','C-FIXTURE','COUNT-WH','Count warehouse');
+        insert into inventory_adjustment(master_fn,company_fn,doc_no,kind,version,warehouse_id,adjustment_date,reason)
+          select master_fn,company_fn,'COUNT-RETAINED','count',2,id,'2026-07-01','Cycle count' from warehouse;
+        insert into inventory_adjustment_line(master_fn,company_fn,adjustment_id,line_no,product_id,system_qty,counted_qty,variance_qty,unit_cost,value_impact)
+          select adjustment.master_fn,adjustment.company_fn,adjustment.id,1,product.id,0,2,2,5,10
+          from inventory_adjustment adjustment cross join product;
+      `);
+      await upgradeDemoSchema(db, orderedRunner());
+      expect(await structure(db)).toBe(latestIdentity.structuralHash);
+      expect((await db.query('select stock_count_approval_threshold from company')).rows)
+        .toEqual([{ stock_count_approval_threshold: null }]);
+      expect((await db.query('select doc_no,status,version,approval_threshold,approval_requested_by_user_id from inventory_adjustment')).rows)
+        .toEqual([{ doc_no: 'COUNT-RETAINED', status: 'draft', version: 2, approval_threshold: null, approval_requested_by_user_id: null }]);
+      expect((await db.query('select counted_qty,value_impact,lot_id,serial_id,tracking_code from inventory_adjustment_line')).rows)
+        .toEqual([{ counted_qty: '2.0000', value_impact: '10.00', lot_id: null, serial_id: null, tracking_code: null }]);
+    } finally {
+      await db.close();
+    }
+  });
+
   it('upgrades a retained v121 inventory and preserves stock, valuation inputs and pending orders', async () => {
     const db = await fixture(121, 'preInventory');
     try {
