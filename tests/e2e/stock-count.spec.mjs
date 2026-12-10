@@ -10,6 +10,7 @@ const port = process.env.STOCK_COUNT_E2E_PORT || '4387';
 const base = `http://localhost:${port}`;
 const web = new URL('../../web/', import.meta.url);
 const screenshots = new URL('../../docs/screenshots/stock-count/', import.meta.url);
+const pass10Screenshots = new URL('../../docs/screenshots/pass10/', import.meta.url);
 const preview = spawn(new URL('node_modules/.bin/vite', web).pathname, ['preview', '--port', port, '--strictPort'], {
   cwd: web, stdio: 'ignore',
 });
@@ -21,6 +22,96 @@ async function waitForPreview() {
     await delay(250);
   }
   throw new Error('Vite preview did not start');
+}
+
+async function runApproval(page, width) {
+  await page.evaluate(() => navigate('stock-counts'));
+  await page.getByRole('button', { name: '盘点审批设置' }).click();
+  const policy = page.getByRole('dialog', { name: '盘点审批设置' });
+  await policy.locator('[data-master-editor-input="threshold"]').fill('5.00');
+  await policy.getByRole('button', { name: '保存', exact: true }).click();
+  await policy.waitFor({ state: 'hidden' });
+
+  const trackingType = width === 1440 ? 'lot' : 'serial';
+  const fixture = await page.evaluate(async type => {
+    const api = window.ErpSystemData;
+    const { data: warehouse } = await api.create('inventory/warehouses', { code: 'APPROVAL-WH', name: '审批测试仓' });
+    const { data: product } = await api.create('inventory/products', {
+      sku: 'COUNT-TRACKED', name: type === 'lot' ? '批次测试物料' : '序列号测试物料', category: 'Components',
+      uom: 'unit', standardCost: '6.50', reorderPoint: '0', reorderQty: '0', trackingType: type,
+    });
+    const { data: identity } = await (type === 'lot'
+      ? api.create('inventory/lots', { productId: product.id, lotNo: 'LOT-298' })
+      : api.create('inventory/serials', { productId: product.id, serialNo: 'SER-298' }));
+    return { warehouseId: warehouse.id, productId: product.id, trackingId: identity.id };
+  }, trackingType);
+  await page.evaluate(() => navigate('stock-counts'));
+  await page.getByRole('button', { name: '新建盘点' }).click();
+  const field = key => page.locator(`[data-master-editor-input="${key}"]`);
+  await field('warehouseId').selectOption(String(fixture.warehouseId));
+  await field('productId').selectOption(String(fixture.productId));
+  await field('trackingId').selectOption(String(fixture.trackingId));
+  await field('reference').fill('盘点差异审批');
+  await page.getByRole('button', { name: '开始盘点' }).click();
+
+  const workspace = page.locator('[data-count-workspace]');
+  const input = workspace.locator('[data-count-line]');
+  if (trackingType === 'lot') await input.fill('2');
+  else {
+    assert((await input.boundingBox()).height >= 44);
+    await input.selectOption({ label: '在库' });
+  }
+  const docNo = await page.locator('#viewRoot h1').innerText();
+  await page.getByRole('button', { name: '差异预览' }).click();
+  const preview = page.getByRole('dialog', { name: '差异预览' });
+  await preview.getByRole('button', { name: '提交审批' }).click();
+  await workspace.getByText('待审批', { exact: true }).waitFor();
+  assert.equal(await workspace.getByRole('button', { name: '复核库存盘点' }).count(), 0);
+  const pending = await page.evaluate(async no => {
+    const api = window.ErpSystemData;
+    const { data: counts } = await api.list('inventory/adjustments', { kind: 'count' });
+    const count = counts.find(row => row.docNo === no);
+    const { data: movements } = await api.list('inventory/stock-movements', { refType: 'inventory_adjustment', refId: count.id });
+    const { data: journal } = await api.list('finance/gl-entries', { journalRef: no });
+    return { count, movements, journal };
+  }, docNo);
+  assert.equal(pending.count.approvalThreshold, '5.00');
+  assert.deepEqual(pending.movements, []);
+  assert.deepEqual(pending.journal, []);
+  if (process.env.ERP_CAPTURE_PASS10 === '1') {
+    await mkdir(pass10Screenshots, { recursive: true });
+    await page.screenshot({ path: new URL(`stock-count-pending-${width}.jpg`, pass10Screenshots).pathname, quality: 90 });
+  }
+
+  await page.evaluate(async id => {
+    await window.ErpSystemData.switchUser('manager@acme.co');
+    await navigate('stock-counts', { countId: id });
+  }, pending.count.id);
+  await workspace.getByRole('button', { name: '复核库存盘点' }).click();
+  const review = page.getByRole('dialog', { name: '复核库存盘点' });
+  const approve = review.getByRole('button', { name: '审批并过账' });
+  await approve.waitFor();
+  await review.evaluate(element => Promise.all(element.getAnimations().map(animation => animation.finished)));
+  assert.match(await review.innerText(), trackingType === 'lot' ? /LOT-298/ : /SER-298/);
+  if (width === 375) assert((await approve.boundingBox()).height >= 44);
+  if (process.env.ERP_CAPTURE_PASS10 === '1') {
+    await page.screenshot({ path: new URL(`stock-count-approval-${width}.jpg`, pass10Screenshots).pathname, quality: 90 });
+  }
+  await approve.click();
+  await workspace.getByText('已过账', { exact: true }).waitFor();
+  await page.evaluate(() => window.ErpSystemData.switchUser('admin@acme.co'));
+  const applied = await page.evaluate(async ({ id, docNo }) => {
+    const api = window.ErpSystemData;
+    const { data: movements } = await api.list('inventory/stock-movements', { refType: 'inventory_adjustment', refId: id });
+    const { data: journal } = await api.list('finance/gl-entries', { journalRef: docNo });
+    const { data: [summary] } = await api.list('inventory/valuation-summary');
+    return { movements, journal, difference: summary.difference };
+  }, { id: pending.count.id, docNo });
+  assert.equal(applied.movements.length, 1);
+  assert.equal(applied.movements[0][trackingType === 'lot' ? 'lotId' : 'serialId'], fixture.trackingId);
+  assert.equal(applied.journal.length, 2);
+  assert.equal(applied.journal.reduce((net, leg) => net + Number(leg.debit) - Number(leg.credit), 0), 0);
+  assert.equal(applied.difference, '0.00');
 }
 
 async function runJourney(browser, width, height, counted, expectedImpact) {
@@ -139,8 +230,9 @@ async function runJourney(browser, width, height, counted, expectedImpact) {
     assert.deepEqual(after.audit, ['create', 'save-count', 'post']);
     await page.getByRole('button', { name: '查看库存估值' }).click();
     await page.locator('[data-list-kpis] .so-kpi').filter({ hasText: '对账差额' }).getByText(/0\.00/).waitFor();
+    await runApproval(page, width);
     assert.deepEqual(errors, [], `Browser errors at ${width}px`);
-    console.log(`PASS stock count ${width}x${height}: ${expectedImpact}, reconciliation ${after.difference}, 0 browser errors`);
+    console.log(`PASS stock count ${width}x${height}: ${expectedImpact}, tracked count approval, reconciliation ${after.difference}, 0 browser errors`);
   } finally {
     await context.close();
   }

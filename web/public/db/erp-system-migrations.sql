@@ -14549,3 +14549,47 @@ CREATE INDEX IF NOT EXISTS "idx_inventory_adjustment_kind" ON "inventory_adjustm
 
 -- 0127_great_nicolaos
 ALTER TABLE "supplier_invoice" ADD COLUMN IF NOT EXISTS "three_way_match" jsonb;
+
+-- 0128_stock_count_approval_tracking
+ALTER TABLE "company" ADD COLUMN IF NOT EXISTS "stock_count_approval_threshold" numeric(18, 2);
+--> statement-breakpoint
+
+ALTER TABLE "inventory_adjustment" ADD COLUMN IF NOT EXISTS "approval_threshold" numeric(18, 2);
+--> statement-breakpoint
+
+ALTER TABLE "inventory_adjustment" ADD COLUMN IF NOT EXISTS "approval_requested_by_user_id" bigint;
+--> statement-breakpoint
+
+ALTER TABLE "inventory_adjustment_line" ADD COLUMN IF NOT EXISTS "lot_id" bigint;
+--> statement-breakpoint
+
+ALTER TABLE "inventory_adjustment_line" ADD COLUMN IF NOT EXISTS "serial_id" bigint;
+--> statement-breakpoint
+
+ALTER TABLE "inventory_adjustment_line" ADD COLUMN IF NOT EXISTS "tracking_code" text;
+--> statement-breakpoint
+DO $$ BEGIN
+ ALTER TABLE "inventory_adjustment" ADD CONSTRAINT "inventory_adjustment_approval_requested_by_user_id_app_user_user_id_fk" FOREIGN KEY ("approval_requested_by_user_id") REFERENCES "public"."app_user"("user_id") ON DELETE no action ON UPDATE no action;
+EXCEPTION WHEN duplicate_object THEN null;
+END $$;
+--> statement-breakpoint
+DO $$ BEGIN
+ ALTER TABLE "inventory_adjustment_line" ADD CONSTRAINT "inventory_adjustment_line_lot_id_inventory_lot_id_fk" FOREIGN KEY ("lot_id") REFERENCES "public"."inventory_lot"("id") ON DELETE no action ON UPDATE no action;
+EXCEPTION WHEN duplicate_object THEN null;
+END $$;
+--> statement-breakpoint
+DO $$ BEGIN
+ ALTER TABLE "inventory_adjustment_line" ADD CONSTRAINT "inventory_adjustment_line_serial_id_inventory_serial_id_fk" FOREIGN KEY ("serial_id") REFERENCES "public"."inventory_serial"("id") ON DELETE no action ON UPDATE no action;
+EXCEPTION WHEN duplicate_object THEN null;
+END $$;
+--> statement-breakpoint
+DO $$ BEGIN
+ ALTER TABLE "company" ADD CONSTRAINT "ck_company_stock_count_threshold" CHECK ("company"."stock_count_approval_threshold" >= 0);
+EXCEPTION WHEN duplicate_object THEN null;
+END $$;
+--> statement-breakpoint
+DO $$ BEGIN
+ ALTER TABLE "inventory_adjustment_line" ADD CONSTRAINT "ck_inventory_adjustment_line_tracking" CHECK ("inventory_adjustment_line"."serial_id" is null or
+    ("inventory_adjustment_line"."lot_id" is null and "inventory_adjustment_line"."system_qty" in (0, 1) and "inventory_adjustment_line"."counted_qty" in (0, 1)));
+EXCEPTION WHEN duplicate_object THEN null;
+END $$;

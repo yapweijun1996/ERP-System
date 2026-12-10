@@ -43,6 +43,7 @@ import {
 import {
   InventoryAdjustmentValidationError,
   InventoryCountConflictError,
+  InventoryCountApprovalError,
   InventorySnapshotConflictError,
   InvalidInventoryAdjustmentStateError,
 } from '../../modules/inventory/adjustment';
@@ -776,6 +777,10 @@ export function createResourceRouter(db: DB): Router {
       }
       if (error instanceof InventoryCountConflictError) {
         apiError(res, 409, error.code, error.message);
+        return;
+      }
+      if (error instanceof InventoryCountApprovalError) {
+        apiError(res, 403, error.code, error.message);
         return;
       }
       if (error instanceof SupplierInvoiceMatchError) {

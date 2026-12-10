@@ -37,7 +37,7 @@
   var PG_DATA_DIR = 'idb://erp-system-demo';
   var PG_IDB_NAME = '/pglite/erp-system-demo';
   var BOOT_TIMEOUT_MS = 45000;
-  var DEMO_SCHEMA_VERSION = 127;
+  var DEMO_SCHEMA_VERSION = 128;
   var DEMO_PACK_VERSION = '17';
   var DEMO_IMPERSONATOR_KEY = 'aria-demo-impersonator-email';
 
@@ -850,6 +850,7 @@
     var impersonatorEmail = null;
     try { impersonatorEmail = localStorage.getItem(DEMO_IMPERSONATOR_KEY); } catch {}
     DB.user = {
+      userId: state.activeUserId,
       name: userDisplayName,
       email: activeUser.email,
       initials: (userDisplayName.replace(/[^A-Za-z ]/g, '').split(' ').filter(Boolean).slice(0, 2)
@@ -2294,6 +2295,8 @@
       'purchasing/goods-receipts':{orderId:'order_id'},
       'inventory/transfer-lines':{transferId:'transfer_id'},
       'inventory/adjustment-lines':{adjustmentId:'adjustment_id'},
+      'inventory/lots':{productId:'product_id'},
+      'inventory/serials':{productId:'product_id'},
       'inventory/valuation-layers':{movementId:'movement_id',productId:'product_id'},
       'payroll/run-lines':{runId:'run_id'},
       'finance/bank-statements':{bankAccountId:'bank_account_id'},
@@ -2895,7 +2898,7 @@
   async function action(resource,id,name,payload){
     var result=await actionInner(resource,id,name,payload);
     var key=normalizeResource(resource);
-    if(key!=='inventory/adjustments'&&name!=='post-invoice') await recordDemoAudit(key,id,name);
+    if(key!=='inventory/adjustments'&&!['post-invoice','set-stock-count-threshold'].includes(name)) await recordDemoAudit(key,id,name);
     return result;
   }
 
@@ -3148,18 +3151,22 @@
       await refresh();
       return {data:updatedProduct,meta:{}};
     }
-    if(key==='inventory/adjustments'&&(name==='post'||name==='save-count')){
-      if(!userHasAnyPermission(['inventory.adjust'])) throw new Error('Permission denied');
+    if(key==='inventory/adjustments'&&['post','save-count','approve','reopen-count'].includes(name)){
+      var permission=name==='approve'?'inventory.approve':'inventory.adjust';
+      if(!userHasAnyPermission([permission])) throw new Error('Permission denied');
       var adjustmentId=Number(id);
       var result=await requireDemoDb().transaction(async function(tx){
         var db=state.runtime.createOrm(tx);
-        var updated=name==='save-count'
-          ?await state.runtime.commands.saveInventoryCountWithin(db,SCOPE,adjustmentId,payload)
-          :await state.runtime.commands.postInventoryAdjustmentWithin(db,SCOPE,adjustmentId,payload?.expectedVersion);
+        var commands=state.runtime.commands;
+        var command={post:commands.postInventoryAdjustmentWithin,approve:commands.approveInventoryCountWithin,
+          'reopen-count':commands.reopenInventoryCountWithin}[name];
+        var updated=command
+          ?await command(db,SCOPE,adjustmentId,payload?.expectedVersion,Number(state.activeUserId))
+          :await commands.saveInventoryCountWithin(db,SCOPE,adjustmentId,payload);
         await state.runtime.commands.appendDemoAudit(db,SCOPE,state.activeUserId,key,adjustmentId,name,undefined,updated);
         return updated;
       });
-      if(name==='post') await refresh();
+      if(result.status==='posted') await refresh();
       return {data:result,meta:{}};
     }
     if(key==='inventory/replenishment'&&name==='create-draft-orders'){
@@ -3182,6 +3189,16 @@
         return state.runtime.commands.setInventoryCostingWithin(state.runtime.createOrm(tx),SCOPE,payload.method);
       });
       return {data:valuationPolicy,meta:{}};
+    }
+    if(key==='inventory/valuation-summary'&&name==='set-stock-count-threshold'){
+      if(!userHasAnyPermission(['settings.manage'])) throw new Error('Permission denied');
+      var countPolicy=await requireDemoDb().transaction(async function(tx){
+        var db=state.runtime.createOrm(tx);
+        var updatedPolicy=await state.runtime.commands.setStockCountApprovalThresholdWithin(db,SCOPE,payload?.threshold);
+        await state.runtime.commands.appendDemoAudit(db,SCOPE,state.activeUserId,key,id,name,undefined,updatedPolicy);
+        return updatedPolicy;
+      });
+      return {data:countPolicy,meta:{}};
     }
     if(key==='inventory/transfers'&&name==='complete'){
       var completed = await requireDemoDb().transaction(function(tx){

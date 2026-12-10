@@ -1,7 +1,7 @@
 // Tenancy & access: master → company → user, with M:N user↔company.
 // See docs/MULTI_TENANCY.md. RLS is NOT defined here — it is a production-only migration.
 import {
-  pgTable, text, bigint, boolean, date, timestamp, index, uniqueIndex, primaryKey, foreignKey, check,
+  pgTable, text, bigint, boolean, date, timestamp, index, uniqueIndex, primaryKey, foreignKey, check, numeric,
 } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 import { timestamps } from './_shared';
@@ -30,6 +30,7 @@ export const company = pgTable('company', {
   timeZone: text('time_zone').notNull().default('UTC'),
   fiscalYearStart: date('fiscal_year_start'),
   inventoryCostingMethod: text('inventory_costing_method').notNull().default('average'),
+  stockCountApprovalThreshold: numeric('stock_count_approval_threshold', { precision: 18, scale: 2 }),
   /** Monotonic tenant authorization state version. Any role, scope, module or
    * policy mutation advances this value so capability/session consumers can
    * detect stale derived state without making the version the authority itself. */
@@ -39,6 +40,7 @@ export const company = pgTable('company', {
   index('idx_company_master').on(t.masterFn),
   uniqueIndex('uq_company_master_company').on(t.masterFn, t.companyFn),
   check('ck_company_inventory_costing', sql`${t.inventoryCostingMethod} in ('standard', 'average', 'fifo')`),
+  check('ck_company_stock_count_threshold', sql`${t.stockCountApprovalThreshold} >= 0`),
   check('ck_company_time_zone',
     sql`char_length(${t.timeZone}) between 1 and 80 and ${t.timeZone} !~ '[[:space:]]'`),
 ]);

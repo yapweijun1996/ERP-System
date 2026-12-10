@@ -109,10 +109,14 @@ and [SCALABILITY.md](SCALABILITY.md).
   the stock transaction with any required Inventory, GRNI, or COGS entries.
   Internal transfers preserve quantity and company value. A warehouse-specific
   min/max rule can create stock-neutral draft POs grouped by supplier and
-  destination after accounting for incoming orders. Warehouse counts snapshot untracked
-  quantities by bin and product. The saved difference preview must match current stock
-  and costing on posting. Apply appends adjustments and valuation layers and posts
-  balanced Inventory (1400) and Inventory Variance (5800) legs atomically.
+  destination after accounting for incoming orders. Warehouse counts snapshot stock
+  by bin, product and lot or serial. Serial entries record present or missing.
+  An optional Company-currency threshold sends the count for approval when the absolute
+  net change or any absolute line change exceeds it. A different actor with scoped
+  `inventory.approve` authority must approve and post that saved version. The saved
+  difference preview must match current stock and costing on posting. Apply appends
+  adjustments and valuation layers and posts balanced Inventory (1400) and Inventory
+  Variance (5800) legs atomically.
 - **Sales:** customer & order browse; order detail with lines, tax snapshot label,
   totals, status stepper; **Confirm** on draft orders runs invariant #2; over-stock
   order (seed SO-3) must fail with a visible error and full rollback.

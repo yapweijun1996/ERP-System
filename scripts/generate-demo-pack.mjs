@@ -184,7 +184,7 @@ const rolePermissions = {
     'expenses.company_receipts.create','expenses.company_receipts.edit',
     'expenses.company_receipts.void','employee.claims.write','expenses.approve.manager',
     'sales.read','crm.read','inventory.read','project.read','service.read','sales.approve',
-    'purchasing.approve','project.approve',
+    'purchasing.approve','project.approve','inventory.approve',
   ],
   Sales: ['dashboard.read','sales.read','sales.write','sales.create','sales.edit','sales.export','crm.read','crm.write','crm.create','crm.edit','crm.export'],
   Buyer: ['dashboard.read','purchasing.read','purchasing.write','purchasing.create','purchasing.edit','purchasing.export','inventory.read'],

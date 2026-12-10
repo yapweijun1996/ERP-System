@@ -255,6 +255,9 @@ import {
   createInventoryCountWithin,
   saveInventoryCountWithin,
   postInventoryAdjustmentWithin,
+  approveInventoryCountWithin,
+  reopenInventoryCountWithin,
+  setStockCountApprovalThresholdWithin,
   type CreateInventoryAdjustmentInput,
 } from '../../src/modules/inventory/adjustment';
 import {
@@ -1404,8 +1407,17 @@ export const erpDemoRuntime = Object.freeze({
     saveInventoryCountWithin(db: DemoOrm, scope: Scope, id: number, input: Parameters<typeof saveInventoryCountWithin>[3]) {
       return saveInventoryCountWithin(asDomainDb(db), scope, id, input);
     },
-    postInventoryAdjustmentWithin(db: DemoOrm, scope: Scope, adjustmentId: number, expectedVersion?: unknown) {
-      return postInventoryAdjustmentWithin(asDomainDb(db), scope, adjustmentId, expectedVersion);
+    postInventoryAdjustmentWithin(db: DemoOrm, scope: Scope, adjustmentId: number, expectedVersion: unknown, actorUserId: number) {
+      return postInventoryAdjustmentWithin(asDomainDb(db), scope, adjustmentId, expectedVersion, actorUserId);
+    },
+    approveInventoryCountWithin(db: DemoOrm, scope: Scope, id: number, version: unknown, actorUserId: number) {
+      return approveInventoryCountWithin(asDomainDb(db), scope, id, version, actorUserId);
+    },
+    reopenInventoryCountWithin(db: DemoOrm, scope: Scope, id: number, version: unknown, actorUserId: number) {
+      return reopenInventoryCountWithin(asDomainDb(db), scope, id, version, actorUserId);
+    },
+    setStockCountApprovalThresholdWithin(db: DemoOrm, scope: Scope, threshold: unknown) {
+      return setStockCountApprovalThresholdWithin(asDomainDb(db), scope, threshold);
     },
     createStockTransferWithin(db: DemoOrm, scope: Scope, input: CreateStockTransferInput) {
       return createStockTransferWithin(asDomainDb(db), scope, input);

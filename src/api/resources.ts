@@ -227,7 +227,7 @@ const RESOURCE_DEFINITIONS: Record<string, ResourceDefinition> = {
   'inventory/valuation': derivedResource(stockLevel, 'inventory.read', listStockValuationWithin),
   'inventory/valuation-summary': {
     ...derivedResource(stockLevel, 'inventory.read', listStockValuationSummaryWithin),
-    allowedActions: ['set-costing-method'],
+    allowedActions: ['set-costing-method', 'set-stock-count-threshold'],
   },
   'inventory/valuation-layers': resource(stockValuationLayer, 'inventory.read', {
     numericFilters: { movementId: stockValuationLayer.movementId, productId: stockValuationLayer.productId },
@@ -242,16 +242,18 @@ const RESOURCE_DEFINITIONS: Record<string, ResourceDefinition> = {
   'inventory/lots': resource(inventoryLot, 'inventory.read', {
     status: inventoryLot.qualityStatus,
     createPermission: 'inventory.track',
+    numericFilters: { productId: inventoryLot.productId },
   }),
   'inventory/serials': resource(inventorySerial, 'inventory.read', {
     status: inventorySerial.status,
     createPermission: 'inventory.track',
+    numericFilters: { productId: inventorySerial.productId },
   }),
   'inventory/location-balances': resource(stockLocationBalance, 'inventory.read'),
   'inventory/adjustments': resource(inventoryAdjustment, 'inventory.read', {
     status: inventoryAdjustment.status,
     versionColumn: inventoryAdjustment.version,
-    allowedActions: ['save-count', 'post'],
+    allowedActions: ['save-count', 'post', 'approve', 'reopen-count'],
     createPermission: 'inventory.adjust',
     textFilters: { kind: inventoryAdjustment.kind },
   }),

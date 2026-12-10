@@ -92,6 +92,7 @@ export async function resolveTrackingWithin(
     direction: 'in' | 'out';
     serialReentry?: boolean;
     serialTransferDraft?: boolean;
+    serialInventoryCount?: boolean;
   } & TrackingSelection,
 ): Promise<ResolvedTracking> {
   const [item] = await exec.select({
@@ -171,7 +172,8 @@ export async function resolveTrackingWithin(
   if (!serial) throw new InventoryTrackingError('Serial does not belong to this product');
   const expectedStatus = input.direction === 'out' || input.serialTransferDraft ? 'available'
     : input.serialReentry ? 'issued' : 'registered';
-  if (serial.status !== expectedStatus) {
+  const countedReentry = input.serialInventoryCount && input.direction === 'in' && serial.status === 'issued';
+  if (serial.status !== expectedStatus && !countedReentry) {
     throw new InventoryTrackingError(
       `Serial is '${serial.status}', expected '${expectedStatus}' for this movement`,
     );

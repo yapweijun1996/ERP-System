@@ -180,6 +180,12 @@ changes the order to `draft`; rejection changes it to `rejected`. Neither decisi
 stock, delivery, invoice or GL facts. Only the existing draft confirmation command may
 cross the fulfilment/accounting boundary, preserving one authoritative posting path.
 
+For warehouse counts, Apply reads the current Company threshold while the count
+version is locked. A material difference moves that version to Pending Approval
+without stock or ledger writes. The approver command rechecks actor authority,
+requester separation and the saved version. It then reuses the regular posting
+operation in the same transaction as the audit entry.
+
 ## 5. Production design (implemented — EPIC-005 onward)
 
 ```

@@ -2060,18 +2060,24 @@ assigned to its default bin. The new movement uses the selected bin.
 
 ## Warehouse counts
 
-A warehouse count snapshots untracked stock by product and bin at creation.
-The operator can limit the scope to a bin or product and can count a selected
-product with zero system quantity. Retained warehouse balances without bin
-history appear in the default bin. The count register retains the session
-number, date, note, recorded quantities and signed differences.
+A warehouse count snapshots stock by product, bin and tracking identity at
+creation. An operator can narrow the scope to a bin, product, lot or serial.
+Selected untracked products and known tracking identities can start from zero.
+Lot lines record quantities and serial lines record present or missing. A serial
+already available elsewhere cannot be counted into another position. Retained
+untracked balances without bin history appear in the default bin.
 
 The server saves a versioned preview using the company costing rules. Losses
 consume the FIFO queue in the same order used at posting. Gains use the current
 unit cost after any losses for that product. Apply checks the snapshot, preview
 value and accounting period, then posts stock movements, valuation layers and
-the net adjustment between 1400 and 5800 in one transaction. The audit log
-captures creation, preview save and posting. See
+the net adjustment between 1400 and 5800 in one transaction. An optional Company
+threshold in its base currency compares the absolute net change and each absolute
+line change. Exceeding either sends the saved count to Pending Approval with the
+threshold and requester recorded. A different user with company-scoped
+`inventory.approve` authority can approve and post the same version. The requester
+can withdraw a pending count and preview it again. The audit log records the
+transitions and the deciding actor. See
 `src/modules/inventory/adjustment.ts` and `src/modules/inventory/valuation.ts`.
 
 ## Supplier invoice three-way match

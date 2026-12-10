@@ -2808,3 +2808,4 @@ and rollout prerequisites.
 | TASK-295 | Audited warehouse stock counts and valued adjustments |
 | TASK-296 | Supplier invoice three-way match and posting tolerance |
 | TASK-297 | Parallel Vitest fixture isolation and reliability |
+| TASK-298 | Stock-count approval thresholds and lot/serial counts |

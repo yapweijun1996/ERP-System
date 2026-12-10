@@ -39,6 +39,12 @@ order currency and approved tax. A one-cent net variance per line and in total
 is allowed and recorded in 5800. Posting saves the match evidence and balanced
 supplier invoice journal in the same transaction.
 
+TASK-298 adds per-lot quantities and per-serial presence to warehouse counts.
+Companies can set a base-currency threshold. A saved count above the absolute
+net or line threshold waits for a different authorized user to approve and post
+the versioned stock, valuation and GL changes together. The requester may
+withdraw it for another preview. Migration 0128 extends existing count records.
+
 Local verification covered 60 focused tests including the retained v121 upgrade,
 125 ordered migrations, PGlite/PostgreSQL 16 transaction parity, and Playwright at
 1440 and 375 px. The browser received 10 units, transferred 4, delivered 1,

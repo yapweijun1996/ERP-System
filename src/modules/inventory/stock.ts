@@ -203,6 +203,7 @@ export async function receiveStockWithin(exec: DB, scope: Scope, args: ReceiveAr
     qty,
     direction: 'in',
     serialReentry: args.refType === 'stock_transfer' || args.refType === 'sales_return',
+    serialInventoryCount: args.refType === 'inventory_adjustment',
   });
   if (tracking.trackingType === 'none') {
     await seedLegacyUntrackedLocation(exec, scope, {

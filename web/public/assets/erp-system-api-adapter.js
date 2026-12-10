@@ -714,6 +714,7 @@
     var isCompanyOwner = Boolean(sessionUser && sessionUser.capabilities
       && sessionUser.capabilities.isCompanyOwner);
     DB.user = {
+      userId: sessionUser?.userId,
       name: name, email: (sessionUser && sessionUser.email) || '', initials: initials || 'U',
       role: sessionUser && sessionUser.impersonatorUserId != null
         ? 'Employee workspace' : (isCompanyOwner ? 'Company Owner' : 'Signed in'),

@@ -403,6 +403,7 @@ export async function listStockValuationSummaryWithin(exec: DB, scope: Scope, in
   }).from(positions));
   const [row] = await exec.with(positions, pools).select({
     method: company.inventoryCostingMethod,
+    stockCountApprovalThreshold: company.stockCountApprovalThreshold,
     inventoryValue: sql<string>`(select coalesce(sum(${pools.value}), 0) from ${pools})`,
     glValue: sql<string>`(select coalesce(sum(ledger.debit - ledger.credit), 0)
       from ${glEntry} as ledger inner join ${account} as inventory on inventory.id = ledger.account_id

@@ -14,7 +14,8 @@ import {
   confirmDraftSalesOrderWithin,
 } from '../modules/sales/confirmOrder';
 import { decideSalesOrderWithin } from '../modules/sales/salesOrderApproval';
-import { postInventoryAdjustmentWithin, saveInventoryCountWithin } from '../modules/inventory/adjustment';
+import { approveInventoryCountWithin, postInventoryAdjustmentWithin, reopenInventoryCountWithin,
+  saveInventoryCountWithin, setStockCountApprovalThresholdWithin } from '../modules/inventory/adjustment';
 import { completeStockTransferWithin } from '../modules/inventory/transfer';
 import {
   updateProductWithin,
@@ -499,6 +500,16 @@ const ACTIONS: Record<string, ActionDefinition> = {
       return setInventoryCostingWithin(tx, scope, input.payload.method);
     },
   },
+  'inventory/valuation-summary/set-stock-count-threshold': {
+    permission: 'settings.manage',
+    idempotency: 'required',
+    audit: 'required',
+    async execute(tx, scope, input) {
+      const access = await authorizeWithin(tx, { ...scope, userId: input.actorUserId }, 'settings.manage');
+      if (!access.allowed) throw new ActionDispatchError(403, 'permission_denied', 'Company settings permission is required');
+      return setStockCountApprovalThresholdWithin(tx, scope, input.payload.threshold);
+    },
+  },
   'inventory/replenishment/create-draft-orders': {
     permission: 'purchasing.write',
     idempotency: 'required',
@@ -522,7 +533,23 @@ const ACTIONS: Record<string, ActionDefinition> = {
     idempotency: 'required',
     audit: 'required',
     async execute(tx, scope, input) {
-      return postInventoryAdjustmentWithin(tx, scope, input.resourceId, input.payload.expectedVersion);
+      return postInventoryAdjustmentWithin(tx, scope, input.resourceId, input.payload.expectedVersion, input.actorUserId);
+    },
+  },
+  'inventory/adjustments/approve': {
+    permission: 'inventory.approve',
+    idempotency: 'required',
+    audit: 'required',
+    execute(tx, scope, input) {
+      return approveInventoryCountWithin(tx, scope, input.resourceId, input.payload.expectedVersion, input.actorUserId);
+    },
+  },
+  'inventory/adjustments/reopen-count': {
+    permission: 'inventory.adjust',
+    idempotency: 'required',
+    audit: 'required',
+    execute(tx, scope, input) {
+      return reopenInventoryCountWithin(tx, scope, input.resourceId, input.payload.expectedVersion, input.actorUserId);
     },
   },
   'inventory/transfers/complete': {

@@ -9,6 +9,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 import { tenant, timestamps } from './_shared';
+import { appUser } from './tenancy';
 
 // Item master category — fixed list matches the Item Master screen's own options
 // (web/public/assets/screens-inv.js's CATS const); kept as a checked enum rather
@@ -217,8 +218,10 @@ export const inventoryAdjustment = pgTable('inventory_adjustment', {
   docNo: text('doc_no').notNull(),
   kind: text('kind').notNull().default('adjustment'),
   binId: bigint('bin_id', { mode: 'number' }).references(() => warehouseBin.id),
-  status: text('status').notNull().default('draft'), // draft | posted | cancelled
+  status: text('status').notNull().default('draft'), // draft | pending_approval | posted | cancelled
   version: integer('version').notNull().default(1),
+  approvalThreshold: numeric('approval_threshold', { precision: 18, scale: 2 }),
+  approvalRequestedByUserId: bigint('approval_requested_by_user_id', { mode: 'number' }).references(() => appUser.userId),
   warehouseId: bigint('warehouse_id', { mode: 'number' }).notNull().references(() => warehouse.id),
   adjustmentDate: date('adjustment_date').notNull(),
   reason: text('reason').notNull(),
@@ -240,6 +243,9 @@ export const inventoryAdjustmentLine = pgTable('inventory_adjustment_line', {
   productId: bigint('product_id', { mode: 'number' }).notNull().references(() => product.id),
   systemQty: numeric('system_qty', { precision: 18, scale: 4 }).notNull(),
   binId: bigint('bin_id', { mode: 'number' }).references(() => warehouseBin.id),
+  lotId: bigint('lot_id', { mode: 'number' }).references(() => inventoryLot.id),
+  serialId: bigint('serial_id', { mode: 'number' }).references(() => inventorySerial.id),
+  trackingCode: text('tracking_code'),
   countedQty: numeric('counted_qty', { precision: 18, scale: 4 }),
   varianceQty: numeric('variance_qty', { precision: 18, scale: 4 }).notNull(),
   unitCost: numeric('unit_cost', { precision: 18, scale: 4 }).notNull(),
@@ -252,6 +258,8 @@ export const inventoryAdjustmentLine = pgTable('inventory_adjustment_line', {
   index('idx_inventory_adjustment_line_product').on(
     t.masterFn, t.companyFn, t.productId, t.adjustmentId,
   ),
+  check('ck_inventory_adjustment_line_tracking', sql`${t.serialId} is null or
+    (${t.lotId} is null and ${t.systemQty} in (0, 1) and ${t.countedQty} in (0, 1))`),
 ]);
 
 export const stockTransfer = pgTable('stock_transfer', {

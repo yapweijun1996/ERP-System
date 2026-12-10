@@ -5,6 +5,7 @@ import type { DB } from '../data/db';
 import {
   account,
   apiIdempotency,
+  appUser,
   activity,
   auditLog,
   companyModule,
@@ -17,6 +18,9 @@ import {
   masterModule,
   opportunity,
   product,
+  role,
+  rolePermission,
+  roleResourceScope,
   purchaseOrder,
   purchaseOrderApproval,
   purchaseOrderLine,
@@ -36,6 +40,7 @@ import {
   supplierQuotation,
   supplierInvoice,
   goodsReceipt,
+  userCompanyRole,
   warehouseBin,
   warehousePick,
   warehousePickLine,
@@ -1671,6 +1676,58 @@ describe('production API security contract', () => {
     const audit = await db.select().from(auditLog).where(eq(auditLog.entityId, String(count.id)));
     expect(audit.filter(row => row.entity === 'inventory/adjustments').map(row => row.action))
       .toEqual(['create', 'save-count', 'post']);
+  });
+
+  it('enforces stock count approval from the authenticated actor and replays approve-and-post', async () => {
+    const scope = { masterFn: 'M1', companyFn: 'C-SG' };
+    const [viewer] = await db.select().from(appUser).where(eq(appUser.username, 'viewer'));
+    const [approver] = await db.insert(role).values({ ...scope, name: 'Inventory Approver' }).returning();
+    const roleId = approver.roleId;
+    await db.insert(rolePermission).values({ ...scope, roleId, permissionKey: 'inventory.approve' });
+    await db.insert(roleResourceScope).values({ ...scope, roleId, resourceKey: 'inventory/*', scope: 'company' });
+    await db.insert(userCompanyRole).values({ userId: viewer.userId, roleId, companyFn: scope.companyFn });
+    const [item] = await db.select({ id: product.id }).from(product).where(eq(product.sku, 'SG-WIDGET'));
+    const [location] = await db.insert(warehouse).values({ ...scope, code: 'COUNT-APPROVAL-WH', name: 'Approval Warehouse' }).returning();
+    const [maker, checker] = await Promise.all([login(running.baseUrl), login(running.baseUrl, 'viewer@acme.co', 'viewer1234')]);
+    const endpoint = `${running.baseUrl}/api/inventory/`;
+    const send = (path: string, body: unknown, cookies = maker) => fetch(endpoint + path, {
+      method: 'POST', headers: { cookie: cookies.header, 'content-type': 'application/json', 'x-csrf-token': cookies.csrf,
+        'idempotency-key': `count-approval:${path}` }, body: JSON.stringify(body),
+    });
+    const policy = 'valuation-summary/1/actions/set-stock-count-threshold';
+    expect((await send(policy, { threshold: '0' }, checker)).status).toBe(403);
+    expect((await send(policy, { threshold: '0' })).status).toBe(200);
+    const created = await send('adjustments', {
+      kind: 'count', warehouseId: location.id, productId: item.id, docNo: 'COUNT-APPROVAL', adjustmentDate: '2026-06-30',
+    });
+    expect(created.status).toBe(201);
+    const { data: count } = await created.json();
+    const rows = await fetch(`${endpoint}adjustment-lines?adjustmentId=${count.id}`, { headers: { cookie: maker.header } });
+    const { data: [line] } = await rows.json();
+    const actionPath = `adjustments/${count.id}/actions/`;
+    const preview = await send(actionPath + 'save-count', {
+      expectedVersion: count.version, lines: [{ id: line.id, countedQty: '2' }],
+    });
+    const { data: saved } = await preview.json();
+    expect(saved.approvalRequired).toBe(true);
+    const applied = await send(actionPath + 'post', { expectedVersion: saved.version, approved: true });
+    const { data: pending } = await applied.json();
+    expect(pending).toMatchObject({ status: 'pending_approval', movementIds: [] });
+    expect(await db.select().from(glEntry).where(eq(glEntry.journalRef, count.docNo))).toEqual([]);
+    const forged = await send(actionPath + 'approve', { expectedVersion: pending.version, actorUserId: viewer.userId });
+    expect(forged.status).toBe(403);
+    expect((await forged.json()).error.code).toBe('stock_count_approval_denied');
+    const approval = await send(actionPath + 'approve', { expectedVersion: pending.version }, checker);
+    expect(approval.status).toBe(200);
+    expect((await approval.json()).data).toMatchObject({ status: 'posted', valueImpact: saved.valueImpact });
+    const repeat = await send(actionPath + 'approve', { expectedVersion: pending.version }, checker);
+    expect(repeat.headers.get('idempotency-replayed')).toBe('true');
+    const journals = await db.select().from(glEntry).where(eq(glEntry.journalRef, count.docNo));
+    expect(journals).toHaveLength(2);
+    expect(journals.reduce((net, leg) => net + Number(leg.debit) - Number(leg.credit), 0)).toBe(0);
+    const entries = await db.select().from(auditLog).where(and(eq(auditLog.entity, 'inventory/adjustments'),
+      eq(auditLog.entityId, String(count.id)), eq(auditLog.action, 'approve')));
+    expect(entries).toMatchObject([{ actorUserId: viewer.userId }]);
   });
 
   it('creates and posts inventory adjustments and transfers with idempotent actions', async () => {
