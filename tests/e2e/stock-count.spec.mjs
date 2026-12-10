@@ -36,10 +36,8 @@ async function runApproval(page, width) {
   const fixture = await page.evaluate(async type => {
     const api = window.ErpSystemData;
     const { data: warehouse } = await api.create('inventory/warehouses', { code: 'APPROVAL-WH', name: '审批测试仓' });
-    const { data: product } = await api.create('inventory/products', {
-      sku: 'COUNT-TRACKED', name: type === 'lot' ? '批次测试物料' : '序列号测试物料', category: 'Components',
-      uom: 'unit', standardCost: '6.50', reorderPoint: '0', reorderQty: '0', trackingType: type,
-    });
+    const { data: products } = await listAllPages('inventory/products');
+    const product = products.find(row => row.sku === (type === 'lot' ? 'DEMO-SG-P020' : 'DEMO-SG-P037'));
     const { data: identity } = await (type === 'lot'
       ? api.create('inventory/lots', { productId: product.id, lotNo: 'LOT-298' })
       : api.create('inventory/serials', { productId: product.id, serialNo: 'SER-298' }));
