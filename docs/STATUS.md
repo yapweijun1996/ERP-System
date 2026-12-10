@@ -51,6 +51,13 @@ Local verification covered 60 focused tests including the retained v121 upgrade,
 reconciled warehouse values of SGD 48 and SGD 24 with zero GL difference, and
 created a draft PO for 10. Both viewports had zero console errors.
 
+Pass 10 local verification on Apple Silicon covers 1,270 passing Vitest tests
+with zero failures and 14 existing conditional skips. TASK-299 adds visible
+waiting states, localized empty views and invoice and P&L labels, aligned
+amounts, 44 px mobile controls, and compact finance and sales dialogs. The
+Chinese screenshots show warehouse approval, P&L and sales invoices at 1440
+and 375 px. See [Pass 10 screenshots](screenshots/pass10/finance-pnl-1440.jpg).
+
 ## Pomelo satellite (EPIC-070)
 
 TASK-267 implements Pomelo sign-in, per-company database routing, canonical migrations
