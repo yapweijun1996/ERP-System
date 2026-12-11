@@ -102,6 +102,7 @@
 }
 @media (hover:hover) { .home-bar:hover .home-bar-tip { display: block; } }
 .home-bar:first-child .home-bar-tip { inset-block: calc(100% - 1px) auto; }
+.home-rank-panel .home-bar .home-bar-tip { inset-block: 0 auto; pointer-events: none; }
 .home-bar:focus-visible .home-bar-tip, .home-bar[aria-pressed="true"] .home-bar-tip { display: block; }
 .home-chart-empty, .home-limited, .home-attention-empty { padding: 16px 4px; color: var(--muted); font-size: 13px; }
 .home-attention { padding: 14px; }

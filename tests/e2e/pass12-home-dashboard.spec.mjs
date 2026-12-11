@@ -172,6 +172,12 @@ async function run(browser,width){
     await waitForWidgets(page);
     assert(await page.locator('[data-home-widget="products"] [data-chart-bar]').count()>0);
     assert(await page.locator('[data-home-widget="customers"] [data-chart-bar]').count()>0);
+    const rankedBar=page.locator('[data-home-widget="products"] [data-chart-bar]').first();
+    await rankedBar.click();
+    assert.equal(await rankedBar.getAttribute('aria-pressed'),'true');
+    assert(await rankedBar.locator('.home-bar-tip').evaluate(node=>
+      node.getBoundingClientRect().top<node.closest('.home-bars').getBoundingClientRect().bottom));
+    await rankedBar.click();
     await page.locator('[data-home-widget="warehouses"] [data-chart-bar]').first().waitFor();
     const currentPeriod = await page.evaluate(async()=>{
       const adapter=window.ErpSystemData;
