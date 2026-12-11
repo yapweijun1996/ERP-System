@@ -1321,6 +1321,7 @@
       await db.transaction(async function(tx){
         var orm=runtime.createOrm(tx);
         if(freshlySeeded) await runtime.commands.seedShowcaseTransfersWithin(orm);
+        else await runtime.commands.seedDemoCashOpeningWithin(orm);
         await runtime.commands.reconcileDemoInventoryOpeningWithin(orm);
       });
       reportBootProgress(98,'Reading demo workspace','Preparing the sign-in screen…','loading');

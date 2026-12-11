@@ -1,5 +1,26 @@
 # Project Status — reviewed 2026-09-29
 
+TASK-309 (2026-12-11) funds the two Acme Demo companies through the shared
+opening-balance posting path. Posted sample payroll credited cash account
+1000 before either company had opening funding. For the default Home reporting
+period, the signed cash-account trial balance matched the dashboard in both
+companies. The General Ledger cash tile previously used the unsigned balance
+and sampled the first page of all journal legs. It now uses signed cash asset
+balances and reads those accounts directly when the general-ledger page is
+truncated. The current product provides the General Ledger and Account Ledger.
+Bank Reconciliation shows a closing balance after importing a statement, and
+the default Demo has no imported statements.
+
+| Demo company | Before opening | After opening |
+| --- | ---: | ---: |
+| C-SG | −SGD 20,880.00 | SGD 29,120.00 |
+| C-MY | −MYR 8,342.00 | MYR 41,658.00 |
+
+The [Chinese light dashboard capture](screenshots/pass13/dashboard-zh-1440-light.jpg)
+shows the fresh Demo at 1440 px. A local Chromium upgrade from `4b08650`
+preserved all 2,034 prior journal legs across both companies and appended two
+balanced legs per company. Reloading kept the same ledger and balances.
+
 EPIC-073 / TASK-305–308 (2026-12-11) adds a business dashboard to Home.
 It reads the active company's real sales, receivables, payables, cash,
 inventory and replenishment facts. The period control updates net sales,

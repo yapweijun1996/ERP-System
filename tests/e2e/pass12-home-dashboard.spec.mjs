@@ -10,6 +10,7 @@ const port = process.env.PASS12_E2E_PORT || '4396';
 const base = `http://127.0.0.1:${port}`;
 const web = new URL('../../web/',import.meta.url);
 const output = new URL('../../docs/screenshots/pass12/',import.meta.url);
+const cashCapture = new URL('../../docs/screenshots/pass13/',import.meta.url);
 const preview = spawn(process.execPath,[new URL('node_modules/vite/bin/vite.js',web).pathname,
   'preview','--host','127.0.0.1','--port',port,'--strictPort'],{cwd:web,stdio:'ignore'});
 const locales = new Map([
@@ -74,14 +75,28 @@ async function navigate(page,route,params={}){
   await page.evaluate(([name,args])=>window.navigate(name,args),[route,params]);
 }
 
-async function capture(page,width,theme){
-  if(process.env.ERP_CAPTURE_PASS12!=='1') return;
-  await mkdir(output,{recursive:true});
+async function verifySeededCash(page,currency,amount){
+  const cash=await page.evaluate(async()=>{
+    const adapter=window.ErpSystemData;
+    const {data:accounts}=await adapter.list('finance/accounts',{limit:100});
+    const bank=accounts.find(row=>row.code==='1000'&&row.type==='asset');
+    const {data:legs}=await adapter.list('finance/gl-entries',{accountId:bank.id,limit:100});
+    const [month,months]=document.querySelector('[data-home-period]').value.split('|');
+    const {data}=await adapter.dashboardWidget('cash',{month,months:Number(months)});
+    return {amount:data,ledger:legs.reduce((balance,leg)=>balance+Number(leg.debit)-Number(leg.credit),0)};
+  });
+  assert.deepEqual(cash,{amount:amount.toFixed(2),ledger:amount});
+  assert.match(await page.locator('[data-home-widget="cash"]').innerText(),new RegExp(currency));
+}
+
+async function capture(page,width,theme,directory=output){
+  if(directory===output&&process.env.ERP_CAPTURE_PASS12!=='1') return;
+  await mkdir(directory,{recursive:true});
   await page.evaluate(()=>document.fonts.ready);
   const contentHeight=await page.locator('[data-home-dashboard]').evaluate(node=>Math.ceil(node.getBoundingClientRect().height));
   const viewport=page.viewportSize();
   await page.setViewportSize({width,height:Math.max(viewport.height,contentHeight+(width===375?110:80))});
-  await page.screenshot({path:new URL(`dashboard-zh-${width}-${theme}.jpg`,output).pathname,
+  await page.screenshot({path:new URL(`dashboard-zh-${width}-${theme}.jpg`,directory).pathname,
     type:'jpeg',quality:89,animations:'disabled'});
   await page.setViewportSize(viewport);
 }
@@ -139,6 +154,8 @@ async function run(browser,width){
     await fits(page);
     await touchTargets(page);
     await assertContrast(page);
+    await verifySeededCash(page,'SGD',29120);
+    if(width===1440&&process.env.ERP_CAPTURE_PASS13==='1') await capture(page,width,'light',cashCapture);
 
     const trend = page.locator('[data-home-widget="trend"]');
     assert.equal(await trend.locator('[data-chart-point]').count(),12);
@@ -246,6 +263,12 @@ async function run(browser,width){
     await waitForWidgets(page);
     await cash.locator('a').click();
     await page.locator('#viewRoot[data-screen-route="account-ledger"] .ledger-detail').waitFor();
+    assert.equal(await page.evaluate(()=>DB.acctLedgerDocs['1000'].close),29120);
+    await navigate(page,'gl');
+    const cashTotal=page.locator('#viewRoot[data-screen-route="gl"] .so-kpi').first();
+    assert.match(await cashTotal.innerText(),/29,120/);
+    await navigate(page,'bank-rec');
+    await page.locator('[data-bank-empty-import]').waitFor();
 
     const start=await page.evaluate(()=>performance.now());
     await navigate(page,'dashboard');
@@ -266,7 +289,7 @@ async function run(browser,width){
     await navigate(page,'dashboard');
     await waitForWidgets(page);
     assert.equal(await page.locator('.home-company').innerText(),'Acme Malaysia');
-    assert.match(await page.locator('[data-home-widget="cash"]').innerText(),/MYR/);
+    await verifySeededCash(page,'MYR',41658);
     await page.evaluate(()=>window.ErpSystemData.switchCompany('C-SG'));
 
     await page.evaluate(()=>window.ErpSystemDemo.switchUser('sales@acme.co'));

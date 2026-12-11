@@ -2,11 +2,12 @@ import { and, eq, exists, gt, gte, isNull, notExists, or } from 'drizzle-orm';
 import Decimal from 'decimal.js';
 import type { DB } from '../data/db';
 import {
-  account, company, glEntry, product, stockLevel, stockMovement, stockValuationLayer, systemState, warehouse,
+  company, product, stockLevel, stockMovement, stockValuationLayer, systemState, warehouse,
 } from '../data/schema';
 import type { Scope } from '../data/repo';
 import { completeStockTransferWithin, createStockTransferWithin } from '../modules/inventory/transfer';
 import { listStockValuationSummaryWithin, valuationAccountWithin } from '../modules/inventory/valuation';
+import { hasDemoOpeningBalanceWithin, postDemoOpeningBalanceWithin } from './openingBalance';
 
 const OPENING_JOURNAL = 'DEMO-INVENTORY-OPENING';
 const OPENING_STATE_KEY = 'demo_inventory_opening_valuation_v1';
@@ -50,37 +51,17 @@ export async function reconcileDemoInventoryOpeningWithin(exec: DB) {
 }
 
 async function postDemoInventoryOpeningWithin(exec: DB, scope: Scope) {
-  const [existing] = await exec.select({ id: glEntry.id }).from(glEntry).where(and(
-    eq(glEntry.masterFn, scope.masterFn), eq(glEntry.companyFn, scope.companyFn),
-    eq(glEntry.journalRef, OPENING_JOURNAL),
-  )).limit(1);
-  if (existing) return;
+  if (await hasDemoOpeningBalanceWithin(exec, scope, OPENING_JOURNAL)) return;
 
   const { data: [summary] } = await listStockValuationSummaryWithin(exec, scope, { cursor: 0 });
   if (!summary) return;
   const difference = new Decimal(summary.difference);
   if (difference.isZero()) return;
 
-  const openingScope = and(eq(account.masterFn, scope.masterFn), eq(account.companyFn, scope.companyFn));
-  const [existingClearing] = await exec.select({ id: account.id, type: account.type }).from(account).where(and(
-    openingScope, eq(account.code, '9900'),
-  ));
-  const clearingCode = existingClearing && existingClearing.type !== 'equity' ? 'DEMO-OPENING-EQUITY' : '9900';
-  await exec.insert(account).values({
-    ...scope, code: clearingCode, name: 'Demo opening clearing', type: 'equity',
-  }).onConflictDoNothing();
-  const [opening] = await exec.select({ id: account.id }).from(account).where(and(
-    openingScope, eq(account.code, clearingCode), eq(account.type, 'equity'),
-  ));
-  if (!opening) throw new Error('An equity account is required for Demo inventory opening');
   const inventory = await valuationAccountWithin(exec, scope, '1400');
-  const debit = Decimal.max(0, difference).toFixed(2);
-  const credit = Decimal.max(0, difference.neg()).toFixed(2);
-  const journal = { ...scope, journalRef: OPENING_JOURNAL, memo: 'Demo inventory opening balance' };
-  await exec.insert(glEntry).values([
-    { ...journal, accountId: inventory, debit, credit },
-    { ...journal, accountId: opening.id, debit: credit, credit: debit },
-  ]);
+  await postDemoOpeningBalanceWithin(exec, scope, inventory, difference, {
+    journalRef: OPENING_JOURNAL, memo: 'Demo inventory opening balance',
+  });
 }
 
 async function seedShowcaseTransfer(exec: DB, scope: Scope, prefix: string) {

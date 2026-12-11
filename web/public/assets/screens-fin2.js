@@ -11,6 +11,10 @@ function financeNumber(value){
   return Number.isFinite(parsed)?parsed:0;
 }
 
+function isCashAccountCode(code){
+  return code==='1000'||code==='1010';
+}
+
 function financeJournalSource(ref){
   if(String(ref).startsWith('INV-SO-')) return 'Sales confirmation';
   if(String(ref).startsWith('SINV-')) return 'Supplier invoice';
@@ -20,7 +24,7 @@ function financeJournalSource(ref){
 
 /* Canonical finance presentation model. GL rows are the immutable fact source;
    reports and document views below are rebuilt from those rows on every load. */
-async function prepareCanonicalFinanceData(journalRef){
+async function prepareCanonicalFinanceData(journalRef,{accountCode,includeCash}={}){
   const adapter=window.ErpSystemData;
   if(adapter&&adapter.mode==='fallback'){
     if(
@@ -30,12 +34,24 @@ async function prepareCanonicalFinanceData(journalRef){
     ) return;
     throw new Error('The offline canonical finance snapshot is unavailable.');
   }
-  const pages=await Promise.all([
+  const [accountPage,journalPage]=await Promise.all([
     listPage('finance/accounts'),
-    listPage('finance/gl-entries',journalRef?{limit:100,journalRef}:{limit:100}),
     listPage('finance/journals',journalRef?{limit:100,docNo:journalRef}:{limit:100}),
   ]);
-  const [accounts,entries,manualJournals]=pages.map(page=>page.data);
+  const accounts=accountPage.data;
+  const requested=accounts.find(row=>row.code===accountCode);
+  const entryQuery=journalRef?{journalRef}:requested?{accountId:requested.id}:{};
+  const entryPage=await listPage('finance/gl-entries',{limit:100,...entryQuery});
+  // Older Demo databases append opening entries after the first general-ledger page.
+  // Fetch cash legs by account for the summary, as the bank reconciliation does.
+  const cashPages=includeCash&&entryPage.nextCursor?await Promise.all(
+    accounts.filter(row=>row.type==='asset'&&isCashAccountCode(row.code))
+      .map(row=>listPage('finance/gl-entries',{limit:100,accountId:row.id})),
+  ):[];
+  const cashEntries=cashPages.flatMap(page=>page.data);
+  const entries=[...new Map([...entryPage.data,...cashEntries].map(row=>[row.id,row])).values()];
+  const manualJournals=journalPage.data;
+  const pages=[accountPage,entryPage,journalPage,...cashPages];
   const accountById=new Map(accounts.map(row=>[row.id,row]));
   const manualByDocNo=new Map(manualJournals.map(row=>[row.docNo,row]));
   const entriesByAccountId=new Map();
@@ -123,7 +139,7 @@ async function prepareCanonicalFinanceData(journalRef){
   accounts.forEach(accountRow=>{
     const legs=entriesByAccountId.get(accountRow.id)||[];
     let close=0;
-    const rows=legs.map(row=>{
+    const rows=legs.slice().sort((left,right)=>Date.parse(left.postedAt)-Date.parse(right.postedAt)||left.id-right.id).map(row=>{
       const debit=financeNumber(row.debit);
       const credit=financeNumber(row.credit);
       close+=debit-credit;
@@ -157,10 +173,11 @@ async function prepareCanonicalFinanceData(journalRef){
 
 /* ---------------- GENERAL LEDGER / CHART OF ACCOUNTS (module landing) ---------------- */
 SCREENS['gl'] = async function(root){
-  await prepareCanonicalFinanceData();
+  await prepareCanonicalFinanceData(undefined,{includeCash:true});
   const flat=DB.coa.flatMap(g=>g.accts.map(a=>({...a,type:g.grp})));
   const get=c=>flat.find(a=>a.code===c)?.bal||0;
-  const cash=get('1000')+get('1010');
+  const cash=flat.filter(row=>row.type==='Assets'&&isCashAccountCode(row.code))
+    .reduce((total,row)=>total+(row.dc==='Cr'?-row.bal:row.bal),0);
   /* TASK-023: 2100 is the real seeded Accounts Payable code (purchasing
      chain) — 2000 was never a real account, so this always read 0 before
      there was any AP data to show, accidentally looking correct. */
@@ -181,7 +198,7 @@ SCREENS['gl'] = async function(root){
     filters:chips.map(([key,label])=>[key,label]),
     filterFn:(account,type)=>account.type===type,
     kpis:[
-      {label:t('gl.t.cash'),value:money0(cash)},
+      {label:t('gl.t.cash'),value:money0(cash),negative:cash<0},
       {label:t('gl.t.ar'),value:money0(ar)},
       {label:t('gl.t.ap'),value:money0(ap)},
       {label:t('gl.t.net'),value:money0(net),negative:net<0},
@@ -283,7 +300,7 @@ SCREENS['account-ledger'] = async function(root, params){
     {label:copy.balance,align:'r',render:r=>`<b>${money(r.balance)}</b>`},
   ];
   try{
-    await prepareCanonicalFinanceData();
+    await prepareCanonicalFinanceData(undefined,{accountCode:params&&params.code});
   }catch(error){
     ledgerDetailPage(root,{
       module:'finance',route:'account-ledger',title:copy.title,description:copy.loadError,

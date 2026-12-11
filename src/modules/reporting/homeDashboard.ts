@@ -119,7 +119,7 @@ async function readReceivables(db: DB, scope: Scope, actorUserId: number, now: D
 async function readCash(db: DB, scope: Scope, period: HomePeriod, timeZone: string, now: Date) {
   const [row] = await db.select({ amount: money(sql`${glEntry.debit} - ${glEntry.credit}`) })
     .from(glEntry).innerJoin(account, and(scoped(account, scope), eq(account.id, glEntry.accountId)))
-    .where(and(scoped(glEntry, scope), eq(account.code, '1000'), lte(glEntry.postedAt, now),
+    .where(and(scoped(glEntry, scope), eq(account.code, '1000'), eq(account.type, 'asset'), lte(glEntry.postedAt, now),
       sql`${glEntry.postedAt} < (${shiftMonth(period.month, period.months) + '-01'}::timestamp at time zone ${timeZone})`));
   return row.amount;
 }

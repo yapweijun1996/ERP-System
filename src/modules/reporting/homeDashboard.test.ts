@@ -1,4 +1,5 @@
-import { and, eq } from 'drizzle-orm';
+import { and, eq, lt, sql, type SQLWrapper } from 'drizzle-orm';
+import Decimal from 'decimal.js';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { DB } from '../../data/db';
 import type { Scope } from '../../data/repo';
@@ -18,7 +19,7 @@ const my = { masterFn: 'M1', companyFn: 'C-MY' };
 const empty = { masterFn: 'M-EMPTY', companyFn: 'C-EMPTY' };
 const period = { month: '2030-01', months: 1 } as const;
 const now = new Date('2030-02-02T12:00:00Z');
-const tenant = (table: { masterFn: typeof company.masterFn | typeof customer.masterFn; companyFn: typeof company.companyFn | typeof customer.companyFn }, scope: Scope) =>
+const tenant = (table: { masterFn: SQLWrapper; companyFn: SQLWrapper }, scope: Scope) =>
   and(eq(table.masterFn, scope.masterFn), eq(table.companyFn, scope.companyFn));
 
 describe('company home reporting', () => {
@@ -56,6 +57,27 @@ describe('company home reporting', () => {
     expect(parseHomePeriod('2030-01','12')).toBeNull();
   });
 
+  it('reconciles seeded company cash KPIs to trial balance cash asset lines', async () => {
+    const companies = await db.select({
+      masterFn: company.masterFn, companyFn: company.companyFn, currency: company.currency,
+    }).from(company).where(eq(company.masterFn, sg.masterFn));
+    expect(companies).toHaveLength(2);
+    // Both sample companies use UTC+08. Compare through the same January close.
+    const close = new Date('2030-01-31T16:00:00Z');
+    for (const scope of companies) {
+      const balances = await db.select({
+        code: account.code, type: account.type,
+        debit: sql<string>`sum(${glEntry.debit})`, credit: sql<string>`sum(${glEntry.credit})`,
+      }).from(glEntry).innerJoin(account, and(tenant(account, scope), eq(account.id, glEntry.accountId)))
+        .where(and(tenant(glEntry, scope), lt(glEntry.postedAt, close)))
+        .groupBy(account.code, account.type);
+      const cash = balances.filter(({ code, type }) => code === '1000' && type === 'asset')
+        .reduce((total, line) => total.plus(line.debit).minus(line.credit), new Decimal(0));
+      expect(await read('cash', scope)).toMatchObject({ currency: scope.currency, data: cash.toFixed(2) });
+      expect.soft(cash.toNumber(), scope.companyFn).toBeGreaterThanOrEqual(0);
+    }
+  });
+
   it('uses company-local half-open GL periods for sales and cash', async () => {
     await db.insert(account).values([
       {...my,code:'1000',name:'Cash and Bank',type:'asset'},
@@ -84,6 +106,19 @@ describe('company home reporting', () => {
     expect(await read('revenue',my)).toMatchObject({currency:'MYR',data:{selected:'999.00'}});
     expect(Number((await read('cash')).data)-Number(before.data)).toBe(4);
     expect(await read('journals')).toMatchObject({data:{firstGlIssue:'HOME-LEDGER'}});
+  });
+
+  it('excludes liability accounts even when their code matches the cash control', async () => {
+    const [overdraft, clearing] = await db.insert(account).values([
+      { ...empty, code: '1000', name: 'Bank overdraft', type: 'liability' },
+      { ...empty, code: '9900', name: 'Clearing', type: 'equity' },
+    ]).returning();
+    const posting = { ...empty, journalRef: 'HOME-OVERDRAFT', postedAt: new Date('2030-01-01T00:00:00Z') };
+    await db.insert(glEntry).values([
+      { ...posting, accountId: overdraft.id, credit: '150.00' },
+      { ...posting, accountId: clearing.id, debit: '150.00' },
+    ]);
+    expect(await read('cash', empty)).toMatchObject({ data: '0.00' });
   });
 
   it('values only live open pipeline records in functional currency', async () => {

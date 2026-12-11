@@ -76,11 +76,20 @@ boundaries are
   Demo calls the same TypeScript boundary through the browser runtime.
 - [Home reports](../src/modules/reporting/homeDashboard.ts) use the selected
   working month or quarter for net sales from GL account 4000, the preceding
-  equivalent period, a 12-month trend, GL cash and bank from account 1000
-  through period end, and the two net sales rankings. Ledger periods use
-  company-local boundaries with an exclusive end. Customer rankings include
+  equivalent period, a 12-month trend, GL cash and bank from asset account
+  1000 (debits less credits) through period end, and the two net sales rankings.
+  Ledger periods use company-local boundaries with an exclusive end. Customer rankings include
   posted credit and debit notes. Product rankings use attributable invoice
   and credit lines. Rank cards show the five highest positive net amounts.
+- [Demo cash opening](../src/demo/cashOpening.ts) checks the seeded Acme
+  company scopes and posted sample payroll. Fresh seeds and retained Demo
+  databases receive the same January 2026 opening, 50,000 in each company's
+  functional currency. The [shared Demo opening path](../src/demo/openingBalance.ts)
+  debits 1000 and credits opening equity (normally 9900). On retained startup
+  the account lock and journal reference make the append retry-safe in the
+  bootstrap transaction. The entry preserves prior journals and later
+  withdrawals. The cash account ledger reads the selected account directly, so
+  an opening appended after the first general-ledger page remains visible.
 - Open orders and still-valid quotations use current workflow state. Current
   AR reuses [AR aging](../src/modules/finance/arAging.ts) with applied balances
   and all five buckets. Supplier payables follow the canonical supplier register

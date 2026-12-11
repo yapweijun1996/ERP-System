@@ -2831,3 +2831,4 @@ and exceptions. Demo and the production API serve the same read model.
 - TASK-306 — Chart company dashboard reports.
 - TASK-307 — Surface actionable dashboard exceptions.
 - TASK-308 — Verify and polish the home dashboard.
+- TASK-309 — Fund Demo cash and bank opening balances.

@@ -6,6 +6,7 @@ import { createWarehouseWithin, listDefaultWarehouseWithin } from '../../src/mod
 import {
   reconcileDemoInventoryOpeningWithin, seedShowcaseTransfersWithin,
 } from '../../src/demo/inventoryOpening';
+import { seedDemoCashOpeningWithin } from '../../src/demo/cashOpening';
 import { listStockValuationSummaryWithin, listStockValuationWithin, setInventoryCostingWithin } from '../../src/modules/inventory/valuation';
 import { readDashboardFinanceExceptions } from '../../src/modules/finance/dashboardExceptions';
 import { createDemoFeedbackCommands, type DemoFeedbackSession } from '../../src/modules/product/demoFeedback';
@@ -1418,6 +1419,9 @@ export const erpDemoRuntime = Object.freeze({
     },
     reconcileDemoInventoryOpeningWithin(db: DemoOrm) {
       return reconcileDemoInventoryOpeningWithin(asDomainDb(db));
+    },
+    seedDemoCashOpeningWithin(db: DemoOrm) {
+      return seedDemoCashOpeningWithin(asDomainDb(db));
     },
     saveReorderRuleWithin(db: DemoOrm, scope: Scope, input: Parameters<typeof saveReorderRuleWithin>[2]) {
       return saveReorderRuleWithin(asDomainDb(db), scope, input);

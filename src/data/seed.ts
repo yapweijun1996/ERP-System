@@ -26,6 +26,7 @@ import { computeStatutoryContributions } from '../modules/payroll/statutory';
 import { fixedUnits, fixedString } from '../modules/inventory/decimal';
 import { COMMERCIAL_MODULE_CATALOG } from '../auth/moduleCatalog';
 import { PLATFORM_PERMISSIONS } from '../auth/platformPermissionCatalog';
+import { DEMO_PAYROLL_JOURNAL, seedDemoCashOpeningWithin } from '../demo/cashOpening';
 import {
   COMPANY_OWNER_PERMISSION_KEYS,
   COMPANY_OWNER_ROLE_TEMPLATE_KEY,
@@ -1323,7 +1324,7 @@ export async function seedDemo(db: DB): Promise<void> {
   }
 
   await seedPayrollRun(
-    'C-SG', 'SG', 'PAY-2026-0001',
+    'C-SG', 'SG', DEMO_PAYROLL_JOURNAL,
     { start: '2026-06-01', end: '2026-06-30', payDate: '2026-06-28', postedAt: new Date('2026-06-28T10:00:00Z') },
     [
       { employeeId: manager.id, baseSalary: '8500.00' },
@@ -1334,13 +1335,14 @@ export async function seedDemo(db: DB): Promise<void> {
     ],
   );
   await seedPayrollRun(
-    'C-MY', 'MY', 'PAY-2026-0001',
+    'C-MY', 'MY', DEMO_PAYROLL_JOURNAL,
     { start: '2026-06-01', end: '2026-06-30', payDate: '2026-06-28', postedAt: new Date('2026-06-28T10:00:00Z') },
     [
       { employeeId: faridMY.id, baseSalary: '5500.00' },
       { employeeId: sitiMY.id, baseSalary: '4200.00' },
     ],
   );
+  await seedDemoCashOpeningWithin(db);
 }
 
 /** True if the demo master already exists (so we can avoid double-seeding). */
