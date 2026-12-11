@@ -2821,3 +2821,13 @@ receivables reporting and a guided Demo/API workflow.
 - TASK-302 — Apply and refund sales credit notes.
 - TASK-303 — Reconcile AR aging, statements and credit limits.
 - TASK-304 — Guide and verify the order-to-cash workflow.
+
+## EPIC-073 — Active Company Business Dashboard
+
+The sign-in landing screen brings together company-scoped period reporting, current balances
+and exceptions. Demo and the production API serve the same read model.
+
+- TASK-305 — Read company dashboard KPIs.
+- TASK-306 — Chart company dashboard reports.
+- TASK-307 — Surface actionable dashboard exceptions.
+- TASK-308 — Verify and polish the home dashboard.
