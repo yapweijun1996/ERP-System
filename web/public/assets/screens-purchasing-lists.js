@@ -712,6 +712,9 @@ registerPurchasingTransactionList({
   prepare:prepareCanonicalPurchasingData,
   sub:'Confirmed orders issued to suppliers after approval or supplier selection. Track approval, receiving, invoicing and payment status through to close.',
   rows:()=>DB.purchaseOrders, rowId:p=>p.no,
+  initialSearch:params=>params?.orderNo,
+  search:{label:()=>t('route.purchase-orders'),match:(row,query)=>[row.no,row.supp]
+    .some(value=>String(value||'').toLocaleLowerCase().includes(query))},
   chips:[['all','All'],['draft',()=>t('inv.transfer.draft')],['pending','Pending approval'],['approved','Approved'],['done','Completed']],
   filterFn:(p,f)=>f==='draft'?p.rawStatus==='draft':f==='pending'?p.status==='Pending Approval':f==='approved'?p.status==='Approved':p.status==='Completed',
   kpis:(r)=>[

@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'erp-system-pwa-v307';
+const CACHE_VERSION = 'erp-system-pwa-v308';
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 
@@ -15,6 +15,7 @@ const staticUrls = [
   './assets/company-profile-ui.css',
   './assets/staff-directory.css',
   './assets/i18n.css',
+  './assets/home-dashboard.css',
   './assets/sales-ext.css',
   './assets/inventory-ext.css',
   './assets/purchasing-ext.css',
@@ -58,6 +59,8 @@ const staticUrls = [
   './assets/i18n.js',
   './assets/screens-common.js',
   './assets/screens-ops.js',
+  './assets/dashboard-charts.js',
+  './assets/screens-home-dashboard.js',
   './assets/screens-warehouse.js',
   './assets/screens-inv.js',
   './assets/screens-mfg.js',

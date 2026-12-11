@@ -786,7 +786,7 @@ function transactionListPage(root, config){
   let activeFilter=restoredFilter!=null
     &&(restoredFilter==='all'||filterKeys.includes(restoredFilter))
     ?restoredFilter:cfg.initialFilter||'all';
-  let searchTerm=typeof localeState?.list?.search==='string'?localeState.list.search:'';
+  let searchTerm=typeof localeState?.list?.search==='string'?localeState.list.search:cfg.initialSearch||'';
   let selectedId=localeState?.list?.selectedId??null;
 
   function allRows(){
@@ -1543,7 +1543,7 @@ function openTransactionRowMenu(button,items){
  */
 function registerTransactionList(config){
   const cfg=config||{};
-  SCREENS[cfg.route]=async function(root){
+  SCREENS[cfg.route]=async function(root,params){
     if(typeof cfg.prepare==='function') await cfg.prepare();
     const value=(candidate,...args)=>typeof candidate==='function'?candidate(...args):candidate;
     const sourceRows=()=> {
@@ -1567,6 +1567,8 @@ function registerTransactionList(config){
       description:()=>value(cfg.sub),
       crumb:()=>value(cfg.crumb),
       rows:sourceRows,
+      initialSearch:value(cfg.initialSearch,params),
+      search:cfg.search,
       rowId:cfg.rowId,
       checkable:cfg.checkable!==false,
       count:rows=>`${rows.length}${truncated()?'+':''}${unit()?` ${unit()}`:''}`,

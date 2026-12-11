@@ -2552,7 +2552,7 @@ function fyRangeLabel(f){ const ps=fiscalPeriods(f); if(!ps.length) return ''; r
 function selectFy(label){
   const fy=(DB.fiscalYears||[]).find(y=>y.fyLabel===label); if(!fy||fy===DB.fiscal) return;
   DB.fiscal=fy;
-  applyPeriod(fy.selectedPeriod);
+  applyPeriod(fy.selectedPeriod,true);
   wirePeriodMenu(); closeAllPops();
   toast(t('fiscal.workingYearSet',{year:fy.fyLabel}),'ok');
 }
@@ -2560,13 +2560,18 @@ function paintPeriodContext(){
   const cp=$('#ctxPeriod');
   if(cp) cp.innerHTML=`<b>${esc(DB.company.period)} ${ic('chevD')}</b><small>${esc(DB.company.periodLabel)} · ${esc(DB.company.currency)}</small>`;
 }
-function applyPeriod(i){
+function applyPeriod(i,notify=false){
   const p=fiscalPeriods().find(x=>x.i===i); if(!p) return;
   DB.fiscal.selectedPeriod=i;
   DB.company.period=DB.fiscal.fyLabel+' · '+p.code;
   DB.company.periodLabel=p.label;
   try{ localStorage.setItem('aria-period', DB.fiscal.fyLabel+'|'+i); }catch{}
   paintPeriodContext();
+  if(notify){
+    const months=DB.fiscal.periodCount===4?3:1;
+    const month=new Date(Date.UTC(DB.fiscal.startYear,DB.fiscal.startMonth-1+(i-1)*months,1)).toISOString().slice(0,7);
+    window.dispatchEvent(new CustomEvent('erp:workingperiodchange',{detail:{month,months}}));
+  }
 }
 function buildPeriodMenu(){
   const ps=fiscalPeriods();
@@ -2595,7 +2600,7 @@ function wirePeriodMenu(){
   const m=$('#periodMenu'); if(!m) return;
   m.innerHTML=buildPeriodMenu();
   m.querySelectorAll('[data-fy]').forEach(b=>b.addEventListener('click',e=>{ e.stopPropagation(); selectFy(b.dataset.fy); }));
-  m.querySelectorAll('[data-period]').forEach(b=>b.addEventListener('click',e=>{ e.stopPropagation(); applyPeriod(+b.dataset.period); wirePeriodMenu(); closeAllPops(); toast(t('fiscal.workingPeriodSet',{period:DB.company.periodLabel}),'ok'); }));
+  m.querySelectorAll('[data-period]').forEach(b=>b.addEventListener('click',e=>{ e.stopPropagation(); applyPeriod(+b.dataset.period,true); wirePeriodMenu(); closeAllPops(); toast(t('fiscal.workingPeriodSet',{period:DB.company.periodLabel}),'ok'); }));
   m.querySelector('[data-period-action="setup"]').addEventListener('click',e=>{ e.stopPropagation(); closeAllPops(); openFySetup(); });
   m.querySelector('[data-period-action="new"]').addEventListener('click',e=>{ e.stopPropagation(); closeAllPops(); openFySetup(null,true); });
 }
