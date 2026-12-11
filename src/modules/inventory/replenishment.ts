@@ -78,7 +78,7 @@ export async function saveReorderRuleWithin(exec: DB, scope: Scope, input: RuleI
 }
 
 async function rulePositions(exec: DB, scope: Scope, input: {
-  cursor: number; limit: number; ruleIds?: number[];
+  cursor: number; limit: number; ruleIds?: number[]; suggestionsOnly?: boolean;
 }) {
   const defaultWarehouseId = await resolveWarehouseWithin(exec, scope);
   const destination = sql<number | null>`coalesce(${purchaseOrder.warehouseId}, ${defaultWarehouseId})`;
@@ -102,6 +102,7 @@ async function rulePositions(exec: DB, scope: Scope, input: {
     warehouseCode: warehouse.code,
     supplierId: supplier.id,
     supplierName: supplier.name,
+    ...(input.suggestionsOnly ? { suggestionCount: sql<number>`count(*) over ()::int` } : {}),
     minQty: inventoryReorderRule.minQty,
     maxQty: inventoryReorderRule.maxQty,
     multipleQty: inventoryReorderRule.multipleQty,
@@ -124,6 +125,7 @@ async function rulePositions(exec: DB, scope: Scope, input: {
     .where(and(
       eq(inventoryReorderRule.masterFn, scope.masterFn), eq(inventoryReorderRule.companyFn, scope.companyFn),
       gt(inventoryReorderRule.id, input.cursor),
+      input.suggestionsOnly ? sql`coalesce(${stockLevel.qty}, 0) + coalesce(${inbound.qty}, 0) < ${inventoryReorderRule.minQty}` : undefined,
       input.ruleIds ? inArray(inventoryReorderRule.id, input.ruleIds) : undefined,
     )).orderBy(asc(inventoryReorderRule.id)).limit(input.limit);
 }
@@ -134,6 +136,17 @@ export async function listReplenishmentWithin(exec: DB, scope: Scope, input: { c
     ...row, suggestedQty: suggestedReorderQty(row.onHand, row.incoming, row.minQty, row.maxQty, row.multipleQty),
   }));
   return { data, nextCursor: rows.length > data.length ? data.at(-1)!.id : null };
+}
+
+export async function readReplenishmentSuggestionsWithin(exec: DB, scope: Scope, limit: number) {
+  const rows = await rulePositions(exec, scope, { cursor: 0, limit, suggestionsOnly: true });
+  return {
+    count: rows[0]?.suggestionCount ?? 0,
+    rows: rows.map(row => ({
+      id: row.id, name: row.productName, code: row.warehouseCode,
+      quantity: suggestedReorderQty(row.onHand, row.incoming, row.minQty, row.maxQty, row.multipleQty),
+    })),
+  };
 }
 
 export async function createReplenishmentOrdersWithin(exec: DB, scope: Scope, input: {

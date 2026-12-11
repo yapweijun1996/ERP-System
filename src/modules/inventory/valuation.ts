@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, sql } from 'drizzle-orm';
 import Decimal from 'decimal.js';
 import type { DB } from '../../data/db';
 import type { Scope } from '../../data/repo';
@@ -382,14 +382,27 @@ function stockValueRows(exec: DB, scope: Scope) {
   )));
 }
 
+function positionValue(positions: ReturnType<typeof stockValueRows>) {
+  return sql<string>`round(${positions.poolValue} * ${positions.runningQty} / ${positions.totalQty}, 2)
+    - round(${positions.poolValue} * (${positions.runningQty} - ${positions.qty}) / ${positions.totalQty}, 2)`;
+}
+
+export async function readStockValuationByWarehouseWithin(exec: DB, scope: Scope, limit: number) {
+  const positions = stockValueRows(exec, scope);
+  const value = sql<string>`sum(${positionValue(positions)})`;
+  return exec.with(positions).select({
+    id: positions.warehouseId, name: positions.warehouseCode, value,
+  }).from(positions).groupBy(positions.warehouseId, positions.warehouseCode)
+    .orderBy(desc(value), asc(positions.warehouseId)).limit(limit);
+}
+
 export async function listStockValuationWithin(exec: DB, scope: Scope, input: { cursor: number; limit: number }) {
   const positions = stockValueRows(exec, scope);
   const rows = await exec.with(positions).select({
     id: positions.id, sku: positions.sku, name: positions.name, category: positions.category,
     warehouseId: positions.warehouseId, warehouseCode: positions.warehouseCode, qty: positions.qty,
     unitCost: sql<string>`round(${positions.poolValue} / ${positions.totalQty}, 8)`,
-    value: sql<string>`round(${positions.poolValue} * ${positions.runningQty} / ${positions.totalQty}, 2)
-      - round(${positions.poolValue} * (${positions.runningQty} - ${positions.qty}) / ${positions.totalQty}, 2)`,
+    value: positionValue(positions),
   }).from(positions).where(gt(positions.id, input.cursor)).orderBy(asc(positions.id)).limit(input.limit + 1);
   const data = rows.slice(0, input.limit);
   return { data, nextCursor: rows.length > data.length ? data.at(-1)!.id : null };

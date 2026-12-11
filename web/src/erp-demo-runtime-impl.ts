@@ -475,6 +475,7 @@ import {
   type StaffOnboardingDraftInput,
 } from '../../src/modules/hr/staffOnboarding';
 import type { SessionData } from '../../src/auth/session';
+import { readHomeWidgetForSession } from '../../src/auth/homeDashboard';
 import ExcelJS from 'exceljs';
 import {
   buildProfitLossReport,
@@ -624,6 +625,9 @@ export const erpDemoRuntime = Object.freeze({
     dependencies: Object.freeze([...definition.dependencies]),
   }))),
   commands: Object.freeze({
+    readHomeWidget(db: DemoOrm, scope: Scope, actorUserId: number, widget: string, month: string, months: number) {
+      return readHomeWidgetForSession(asDomainDb(db), demoSession(scope, actorUserId), widget, month, months);
+    },
     readSetupModuleCatalogWithin(db: DemoOrm, masterFn: string) {
       return readSetupModuleCatalogWithin(asDomainDb(db), masterFn);
     },

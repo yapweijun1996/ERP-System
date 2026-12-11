@@ -5542,6 +5542,10 @@
     action: action,
     session: session,
     financeReports:financeReports,
+    dashboardWidget:function(widget,period){
+      requireDemoDb();
+      return state.runtime.commands.readHomeWidget(state.orm,{...SCOPE},Number(state.activeUserId),widget,period.month,period.months);
+    },
     companyReceipts:companyReceipts,
     documentContent:documentContent,
     companyReceipt:companyReceipt,

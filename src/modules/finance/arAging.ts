@@ -5,7 +5,7 @@ import { withTenantTransaction } from '../../data/tenantTransaction';
 import { company, customer, customerReceipt, invoice, salesCreditNote } from '../../data/schema';
 import { openInvoiceBalance, outstandingInvoiceAmount } from './receivables';
 
-const DUE_DAYS = 30;
+export const RECEIVABLE_DUE_DAYS = 30;
 const DEFAULT_LIMIT = 50;
 const MAX_LIMIT = 100;
 
@@ -183,7 +183,7 @@ export async function getArAgingOptions(
       company: companyRow,
       customers,
       bucketPolicy: {
-        dueDays: DUE_DAYS as 30,
+        dueDays: RECEIVABLE_DUE_DAYS as 30,
         buckets: ['not_due', '1_30', '31_60', '61_90', '90_plus'] as const,
       },
     };
@@ -195,6 +195,15 @@ export async function buildArAgingReport(
   input: ArAgingRequest,
   now = new Date(),
 ): Promise<ArAgingReport> {
+  const scope = { masterFn: input.masterFn, companyFn: input.activeCompanyFn };
+  return withTenantTransaction(db, scope, (tx) => buildArAgingReportWithin(tx, input, now));
+}
+
+export async function buildArAgingReportWithin(
+  tx: DB,
+  input: ArAgingRequest,
+  now: Date,
+): Promise<ArAgingReport> {
   const limit = input.limit == null ? DEFAULT_LIMIT : Number(input.limit);
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > MAX_LIMIT) {
     throw new ArAgingError('invalid_report_query', `limit must be between 1 and ${MAX_LIMIT}.`);
@@ -204,123 +213,121 @@ export async function buildArAgingReport(
   }
   const cursor = decodeCursor(input.cursor);
   const scope = { masterFn: input.masterFn, companyFn: input.activeCompanyFn };
-  return withTenantTransaction(db, scope, async (tx) => {
-    const [companyRow] = await tx.select({ currency: company.currency, timeZone: company.timeZone }).from(company).where(and(
-      eq(company.masterFn, scope.masterFn),
-      eq(company.companyFn, scope.companyFn),
-    )).limit(1);
-    if (!companyRow) throw new ArAgingError('company_not_found', 'Active company was not found.');
-    const asOf = isoDate(now, companyRow.timeZone);
+  const [companyRow] = await tx.select({ currency: company.currency, timeZone: company.timeZone }).from(company).where(and(
+    eq(company.masterFn, scope.masterFn),
+    eq(company.companyFn, scope.companyFn),
+  )).limit(1);
+  if (!companyRow) throw new ArAgingError('company_not_found', 'Active company was not found.');
+  const asOf = isoDate(now, companyRow.timeZone);
 
-    const customers = await tx.select({
-      id: customer.id,
-      code: customer.code,
-      name: customer.name,
-    }).from(customer).where(and(
-      eq(customer.masterFn, scope.masterFn),
-      eq(customer.companyFn, scope.companyFn),
-      ...(input.customerId ? [eq(customer.id, input.customerId)] : []),
-    ));
-    if (input.customerId && !customers.length) {
-      throw new ArAgingError('customer_not_found', 'Customer was not found in the active company.');
-    }
-    const customerById = new Map(customers.map((row) => [row.id, row]));
-    const age = sql<number>`${asOf}::date - (${invoice.invoiceDate} + ${DUE_DAYS}::integer)`;
-    const grouped = await tx.select({
-      customerId: invoice.customerId,
-      currency: sql<string>`upper(${invoice.currency})`,
-      notDue: sql<string>`sum(${outstandingInvoiceAmount}) filter (where ${age} <= 0)`,
-      days1To30: sql<string>`sum(${outstandingInvoiceAmount}) filter (where ${age} between 1 and 30)`,
-      days31To60: sql<string>`sum(${outstandingInvoiceAmount}) filter (where ${age} between 31 and 60)`,
-      days61To90: sql<string>`sum(${outstandingInvoiceAmount}) filter (where ${age} between 61 and 90)`,
-      days90Plus: sql<string>`sum(${outstandingInvoiceAmount}) filter (where ${age} > 90)`,
-    }).from(invoice).where(and(
-      eq(invoice.masterFn, scope.masterFn),
-      eq(invoice.companyFn, scope.companyFn),
-      openInvoiceBalance,
-      lte(invoice.invoiceDate, asOf),
-      ...(input.customerId ? [eq(invoice.customerId, input.customerId)] : []),
-    )).groupBy(invoice.customerId, sql`upper(${invoice.currency})`);
-    const unsupportedCurrencies = [...new Set(grouped
-      .map((row) => row.currency.toUpperCase())
-      .filter((currencyCode) => currencyCode !== companyRow.currency.toUpperCase()))].sort();
-    if (unsupportedCurrencies.length) {
-      throw new ArAgingError(
-        'UNSUPPORTED_RECEIVABLE_CURRENCY',
-        'Unpaid receivables include currencies other than the company functional currency.',
-        { currencies: unsupportedCurrencies, functionalCurrency: companyRow.currency },
-      );
-    }
+  const customers = await tx.select({
+    id: customer.id,
+    code: customer.code,
+    name: customer.name,
+  }).from(customer).where(and(
+    eq(customer.masterFn, scope.masterFn),
+    eq(customer.companyFn, scope.companyFn),
+    ...(input.customerId ? [eq(customer.id, input.customerId)] : []),
+  ));
+  if (input.customerId && !customers.length) {
+    throw new ArAgingError('customer_not_found', 'Customer was not found in the active company.');
+  }
+  const customerById = new Map(customers.map((row) => [row.id, row]));
+  const age = sql<number>`${asOf}::date - (${invoice.invoiceDate} + ${RECEIVABLE_DUE_DAYS}::integer)`;
+  const grouped = await tx.select({
+    customerId: invoice.customerId,
+    currency: sql<string>`upper(${invoice.currency})`,
+    notDue: sql<string>`sum(${outstandingInvoiceAmount}) filter (where ${age} <= 0)`,
+    days1To30: sql<string>`sum(${outstandingInvoiceAmount}) filter (where ${age} between 1 and 30)`,
+    days31To60: sql<string>`sum(${outstandingInvoiceAmount}) filter (where ${age} between 31 and 60)`,
+    days61To90: sql<string>`sum(${outstandingInvoiceAmount}) filter (where ${age} between 61 and 90)`,
+    days90Plus: sql<string>`sum(${outstandingInvoiceAmount}) filter (where ${age} > 90)`,
+  }).from(invoice).where(and(
+    eq(invoice.masterFn, scope.masterFn),
+    eq(invoice.companyFn, scope.companyFn),
+    openInvoiceBalance,
+    lte(invoice.invoiceDate, asOf),
+    ...(input.customerId ? [eq(invoice.customerId, input.customerId)] : []),
+  )).groupBy(invoice.customerId, sql`upper(${invoice.currency})`);
+  const unsupportedCurrencies = [...new Set(grouped
+    .map((row) => row.currency.toUpperCase())
+    .filter((currencyCode) => currencyCode !== companyRow.currency.toUpperCase()))].sort();
+  if (unsupportedCurrencies.length) {
+    throw new ArAgingError(
+      'UNSUPPORTED_RECEIVABLE_CURRENCY',
+      'Unpaid receivables include currencies other than the company functional currency.',
+      { currencies: unsupportedCurrencies, functionalCurrency: companyRow.currency },
+    );
+  }
 
-    const allRows = grouped.flatMap(row => {
-      const customerRow = customerById.get(row.customerId);
-      if (!customerRow) return [];
-      return [asRow({
-        customerId: customerRow.id,
-        customerCode: customerRow.code,
-        customerName: customerRow.name,
-      }, {
-        notDue: decimal(row.notDue),
-        days1To30: decimal(row.days1To30),
-        days31To60: decimal(row.days31To60),
-        days61To90: decimal(row.days61To90),
-        days90Plus: decimal(row.days90Plus),
-      })];
-    }).sort((left, right) =>
-      decimal(right.overdue).comparedTo(left.overdue)
-      || decimal(right.total).comparedTo(left.total)
-      || left.customerId - right.customerId);
+  const allRows = grouped.flatMap(row => {
+    const customerRow = customerById.get(row.customerId);
+    if (!customerRow) return [];
+    return [asRow({
+      customerId: customerRow.id,
+      customerCode: customerRow.code,
+      customerName: customerRow.name,
+    }, {
+      notDue: decimal(row.notDue),
+      days1To30: decimal(row.days1To30),
+      days31To60: decimal(row.days31To60),
+      days61To90: decimal(row.days61To90),
+      days90Plus: decimal(row.days90Plus),
+    })];
+  }).sort((left, right) =>
+    decimal(right.overdue).comparedTo(left.overdue)
+    || decimal(right.total).comparedTo(left.total)
+    || left.customerId - right.customerId);
 
-    const totalsDecimal = allRows.reduce((totals, row) => {
-      totals.notDue = totals.notDue.plus(row.notDue);
-      totals.days1To30 = totals.days1To30.plus(row.days1To30);
-      totals.days31To60 = totals.days31To60.plus(row.days31To60);
-      totals.days61To90 = totals.days61To90.plus(row.days61To90);
-      totals.days90Plus = totals.days90Plus.plus(row.days90Plus);
-      return totals;
-    }, emptyAmounts());
-    const totalsRow = asRow({ customerId: 0, customerCode: '', customerName: '' }, totalsDecimal);
-    const candidates = cursor ? allRows.filter((row) => rowAfterCursor(row, cursor)) : allRows;
-    const page = candidates.slice(0, limit);
-    const hasMore = candidates.length > limit;
-    const totalReceivables = decimal(totalsRow.total);
-    const overdue = decimal(totalsRow.overdue);
+  const totalsDecimal = allRows.reduce((totals, row) => {
+    totals.notDue = totals.notDue.plus(row.notDue);
+    totals.days1To30 = totals.days1To30.plus(row.days1To30);
+    totals.days31To60 = totals.days31To60.plus(row.days31To60);
+    totals.days61To90 = totals.days61To90.plus(row.days61To90);
+    totals.days90Plus = totals.days90Plus.plus(row.days90Plus);
+    return totals;
+  }, emptyAmounts());
+  const totalsRow = asRow({ customerId: 0, customerCode: '', customerName: '' }, totalsDecimal);
+  const candidates = cursor ? allRows.filter((row) => rowAfterCursor(row, cursor)) : allRows;
+  const page = candidates.slice(0, limit);
+  const hasMore = candidates.length > limit;
+  const totalReceivables = decimal(totalsRow.total);
+  const overdue = decimal(totalsRow.overdue);
 
-    return {
-      data: {
-        asOf,
-        currency: companyRow.currency,
-        bucketPolicy: {
-          dueDays: DUE_DAYS,
-          buckets: ['not_due', '1_30', '31_60', '61_90', '90_plus'],
-        },
-        metrics: {
-          totalReceivables: totalReceivables.toFixed(2),
-          overdue: overdue.toFixed(2),
-          overduePercent: totalReceivables.isZero()
-            ? null : overdue.div(totalReceivables).mul(100).toFixed(1),
-          customerCount: allRows.length,
-        },
-        rows: page,
-        totals: {
-          notDue: totalsRow.notDue,
-          days1To30: totalsRow.days1To30,
-          days31To60: totalsRow.days31To60,
-          days61To90: totalsRow.days61To90,
-          days90Plus: totalsRow.days90Plus,
-          overdue: totalsRow.overdue,
-          total: totalsRow.total,
-        },
+  return {
+    data: {
+      asOf,
+      currency: companyRow.currency,
+      bucketPolicy: {
+        dueDays: RECEIVABLE_DUE_DAYS,
+        buckets: ['not_due', '1_30', '31_60', '61_90', '90_plus'],
       },
-      meta: {
-        nextCursor: hasMore && page.length ? encodeCursor(page[page.length - 1]) : null,
-        totalCount: allRows.length,
-        generatedAt: now.toISOString(),
-        source: 'open_sales_invoices',
-        balanceBasis: 'invoice_total_less_allocations',
+      metrics: {
+        totalReceivables: totalReceivables.toFixed(2),
+        overdue: overdue.toFixed(2),
+        overduePercent: totalReceivables.isZero()
+          ? null : overdue.div(totalReceivables).mul(100).toFixed(1),
+        customerCount: allRows.length,
       },
-    };
-  });
+      rows: page,
+      totals: {
+        notDue: totalsRow.notDue,
+        days1To30: totalsRow.days1To30,
+        days31To60: totalsRow.days31To60,
+        days61To90: totalsRow.days61To90,
+        days90Plus: totalsRow.days90Plus,
+        overdue: totalsRow.overdue,
+        total: totalsRow.total,
+      },
+    },
+    meta: {
+      nextCursor: hasMore && page.length ? encodeCursor(page[page.length - 1]) : null,
+      totalCount: allRows.length,
+      generatedAt: now.toISOString(),
+      source: 'open_sales_invoices',
+      balanceBasis: 'invoice_total_less_allocations',
+    },
+  };
 }
 
 
@@ -352,7 +359,7 @@ export async function buildCustomerStatement(db: DB, input: StatementRequest, no
     const asOf = isoDate(now, buyer.timeZone);
     const openItems = sql`
       select i.id, 'invoice' as type, i.doc_no as number, i.invoice_date as date,
-        i.invoice_date + ${DUE_DAYS}::integer as due_date, i.total_amount as original,
+        i.invoice_date + ${RECEIVABLE_DUE_DAYS}::integer as due_date, i.total_amount as original,
         i.total_amount - i.applied_amount as outstanding, i.currency
       from ${invoice} i
       where i.master_fn = ${scope.masterFn} and i.company_fn = ${scope.companyFn}

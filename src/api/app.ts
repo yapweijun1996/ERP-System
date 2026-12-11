@@ -22,6 +22,7 @@ import {
 import { PERMISSIONS, hasPermission } from '../auth/permissions';
 import { isModuleEnabled } from '../auth/moduleAccess';
 import { buildDashboard } from './dashboard';
+import { readHomeWidgetForSession, HomeWidgetError } from '../auth/homeDashboard';
 import { apiError, context, requireSession } from './http';
 import { createAdminRouter } from './routes/admin';
 import { createAdminAgentsRouter } from './routes/adminAgents';
@@ -365,6 +366,20 @@ export function createApp(platformDb: DB, options: AppOptions = {}): Express {
       };
       return buildDashboard(tx, scope.masterFn, scope.companyFn, access);
     }));
+  });
+
+  app.get('/api/dashboard/widgets/:widget', async (req, res) => {
+    const session = await requireSession(db, req, res);
+    if (!session) return;
+    try {
+      res.json(await readHomeWidgetForSession(db, session, req.params.widget, req.query.month, req.query.months));
+    } catch (error) {
+      if (error instanceof HomeWidgetError) {
+        apiError(res, error.status, error.code, error.message);
+        return;
+      }
+      throw error;
+    }
   });
 
   app.use('/api', createResourceRouter(db));

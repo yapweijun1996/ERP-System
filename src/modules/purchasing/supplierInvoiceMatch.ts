@@ -1,8 +1,8 @@
 import Decimal from 'decimal.js';
-import { and, eq } from 'drizzle-orm';
+import { and, asc, eq, gt, notExists } from 'drizzle-orm';
 import type { DB } from '../../data/db';
 import type { Scope } from '../../data/repo';
-import { goodsReceipt, stockMovement, stockValuationLayer } from '../../data/schema';
+import { goodsReceipt, purchaseOrder, purchaseOrderLine, stockMovement, stockValuationLayer, supplierInvoice } from '../../data/schema';
 import { SupplierInvoiceMatchError } from './errors';
 
 export interface SupplierInvoiceEvidence {
@@ -38,9 +38,44 @@ export async function matchSupplierInvoiceWithin(
     throw new SupplierInvoiceMatchError('invoice_match_currency', `Invoice currency must be ${order.currency}.`, { currency: order.currency });
   }
 
+  const { receipt, valuedReceipt } = await matchSupplierReceiptWithin(exec, scope, order.id, lines);
+
+  const invoiced = new Map(evidence.lines.map(line => [line?.lineNo, line]));
+  let net = new Decimal(0);
+  const matchedLines = lines.map(line => {
+    const actual = invoiced.get(line.lineNo);
+    if (typeof actual?.qty !== 'string' || !quantity.test(actual.qty)
+      || typeof actual.netAmount !== 'string' || !money.test(actual.netAmount)) throw invalidEvidence();
+    if (!new Decimal(actual.qty).eq(line.qty)) {
+      throw new SupplierInvoiceMatchError('invoice_match_quantity', `Invoice line ${line.lineNo}: expected quantity ${line.qty}, received ${actual.qty} on the invoice.`,
+        { line: line.lineNo, expected: new Decimal(line.qty).toFixed(), actual: actual.qty });
+    }
+    const amount = new Decimal(actual.netAmount);
+    if (amount.minus(line.netAmount).abs().gt(priceTolerance)) {
+      throw new SupplierInvoiceMatchError('invoice_match_line_amount', `Invoice line ${line.lineNo}: net amount differs from ${line.netAmount} by more than ${priceTolerance} ${order.currency}.`,
+        { line: line.lineNo, expected: line.netAmount, actual: amount.toFixed(2), currency: order.currency });
+    }
+    net = net.plus(amount);
+    return { lineNo: line.lineNo, qty: new Decimal(actual.qty).toFixed(4), netAmount: amount.toFixed(2) };
+  });
+  const priceDifference = net.minus(order.netAmount);
+  if (priceDifference.abs().gt(priceTolerance)) {
+    throw new SupplierInvoiceMatchError('invoice_match_total', `Invoice net total differs from ${order.netAmount} by more than ${priceTolerance} ${order.currency}.`,
+      { expected: order.netAmount, actual: net.toFixed(2), currency: order.currency });
+  }
+  if (!new Decimal(evidence.taxAmount).eq(order.taxAmount)) {
+    throw new SupplierInvoiceMatchError('invoice_match_tax', `Invoice tax must match the approved tax of ${order.taxAmount} ${order.currency}.`,
+      { expected: order.taxAmount, actual: new Decimal(evidence.taxAmount).toFixed(2), currency: order.currency });
+  }
+  return { net, priceDifference, valuedReceipt,
+    evidence: { receiptId: receipt.id, receiptDocNo: receipt.docNo, currency: order.currency,
+      taxAmount: order.taxAmount, priceTolerance, priceDifference: priceDifference.toFixed(2), lines: matchedLines } };
+}
+
+async function matchSupplierReceiptWithin(exec: DB, scope: Scope, orderId: number, lines: OrderLine[]) {
   const receipts = await exec.select({ id: goodsReceipt.id, docNo: goodsReceipt.docNo, warehouseId: goodsReceipt.warehouseId })
     .from(goodsReceipt).where(and(
-      eq(goodsReceipt.masterFn, scope.masterFn), eq(goodsReceipt.companyFn, scope.companyFn), eq(goodsReceipt.orderId, order.id),
+      eq(goodsReceipt.masterFn, scope.masterFn), eq(goodsReceipt.companyFn, scope.companyFn), eq(goodsReceipt.orderId, orderId),
     )).limit(2);
   if (receipts.length !== 1) {
     throw new SupplierInvoiceMatchError('invoice_match_receipt', 'Exactly one posted goods receipt with matching quantities is required.');
@@ -77,34 +112,41 @@ export async function matchSupplierInvoiceWithin(
     throw new SupplierInvoiceMatchError('invoice_match_receipt', `Received quantities on ${receipt.docNo} differ from the purchase order.`);
   }
 
-  const invoiced = new Map(evidence.lines.map(line => [line?.lineNo, line]));
-  let net = new Decimal(0);
-  const matchedLines = lines.map(line => {
-    const actual = invoiced.get(line.lineNo);
-    if (typeof actual?.qty !== 'string' || !quantity.test(actual.qty)
-      || typeof actual.netAmount !== 'string' || !money.test(actual.netAmount)) throw invalidEvidence();
-    if (!new Decimal(actual.qty).eq(line.qty)) {
-      throw new SupplierInvoiceMatchError('invoice_match_quantity', `Invoice line ${line.lineNo}: expected quantity ${line.qty}, received ${actual.qty} on the invoice.`,
-        { line: line.lineNo, expected: new Decimal(line.qty).toFixed(), actual: actual.qty });
+  return { receipt, valuedReceipt: movements.some(movement => movement.layerId != null) };
+}
+
+/** Received POs for which persisted receipt evidence prevents invoice posting. */
+export async function listSupplierInvoiceMatchBlockersWithin(exec: DB, scope: Scope, limit: number) {
+  const rows: Array<{ id: number; number: string }> = [];
+  let cursor = 0;
+  while (rows.length < limit) {
+    const candidates = await exec.select({ id: purchaseOrder.id, number: purchaseOrder.docNo })
+      .from(purchaseOrder).where(and(
+        eq(purchaseOrder.masterFn, scope.masterFn), eq(purchaseOrder.companyFn, scope.companyFn),
+        eq(purchaseOrder.status, 'received'), gt(purchaseOrder.id, cursor),
+        notExists(exec.select({ id: supplierInvoice.id }).from(supplierInvoice).where(and(
+          eq(supplierInvoice.masterFn, scope.masterFn), eq(supplierInvoice.companyFn, scope.companyFn),
+          eq(supplierInvoice.orderId, purchaseOrder.id),
+        ))),
+      )).orderBy(asc(purchaseOrder.id)).limit(50);
+    for (const order of candidates) {
+      const lines = await exec.select({
+        id: purchaseOrderLine.id, productId: purchaseOrderLine.productId,
+        lineNo: purchaseOrderLine.lineNo, qty: purchaseOrderLine.qty, netAmount: purchaseOrderLine.netAmount,
+      }).from(purchaseOrderLine).where(and(
+        eq(purchaseOrderLine.masterFn, scope.masterFn), eq(purchaseOrderLine.companyFn, scope.companyFn),
+        eq(purchaseOrderLine.orderId, order.id),
+      ));
+      try {
+        await matchSupplierReceiptWithin(exec, scope, order.id, lines);
+      } catch (error) {
+        if (!(error instanceof SupplierInvoiceMatchError)) throw error;
+        rows.push(order);
+        if (rows.length === limit) return rows;
+      }
     }
-    const amount = new Decimal(actual.netAmount);
-    if (amount.minus(line.netAmount).abs().gt(priceTolerance)) {
-      throw new SupplierInvoiceMatchError('invoice_match_line_amount', `Invoice line ${line.lineNo}: net amount differs from ${line.netAmount} by more than ${priceTolerance} ${order.currency}.`,
-        { line: line.lineNo, expected: line.netAmount, actual: amount.toFixed(2), currency: order.currency });
-    }
-    net = net.plus(amount);
-    return { lineNo: line.lineNo, qty: new Decimal(actual.qty).toFixed(4), netAmount: amount.toFixed(2) };
-  });
-  const priceDifference = net.minus(order.netAmount);
-  if (priceDifference.abs().gt(priceTolerance)) {
-    throw new SupplierInvoiceMatchError('invoice_match_total', `Invoice net total differs from ${order.netAmount} by more than ${priceTolerance} ${order.currency}.`,
-      { expected: order.netAmount, actual: net.toFixed(2), currency: order.currency });
+    if (candidates.length < 50) break;
+    cursor = candidates.at(-1)!.id;
   }
-  if (!new Decimal(evidence.taxAmount).eq(order.taxAmount)) {
-    throw new SupplierInvoiceMatchError('invoice_match_tax', `Invoice tax must match the approved tax of ${order.taxAmount} ${order.currency}.`,
-      { expected: order.taxAmount, actual: new Decimal(evidence.taxAmount).toFixed(2), currency: order.currency });
-  }
-  return { net, priceDifference, valuedReceipt: movements.some(movement => movement.layerId != null),
-    evidence: { receiptId: receipt.id, receiptDocNo: receipt.docNo, currency: order.currency,
-      taxAmount: order.taxAmount, priceTolerance, priceDifference: priceDifference.toFixed(2), lines: matchedLines } };
+  return rows;
 }

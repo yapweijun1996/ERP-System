@@ -1062,6 +1062,9 @@
     session:fetchSession,
     employeeWorkspaceTargets:employeeWorkspaceTargets,
     financeReports:financeReports,
+    dashboardWidget:function(widget,period){
+      return apiRequest('dashboard/widgets/'+encodeURIComponent(widget)+queryString(period));
+    },
     companyReceipts:function(query){
       query=query||{};
       var params=new URLSearchParams();
