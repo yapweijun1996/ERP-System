@@ -1,8 +1,10 @@
 import Decimal from 'decimal.js';
-import { and, asc, eq, gt, notExists } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, notExists, sql } from 'drizzle-orm';
 import type { DB } from '../../data/db';
 import type { Scope } from '../../data/repo';
-import { goodsReceipt, purchaseOrder, purchaseOrderLine, stockMovement, stockValuationLayer, supplierInvoice } from '../../data/schema';
+import { withTenantTransaction } from '../../data/tenantTransaction';
+import { appendAudit } from '../../api/audit';
+import { auditLog, goodsReceipt, purchaseOrder, purchaseOrderLine, stockMovement, stockValuationLayer, supplierInvoice } from '../../data/schema';
 import { SupplierInvoiceMatchError } from './errors';
 
 export interface SupplierInvoiceEvidence {
@@ -115,12 +117,36 @@ async function matchSupplierReceiptWithin(exec: DB, scope: Scope, orderId: numbe
   return { receipt, valuedReceipt: movements.some(movement => movement.layerId != null) };
 }
 
+const matchAction = 'invoice-match-blocked';
+const orderEntity = 'purchasing/purchase-orders';
+
+/** Called after the posting transaction has rolled back. Keep only the invoice
+ * reference and reason code. Amounts and unsaved invoice lines stay out of the log. */
+export function recordSupplierInvoiceMatchFailure(
+  db: DB, scope: Scope, actorUserId: number, orderId: number,
+  invoiceNumber: unknown, requestId: string, error: SupplierInvoiceMatchError,
+) {
+  const reference = typeof invoiceNumber === 'string' ? invoiceNumber.trim().slice(0, 100) : '';
+  return withTenantTransaction(db, scope, tx => appendAudit(tx, {
+    ...scope, actorUserId, requestId, entity: orderEntity, entityId: orderId, action: matchAction,
+    after: { invoiceNumber: reference || null, reasonCode: error.code },
+  }));
+}
+
 /** Received POs for which persisted receipt evidence prevents invoice posting. */
 export async function listSupplierInvoiceMatchBlockersWithin(exec: DB, scope: Scope, limit: number) {
-  const rows: Array<{ id: number; number: string }> = [];
+  const rows: Array<{ id: number; number: string; invoiceNumber?: string }> = [];
   let cursor = 0;
   while (rows.length < limit) {
-    const candidates = await exec.select({ id: purchaseOrder.id, number: purchaseOrder.docNo })
+    const failure = exec.select({ invoiceNumber: sql<string>`${auditLog.after}->>'invoiceNumber'` })
+      .from(auditLog).where(and(
+        eq(auditLog.masterFn, scope.masterFn), eq(auditLog.companyFn, scope.companyFn),
+        eq(auditLog.entity, orderEntity), eq(auditLog.entityId, sql`${purchaseOrder.id}::text`),
+        eq(auditLog.action, matchAction),
+      )).orderBy(desc(auditLog.id)).limit(1);
+    const candidates = await exec.select({
+      id: purchaseOrder.id, number: purchaseOrder.docNo, invoiceNumber: sql<string | null>`(${failure})`,
+    })
       .from(purchaseOrder).where(and(
         eq(purchaseOrder.masterFn, scope.masterFn), eq(purchaseOrder.companyFn, scope.companyFn),
         eq(purchaseOrder.status, 'received'), gt(purchaseOrder.id, cursor),
@@ -129,7 +155,12 @@ export async function listSupplierInvoiceMatchBlockersWithin(exec: DB, scope: Sc
           eq(supplierInvoice.orderId, purchaseOrder.id),
         ))),
       )).orderBy(asc(purchaseOrder.id)).limit(50);
-    for (const order of candidates) {
+    for (const { invoiceNumber, ...order } of candidates) {
+      if (invoiceNumber) {
+        rows.push({ ...order, invoiceNumber });
+        if (rows.length === limit) return rows;
+        continue;
+      }
       const lines = await exec.select({
         id: purchaseOrderLine.id, productId: purchaseOrderLine.productId,
         lineNo: purchaseOrderLine.lineNo, qty: purchaseOrderLine.qty, netAmount: purchaseOrderLine.netAmount,

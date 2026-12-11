@@ -183,6 +183,8 @@ import {
   postSupplierInvoiceWithin,
   type PostSupplierInvoiceInput,
 } from '../../src/modules/purchasing/postSupplierInvoice';
+import { SupplierInvoiceMatchError } from '../../src/modules/purchasing/errors';
+import { recordSupplierInvoiceMatchFailure } from '../../src/modules/purchasing/supplierInvoiceMatch';
 import {
   receiveGoods,
   receiveGoodsWithin,
@@ -475,7 +477,7 @@ import {
   type StaffOnboardingDraftInput,
 } from '../../src/modules/hr/staffOnboarding';
 import type { SessionData } from '../../src/auth/session';
-import { readHomeWidgetForSession } from '../../src/auth/homeDashboard';
+import { listHomeWidgetAccess, readHomeWidgetForSession } from '../../src/auth/homeDashboard';
 import ExcelJS from 'exceljs';
 import {
   buildProfitLossReport,
@@ -625,6 +627,9 @@ export const erpDemoRuntime = Object.freeze({
     dependencies: Object.freeze([...definition.dependencies]),
   }))),
   commands: Object.freeze({
+    listHomeWidgetAccess(db: DemoOrm, scope: Scope, actorUserId: number) {
+      return listHomeWidgetAccess(asDomainDb(db), demoSession(scope, actorUserId));
+    },
     readHomeWidget(db: DemoOrm, scope: Scope, actorUserId: number, widget: string, month: string, months: number) {
       return readHomeWidgetForSession(asDomainDb(db), demoSession(scope, actorUserId), widget, month, months);
     },
@@ -2109,6 +2114,13 @@ export const erpDemoRuntime = Object.freeze({
     },
     postSupplierInvoice(db: DemoOrm, scope: Scope, input: PostSupplierInvoiceInput) {
       return postSupplierInvoice(asDomainDb(db), scope, input);
+    },
+    async recordSupplierInvoiceMatchFailure(
+      db: DemoOrm, scope: Scope, actorUserId: number, orderId: number, invoiceNumber: unknown, error: unknown,
+    ) {
+      if (error instanceof SupplierInvoiceMatchError) {
+        await recordSupplierInvoiceMatchFailure(asDomainDb(db), scope, actorUserId, orderId, invoiceNumber, crypto.randomUUID(), error);
+      }
     },
     postSupplierInvoiceWithin(db: DemoOrm, scope: Scope, input: PostSupplierInvoiceInput) {
       return postSupplierInvoiceWithin(asDomainDb(db), scope, input);

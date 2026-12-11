@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { sql } from 'drizzle-orm';
 import type { DB } from '../data/db';
+import { listCompanies } from '../data/repo';
 import { withTenantTransaction } from '../data/tenantTransaction';
 import {
   SESSION_COOKIE,
@@ -22,7 +23,7 @@ import {
 import { PERMISSIONS, hasPermission } from '../auth/permissions';
 import { isModuleEnabled } from '../auth/moduleAccess';
 import { buildDashboard } from './dashboard';
-import { readHomeWidgetForSession, HomeWidgetError } from '../auth/homeDashboard';
+import { readHomeWidgetForSession, listHomeWidgetAccess, HomeWidgetError } from '../auth/homeDashboard';
 import { apiError, context, requireSession } from './http';
 import { createAdminRouter } from './routes/admin';
 import { createAdminAgentsRouter } from './routes/adminAgents';
@@ -355,6 +356,13 @@ export function createApp(platformDb: DB, options: AppOptions = {}): Express {
       masterFn: session.masterFn,
       companyFn: session.activeCompanyFn,
     };
+    if (req.query.view === 'shell') {
+      const companies = await withTenantTransaction(db, scope, tx => listCompanies(tx, scope.masterFn));
+      const homeWidgets = await listHomeWidgetAccess(db, session);
+      res.setHeader('Cache-Control', 'no-store');
+      res.json({ scope, companies, homeWidgets });
+      return;
+    }
     const salesRead = await hasPermission(db, session, PERMISSIONS.salesRead);
     const financeRead = await hasPermission(db, session, PERMISSIONS.financeRead);
     const inventoryRead = await hasPermission(db, session, PERMISSIONS.inventoryRead);
@@ -372,6 +380,7 @@ export function createApp(platformDb: DB, options: AppOptions = {}): Express {
     const session = await requireSession(db, req, res);
     if (!session) return;
     try {
+      res.setHeader('Cache-Control', 'no-store');
       res.json(await readHomeWidgetForSession(db, session, req.params.widget, req.query.month, req.query.months));
     } catch (error) {
       if (error instanceof HomeWidgetError) {

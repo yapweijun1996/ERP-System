@@ -105,6 +105,7 @@ import { WarehousePickError } from '../../modules/warehouse/picking';
 import { PurchasingRfqError } from '../../modules/purchasing/rfq';
 import { PurchaseRequisitionError } from '../../modules/purchasing/purchaseRequisition';
 import { PurchaseReturnError } from '../../modules/purchasing/purchaseReturn';
+import { recordSupplierInvoiceMatchFailure } from '../../modules/purchasing/supplierInvoiceMatch';
 import { SupplierDebitNoteError } from '../../modules/purchasing/supplierDebitNote';
 import { LandedCostError } from '../../modules/purchasing/landedCost';
 import {
@@ -786,6 +787,8 @@ export function createResourceRouter(db: DB): Router {
         return;
       }
       if (error instanceof SupplierInvoiceMatchError) {
+        await recordSupplierInvoiceMatchFailure(db, { masterFn: session.masterFn, companyFn: session.activeCompanyFn },
+          session.userId, resourceId, payload.docNo, context(res).requestId, error);
         apiError(res, 409, error.code, error.message, undefined, { params: error.params });
         return;
       }

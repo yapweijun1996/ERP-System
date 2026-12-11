@@ -446,6 +446,25 @@ describe('production API security contract', () => {
     expect(users.status).toBe(200);
   });
 
+  it('authorizes widget sources and derives reporting company from the session', async () => {
+    const cookies = await login(running.baseUrl);
+    const path = `${running.baseUrl}/api/dashboard/widgets`;
+    const request = (widget: string, suffix = '?month=2026-06&months=1') =>
+      fetch(`${path}/${widget}${suffix}`, { headers: { cookie: cookies.header } });
+    expect((await fetch(`${path}/cash?month=2026-06&months=1`)).status).toBe(401);
+    expect(await (await request('cash','?month=2026-06&months=1&companyFn=C-MY&masterFn=OTHER')).json())
+      .toMatchObject({currency:'SGD'});
+    expect((await request('orders', '?month=2026-13&months=1')).status).toBe(400);
+    expect((await request('constructor')).status).toBe(404);
+    await db.update(companyModule).set({enabled:false}).where(and(
+      eq(companyModule.masterFn,'M1'),eq(companyModule.companyFn,'C-SG'),eq(companyModule.moduleKey,'finance'),
+    ));
+    const denied = await request('cash');
+    expect(denied.status).toBe(403);
+    expect(await denied.json()).toMatchObject({error:{code:'module_not_enabled'}});
+    expect((await request('orders')).status).toBe(200);
+  });
+
   it('redacts dashboard facts when their commercial modules are disabled', async () => {
     const cookies = await login(running.baseUrl);
     const readDashboard = async () => {
@@ -924,6 +943,12 @@ describe('production API security contract', () => {
     expect((await mismatched.json()).error).toMatchObject({
       code: 'invoice_match_tax', params: { expected: '1.80', actual: '1.79' },
     });
+    const matchingPath = `${running.baseUrl}/api/dashboard/widgets/matching?month=2026-07&months=1`;
+    const blocked = await fetch(matchingPath, {headers});
+    expect(blocked.status).toBe(200);
+    expect((await blocked.json()).data).toContainEqual(expect.objectContaining({
+      id:orderId,invoiceNumber:invoicePayload.docNo,
+    }));
     const invoiced = await fetch(
       `${running.baseUrl}/api/purchasing/purchase-orders/${orderId}/actions/post-invoice`,
       {
@@ -938,6 +963,9 @@ describe('production API security contract', () => {
       tax: 1.8,
       total: 21.8,
     });
+
+    const cleared = await fetch(matchingPath, {headers});
+    expect((await cleared.json()).data).not.toContainEqual(expect.objectContaining({id:orderId}));
 
     // Filtered to this test's own order (seedDemo() also seeds an unrelated
     // PO/invoice — EPIC-024's Payment Voucher demo fixture).

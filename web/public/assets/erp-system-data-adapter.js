@@ -1329,6 +1329,7 @@
       var wasFallback = appliedMode === 'fallback';
       state.initialized = true;
       applyOnce(payload, 'pglite');
+      await updateHomeWidgetAccess();
       reportBootProgress(100,'Demo database ready','Your local demo workspace is ready.','ready');
       console.info('[erp-system] demo data source: PGlite (' + PG_DATA_DIR + ')' +
         (freshlySeeded ? ' — freshly seeded' : ' — existing IndexedDB data') +
@@ -1383,6 +1384,12 @@
     });
   });
 
+  async function updateHomeWidgetAccess(){
+    DB.user.homeWidgets=state.activeUserId
+      ?await state.runtime.commands.listHomeWidgetAccess(state.orm,{...SCOPE},Number(state.activeUserId))
+      :[];
+  }
+
   /* Re-read everything from PGlite and re-apply to the Aria DB contract.
      Call after any write so the next render shows fresh data. */
   async function refresh(){
@@ -1391,6 +1398,7 @@
     // the browser filesystem after each standalone query.
     var payload = await state.db.transaction(readPayload);
     applyData(payload, 'pglite');
+    await updateHomeWidgetAccess();
     return payload;
   }
 
@@ -1520,26 +1528,34 @@
   async function postSupplierInvoice(poDocNo,evidence){
     if (!state.initialized || state.mode !== 'pglite' || !state.db) throw new Error('Demo database unavailable (offline fallback) — Post invoice needs PGlite.');
     if(!userHasAnyPermission(['purchasing.write'])) throw new Error('Permission denied');
-    var result = await state.db.transaction(async function(tx){
-      var po = (await tx.query(
-        'select id from purchase_order where master_fn=$1 and company_fn=$2 and doc_no=$3',
-        [SCOPE.masterFn, SCOPE.companyFn, poDocNo])).rows[0];
-      if (!po) throw new Error('Purchase order ' + poDocNo + ' not found');
+    var scope={...SCOPE}, actorUserId=Number(state.activeUserId), attempt, result;
+    try{
+      result = await state.db.transaction(async function(tx){
+        var po = (await tx.query(
+          'select id from purchase_order where master_fn=$1 and company_fn=$2 and doc_no=$3',
+          [scope.masterFn, scope.companyFn, poDocNo])).rows[0];
+        if (!po) throw new Error('Purchase order ' + poDocNo + ' not found');
 
-      var docNo = await nextDocNo(tx, 'supplier_invoice', 'SINV');
-      var posted = await state.runtime.commands.postSupplierInvoiceWithin(
-        state.runtime.createOrm(tx),
-        SCOPE,
-        {
-          purchaseOrderId: po.id,
-          docNo: docNo,
-          invoiceDate: new Date().toISOString().slice(0, 10),
-          evidence:evidence,
-        });
-      await state.runtime.commands.appendDemoAudit(state.runtime.createOrm(tx),SCOPE,state.activeUserId,
-        'purchasing/purchase-orders',po.id,'post-invoice',undefined,posted);
-      return Object.assign({ docNo: docNo }, posted);
-    });
+        var docNo = await nextDocNo(tx, 'supplier_invoice', 'SINV');
+        attempt={orderId:po.id,docNo:docNo};
+        var posted = await state.runtime.commands.postSupplierInvoiceWithin(
+          state.runtime.createOrm(tx),
+          scope,
+          {
+            purchaseOrderId: po.id,
+            docNo: docNo,
+            invoiceDate: new Date().toISOString().slice(0, 10),
+            evidence:evidence,
+          });
+        await state.runtime.commands.appendDemoAudit(state.runtime.createOrm(tx),scope,actorUserId,
+          'purchasing/purchase-orders',po.id,'post-invoice',undefined,posted);
+        return Object.assign({ docNo: docNo }, posted);
+      });
+    }catch(error){
+      if(attempt) await state.runtime.commands.recordSupplierInvoiceMatchFailure(
+        state.orm,scope,actorUserId,attempt.orderId,attempt.docNo,error);
+      throw error;
+    }
     await refresh();
     return result;
   }
@@ -3639,18 +3655,26 @@
     if((key==='purchasing/orders'||key==='purchasing/purchase-orders')&&name==='post-invoice'){
       if(!userHasAnyPermission(['purchasing.write'])) throw new Error('Permission denied');
       if(payload&&payload.docNo){
-        var canonicalInvoice = await requireDemoDb().transaction(async function(tx){
-          var db=state.runtime.createOrm(tx);
-          var posted=await state.runtime.commands.postSupplierInvoiceWithin(db,SCOPE,{
-              purchaseOrderId:Number(id),
-              docNo:payload.docNo,
-              invoiceDate:payload.invoiceDate,
-              evidence:payload.evidence,
-            });
-          await state.runtime.commands.appendDemoAudit(db,SCOPE,state.activeUserId,'purchasing/purchase-orders',
-            Number(id),'post-invoice',undefined,posted);
-          return posted;
-        });
+        var scope={...SCOPE}, invoiceActorUserId=Number(state.activeUserId);
+        var canonicalInvoice;
+        try{
+          canonicalInvoice = await requireDemoDb().transaction(async function(tx){
+            var db=state.runtime.createOrm(tx);
+            var posted=await state.runtime.commands.postSupplierInvoiceWithin(db,scope,{
+                purchaseOrderId:Number(id),
+                docNo:payload.docNo,
+                invoiceDate:payload.invoiceDate,
+                evidence:payload.evidence,
+              });
+            await state.runtime.commands.appendDemoAudit(db,scope,invoiceActorUserId,'purchasing/purchase-orders',
+              Number(id),'post-invoice',undefined,posted);
+            return posted;
+          });
+        }catch(error){
+          await state.runtime.commands.recordSupplierInvoiceMatchFailure(
+            state.orm,scope,invoiceActorUserId,Number(id),payload.docNo,error);
+          throw error;
+        }
         await refresh();
         return {data:Object.assign({docNo:payload.docNo},canonicalInvoice),meta:{}};
       }

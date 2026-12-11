@@ -44,6 +44,7 @@ export function isHomeWidget(value: unknown): value is HomeWidget {
 
 export function parseHomePeriod(month: unknown, months: unknown): HomePeriod | null {
   if (typeof month !== 'string' || !/^(?:19[1-9]\d|[2-9]\d{3})-(?:0[1-9]|1[0-2])$/.test(month)) return null;
+  if (month.startsWith('9999-')) return null;
   if (months === '1' || months === 1) return { month, months: 1 };
   if (months === '3' || months === 3) return { month, months: 3 };
   return null;
@@ -76,7 +77,7 @@ async function readRevenue(db: DB, scope: Scope, period: HomePeriod, timeZone: s
       sql`${glEntry.postedAt} >= (${monthLabels[0] + '-01'}::timestamp at time zone ${timeZone})`,
       sql`${glEntry.postedAt} < (${end + '-01'}::timestamp at time zone ${timeZone})`,
       lte(glEntry.postedAt, now),
-    )).groupBy(month);
+    )).groupBy(sql`1`);
   const totals = new Map(rows.map(row => [row.month, row.value]));
   const trend = monthLabels.map(label => ({ month: label, value: totals.get(label) ?? '0.00' }));
   const sumPeriod = (rows: typeof trend) =>
@@ -85,10 +86,12 @@ async function readRevenue(db: DB, scope: Scope, period: HomePeriod, timeZone: s
   return { trend, selected: sumPeriod(trend.slice(split)), previous: sumPeriod(trend.slice(split - period.months, split)) };
 }
 
-async function readOpenOrders(db: DB, scope: Scope, currency: string, asOf: string) {
+async function readOpenOrders(db: DB, scope: Scope, currency: string, asOf: string, userIds?: number[]) {
+  if (userIds?.length === 0) return '0.00';
   const [row] = await db.select({ amount: money(salesOrder.totalAmount) }).from(salesOrder)
     .where(and(scoped(salesOrder, scope), lte(salesOrder.orderDate, asOf), eq(salesOrder.currency, currency),
-      inArray(salesOrder.status, ['draft', 'pending_approval'])));
+      inArray(salesOrder.status, ['draft', 'pending_approval']),
+      userIds ? inArray(salesOrder.salespersonUserId, userIds) : undefined));
   return row.amount;
 }
 
@@ -124,15 +127,15 @@ async function readCash(db: DB, scope: Scope, period: HomePeriod, timeZone: stri
 async function readPayables(db: DB, scope: Scope, currency: string, asOf: string) {
   // The canonical supplier register uses the invoice date as the due date.
   const credits = db.$with('dashboard_supplier_credits').as(
-    db.select({ id: supplierCreditNote.supplierInvoiceId, value: money(supplierCreditNote.totalAmount).as('value') })
+    db.select({ id: supplierCreditNote.supplierInvoiceId, value: money(supplierCreditNote.totalAmount).as('credit_value') })
       .from(supplierCreditNote).where(and(scoped(supplierCreditNote, scope),
-        eq(supplierCreditNote.status, 'posted'), lte(supplierCreditNote.noteDate, asOf),
+        eq(supplierCreditNote.status, 'posted'), eq(supplierCreditNote.currency, currency), lte(supplierCreditNote.noteDate, asOf),
       )).groupBy(supplierCreditNote.supplierInvoiceId),
   );
   const debits = db.$with('dashboard_supplier_debits').as(
-    db.select({ id: supplierDebitNote.supplierInvoiceId, value: money(supplierDebitNote.totalAmount).as('value') })
+    db.select({ id: supplierDebitNote.supplierInvoiceId, value: money(supplierDebitNote.totalAmount).as('debit_value') })
       .from(supplierDebitNote).where(and(scoped(supplierDebitNote, scope),
-        eq(supplierDebitNote.status, 'posted'), lte(supplierDebitNote.noteDate, asOf),
+        eq(supplierDebitNote.status, 'posted'), eq(supplierDebitNote.currency, currency), lte(supplierDebitNote.noteDate, asOf),
       )).groupBy(supplierDebitNote.supplierInvoiceId),
   );
   const [row] = await db.with(credits, debits).select({
@@ -140,7 +143,7 @@ async function readPayables(db: DB, scope: Scope, currency: string, asOf: string
   }).from(supplierInvoice)
     .leftJoin(credits, eq(credits.id, supplierInvoice.id)).leftJoin(debits, eq(debits.id, supplierInvoice.id))
     .where(and(scoped(supplierInvoice, scope), eq(supplierInvoice.status, 'unpaid'), eq(supplierInvoice.currency, currency),
-      sql`${supplierInvoice.invoiceDate} + 30 <= ${asOf}::date`));
+      lte(supplierInvoice.invoiceDate, asOf)));
   return row.amount;
 }
 
@@ -196,7 +199,7 @@ async function readSalesApprovals(db: DB, scope: Scope) {
 }
 
 export async function readHomeWidgetWithin(
-  db: DB, scope: Scope, actorUserId: number, widget: HomeWidget, period: HomePeriod, now = new Date(),
+  db: DB, scope: Scope, actorUserId: number, widget: HomeWidget, period: HomePeriod, now = new Date(), orderUserIds?: number[],
 ) {
   const [active] = await db.select({ currency: company.currency, timeZone: company.timeZone })
     .from(company).where(scoped(company, scope));
@@ -207,7 +210,7 @@ export async function readHomeWidgetWithin(
   const data = await (async () => {
     switch (widget) {
       case 'revenue': return readRevenue(db, scope, period, timeZone, now);
-      case 'orders': return readOpenOrders(db, scope, currency, asOf);
+      case 'orders': return readOpenOrders(db, scope, currency, asOf, orderUserIds);
       case 'quotations': return readOpenQuotations(db, scope, currency, asOf);
       case 'receivables': return readReceivables(db, scope, actorUserId, now);
       case 'payables': return readPayables(db, scope, currency, asOf);

@@ -661,7 +661,7 @@
   };
 
   async function fetchDashboard(){
-    var url = API_BASE + '/dashboard';
+    var url = API_BASE + '/dashboard?view=shell';
     var res = await apiFetch(url, { method: 'GET' });
     if (res.status === 401) throw new Error('not_authenticated');
     if (!res.ok) throw new Error('GET ' + url + ' -> HTTP ' + res.status);
@@ -726,6 +726,7 @@
       impersonatorUserId: sessionUser && sessionUser.impersonatorUserId,
       impersonatedAt: sessionUser && sessionUser.impersonatedAt,
       permissionKeys: permissionKeys,
+      homeWidgets: payload.homeWidgets || [],
       companyFns: sessionUser && Array.isArray(sessionUser.companyFns)
         ? sessionUser.companyFns : [payload.scope.companyFn],
       perms: {
