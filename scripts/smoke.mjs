@@ -106,10 +106,10 @@ async function checkViewport(browser, viewport) {
     // Network idle does not mean the WASM database finished its cold start.
     // Keep the DOM locator alive across a possible service-worker navigation
     // and allow more than the adapter's bounded 45s fallback watchdog.
-    await page.waitForSelector('.dashgrid', { timeout: 60000, state: 'visible' });
+    await page.waitForSelector('[data-home-dashboard]', { timeout: 60000, state: 'visible' });
     dashboardVisible = true;
   } catch (e) {
-    errors.push(`[content] .dashgrid (dashboard cards) never appeared: ${e.message}`);
+    errors.push(`[content] [data-home-dashboard] (dashboard cards) never appeared: ${e.message}`);
   }
 
   const title = await page.title();

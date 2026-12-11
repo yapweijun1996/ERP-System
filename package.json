@@ -52,6 +52,7 @@
     "test:e2e:action-contrast": "npm run build:demo && node tests/e2e/action-contrast.spec.mjs",
     "test:e2e:inventory-replenishment": "npm run build:demo && node tests/e2e/inventory-replenishment.spec.mjs",
     "test:e2e:order-to-cash": "npm run build:demo && node tests/e2e/pass11-order-to-cash.spec.mjs",
+    "test:e2e:home-dashboard": "npm run build:demo && node tests/e2e/pass12-home-dashboard.spec.mjs",
     "test:e2e:stock-count": "npm run build:demo && node tests/e2e/stock-count.spec.mjs",
     "test:e2e:purchasing-receiving": "npm run build:demo && node tests/e2e/purchasing-receiving.spec.mjs",
     "test:e2e:mobile-usability": "npm run build:demo && node tests/e2e/mobile-usability.spec.mjs",

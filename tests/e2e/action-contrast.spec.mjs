@@ -161,27 +161,22 @@ async function main() {
             waitUntil: 'domcontentloaded',
             timeout: 30000,
           });
-          await page.locator('.dashgrid').first().waitFor({ state: 'visible', timeout: TIMEOUT });
+          await page.locator('[data-home-dashboard]').waitFor({ state: 'visible', timeout: TIMEOUT });
           if (theme === 'light' && viewport.label === 'mobile') {
-            const baseline = await page.evaluate(() => {
-              const count = Number(document.querySelector('[data-dashboard-attention-count]')?.dataset.dashboardAttentionCount || 0);
-              const health = document.querySelector('.wcard[data-route="journal-entry"] .wc-act')?.textContent.trim();
-              return { count, health, issues: DB.dashboardMetrics.glIssues };
-            });
-            if (baseline.issues !== 0 || baseline.health !== 'Open journal'
-              || await page.locator('[data-dashboard-attention] [data-route="journal-entry"]').count()) {
-              throw new Error('A healthy ledger must have a neutral journal link outside attention.');
-            }
+            const journals = page.locator('[data-home-widget="journals"]');
+            await journals.and(page.locator('[data-state="empty"]')).waitFor({state:'attached'});
             await page.evaluate(() => {
-              DB.dashboardMetrics.glIssues = 2;
-              DB.dashboardMetrics.firstGlIssue = 'FIXTURE-JOURNAL';
+              const adapter = window.ErpSystemData;
+              const live = adapter.dashboardWidget;
+              adapter.dashboardWidget = (widget, period) => widget === 'journals'
+                ? Promise.resolve({data:{glIssues:2,firstGlIssue:'FIXTURE-JOURNAL'}}) : live(widget, period);
               return window.navigate('dashboard');
             });
-            const attention = page.locator('[data-dashboard-attention] [data-route="journal-entry"]');
-            if ((await attention.locator('.wc-num').innerText()).trim() !== '2'
-              || Number(await page.locator('[data-dashboard-attention-count]').getAttribute('data-dashboard-attention-count')) !== baseline.count + 1
-              || JSON.parse(await attention.getAttribute('data-route-params')).no !== 'FIXTURE-JOURNAL') {
-              throw new Error('Attention must count the live GL exception card once and link to the affected journal.');
+            const attention = journals.locator('[data-home-route="journal-entry"]');
+            await attention.waitFor();
+            if ((await attention.locator('.home-action-detail').innerText()).trim() !== '2'
+              || JSON.parse(await attention.getAttribute('data-home-params')).no !== 'FIXTURE-JOURNAL') {
+              throw new Error('Attention must show the live GL exception and link to the affected journal.');
             }
             console.log('PASS dashboard attention: healthy and unbalanced ledger');
           }

@@ -123,7 +123,7 @@ async function main() {
             return window.getLang() === code
               && document.documentElement.lang === locale
               && heading
-              && heading.textContent.includes(window.t('dash.greeting'));
+              && heading.textContent.includes(window.t('homeDashboard.title'));
           }, { code: language, locale: LOCALES[language] }, { timeout: TIMEOUT });
           const currentNavigationType = await page.evaluate(() => performance.getEntriesByType('navigation')[0]?.type);
           assert(currentNavigationType === 'navigate', `language switch to ${language} reloaded the document`);

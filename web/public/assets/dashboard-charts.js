@@ -6,7 +6,7 @@ window.DashboardCharts = (function(){
       const value = format(row.value);
       return `<button class="home-bar" type="button" data-chart-bar aria-pressed="false"
         aria-label="${esc(row.name)} · ${esc(value)}">
-        <span class="home-bar-label"><span ${row.business?'data-business-text':''}>${esc(row.name)}</span><b>${esc(value)}</b></span>
+        <span class="home-bar-label"><span ${row.business?'data-business-text':''}>${esc(row.name)}</span><b data-i18n-format>${esc(value)}</b></span>
         <svg viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true">
           <rect class="home-track" width="100" height="4"/>
           <rect class="home-chart-ink ${row.tone||tone}" width="${Math.abs(Number(row.value))/max*100}" height="4"/>

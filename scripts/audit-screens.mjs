@@ -493,7 +493,7 @@ async function auditRoutes(browser, viewport) {
   // The PGlite WASM cold start can outlive network-idle on a constrained CI
   // runner. Keep this locator alive across service-worker navigation and allow
   // more than the adapter's bounded 20s fallback watchdog.
-  await page.waitForSelector('.dashgrid', { timeout: 45000, state: 'visible' });
+  await page.waitForSelector('[data-home-dashboard]', { timeout: 45000, state: 'visible' });
 
   /* The production-like Demo seed intentionally starts the optional
      Expenses & Tax commercial module disabled.  This audit renders every
@@ -1413,7 +1413,7 @@ async function auditRoutes(browser, viewport) {
           documentPage: Boolean(el.querySelector('.docpage,.doclayout')),
           formSurface: Boolean(el.querySelector('form,.formgrid,.set-grid,.wizard-card')),
           splitSurface: Boolean(el.querySelector('.split,.so-split,.doclayout,.master-detail,[data-master-detail-workspace]')),
-          dashboardSurface: Boolean(el.querySelector('.dashgrid,.db-grid,.sb-grid,.analytics-status-grid')),
+          dashboardSurface: Boolean(el.querySelector('[data-home-dashboard],.dashgrid,.db-grid,.sb-grid,.analytics-status-grid')),
           actualLayout: actualListLayout
             || workspaceRoot?.getAttribute('data-layout')
             || masterDetailEditorRoot?.getAttribute('data-layout')
@@ -1787,7 +1787,8 @@ async function auditRoutes(browser, viewport) {
       }
     }
     if (route === 'dashboard' && viewport.width > 980) {
-      const arAgingCard = page.locator('#viewRoot button.wcard[data-route="ar-aging"]');
+      const arAgingCard = page.locator('#viewRoot .home-metric-link[data-home-route="ar-aging"]');
+      await arAgingCard.waitFor({timeout:5000}).catch(()=>{});
       if (await arAgingCard.count() !== 1) {
         rendered.layoutIssues.push('Dashboard AR aging card is missing or does not target ar-aging');
       } else {
@@ -1797,7 +1798,7 @@ async function auditRoutes(browser, viewport) {
           rendered.layoutIssues.push('Dashboard AR aging card did not navigate to ar-aging');
         }
         await page.evaluate(() => navigate('dashboard'));
-        await page.waitForSelector('.dashgrid',{timeout:5000});
+        await page.waitForSelector('[data-home-panel][data-state=ready]',{timeout:5000});
       }
       await page.locator('#ctxCompany').click();
       await page.locator('[data-co="C-MY"]').click();
@@ -1831,15 +1832,15 @@ async function auditRoutes(browser, viewport) {
       await page.reload({waitUntil:'networkidle',timeout:30000});
       await page.waitForFunction(() => typeof DB!=='undefined' && DB.user?.email==='sales@acme.co',null,{timeout:15000});
       await page.waitForSelector('#sidebar .nav[data-mod="home"]',{timeout:5000});
-      await page.waitForSelector('.dash',{timeout:5000});
+      await page.waitForSelector('[data-home-panel][data-state=ready]',{timeout:5000});
       const salesShell = await page.evaluate(() => ({
         sidebar:[...document.querySelectorAll('#sidebar .nav[data-mod]')].map(node=>node.dataset.mod),
         quickCreate:[...document.querySelectorAll('#qcMenu [data-route]')].map(node=>node.dataset.route),
         companies:[...document.querySelectorAll('#companyMenu [data-co]')].map(node=>node.dataset.co),
         masterControl:document.querySelectorAll('#companyMenu [data-co-action="master"]').length,
-        dashboardRoutes:[...document.querySelectorAll('#viewRoot .wcard[data-route]')].map(node=>node.dataset.route),
-        approvalQueue:document.querySelectorAll('#viewRoot .minilist').length,
-        headerKpis:document.querySelectorAll('#viewRoot .headright .kfig').length,
+        dashboardRoutes:[...document.querySelectorAll('#viewRoot [data-home-route]')].map(node=>node.dataset.homeRoute),
+        approvalQueue:document.querySelectorAll('#viewRoot .home-action').length,
+        headerKpis:document.querySelectorAll('#viewRoot .home-metric-link').length,
       }));
       // Every linked staff persona also receives the system-managed Employee
       // base role, so Sales must retain My Work without gaining unrelated
@@ -1850,7 +1851,7 @@ async function auditRoutes(browser, viewport) {
           || salesShell.masterControl!==0
           || salesShell.dashboardRoutes.some(routeName=>routeName!=='sales-orders')
           || salesShell.approvalQueue!==0
-          || salesShell.headerKpis!==2) {
+          || salesShell.headerKpis!==1) {
         rendered.layoutIssues.push(`Sales permission-aware shell leaked unavailable controls or data: ${JSON.stringify(salesShell)}`);
       }
       await page.evaluate(() => navigate('new-journal-entry'));
@@ -1863,7 +1864,7 @@ async function auditRoutes(browser, viewport) {
         rendered.layoutIssues.push('Sales direct-create denial exposed the manual-journal composer or lacked governed 403 copy');
       }
       await page.evaluate(() => navigate('dashboard'));
-      await page.waitForSelector('.dash',{timeout:5000});
+      await page.waitForSelector('[data-home-panel][data-state=ready]',{timeout:5000});
       await page.evaluate(() => navigate('purchasing-home'));
       await page.waitForSelector('[data-access-denied="403"]',{timeout:5000});
       const deniedRoute = await page.evaluate(() => ({
@@ -1880,7 +1881,7 @@ async function auditRoutes(browser, viewport) {
       await page.reload({waitUntil:'networkidle',timeout:30000});
       await page.waitForFunction(() => typeof DB!=='undefined' && DB.user?.email==='admin@acme.co',null,{timeout:15000});
       await page.evaluate(() => navigate('dashboard'));
-      await page.waitForSelector('.dashgrid',{timeout:5000});
+      await page.waitForSelector('[data-home-panel][data-state=ready]',{timeout:5000});
     }
     if (meta?.layout === OPERATIONAL_WORKSPACE_LAYOUT) {
       if (!rendered.workspaceLayout.present) {

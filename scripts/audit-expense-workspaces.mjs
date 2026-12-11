@@ -221,7 +221,7 @@ async function auditViewport(browser, viewport) {
     }));
   });
   await page.goto(BASE_URL, { waitUntil: 'networkidle', timeout: 30000 });
-  await page.waitForSelector('.dashgrid', { state: 'visible', timeout: 60000 });
+  await page.waitForSelector('[data-home-dashboard]', { state: 'visible', timeout: 60000 });
   await installFixtures(page);
 
   for (const language of LANGUAGES) {

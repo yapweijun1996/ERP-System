@@ -17,7 +17,7 @@
   margin-block-end: 24px;
 }
 .home-header h1 { font-size: clamp(25px, 2.5vw, 36px); line-height: 1.22; letter-spacing: -.035em; }
-.home-company { color: var(--accent-d); font-size: 13px; font-weight: 700; margin-block-end: 4px; }
+.home-company { color: var(--fg); font-size: 13px; font-weight: 700; margin-block-end: 4px; }
 .home-header p { margin-block-start: 8px; color: var(--muted); font-size: 13px; }
 .home-period { display: grid; gap: 4px; min-width: min(190px, 100%); font-size: 12px; font-weight: 600; color: var(--muted); }
 .home-period select {
@@ -45,7 +45,7 @@
 .home-metric-heading { display: flex; align-items: center; gap: 8px; width: 100%; font-size: 12px; font-weight: 660; color: var(--muted); }
 .home-metric-heading > span:first-child, .home-action-icon {
   flex: 0 0 26px; display: grid; width: 26px; height: 26px; place-items: center;
-  background: var(--accent-tint); color: var(--accent-d); border-radius: 7px;
+  background: var(--accent-tint); color: var(--home-blue); border-radius: 7px;
 }
 .home-metric-heading > span:last-child { margin-inline-start: auto; flex: none; }
 .home-dashboard svg:not([viewBox="0 0 100 4"]):not([data-chart-plot]) { width: 16px; height: 16px; vertical-align: middle; }
@@ -59,13 +59,14 @@
 .home-panel-heading p, .home-chart-note { margin-block-start: 4px; color: var(--muted); font-size: 12px; }
 .home-icon-link, .home-chart-step {
   display: grid; place-items: center; flex: 0 0 44px; min-width: 44px; min-height: 44px;
-  color: var(--accent-d); border: 0; border-radius: 8px; background: transparent; text-decoration: none;
+  color: var(--home-blue); border: 0; border-radius: 8px; background: transparent; text-decoration: none;
 }
 .home-dashboard a:focus-visible, .home-dashboard button:focus-visible, .home-dashboard select:focus-visible {
   outline: 2px solid var(--accent); outline-offset: -2px;
 }
 .home-chart-panel [data-home-body], .home-trend-panel [data-home-body] { min-height: 225px; }
-.home-rank-panel .home-bars { max-height: 225px; overflow-y: auto; }
+.home-rank-panel [data-home-body] { min-height: 135px; }
+.home-rank-panel .home-bars { max-height: 135px; overflow-y: auto; }
 .home-chart-layout { display: grid; grid-template-columns: minmax(36px, auto) minmax(0,1fr); gap: 4px; align-items: start; }
 .home-axis { display: flex; flex-direction: column; justify-content: space-between; height: 160px; padding-block: 9px 10px; font-size: 11px; color: var(--muted); text-align: end; }
 .home-plot { min-width: 0; }
@@ -100,6 +101,7 @@
   z-index: 1; padding: 6px 9px; border-radius: 7px; font-size: 12px; background: var(--fg); color: var(--surface);
 }
 @media (hover:hover) { .home-bar:hover .home-bar-tip { display: block; } }
+.home-bar:first-child .home-bar-tip { inset-block: calc(100% - 1px) auto; }
 .home-bar:focus-visible .home-bar-tip, .home-bar[aria-pressed="true"] .home-bar-tip { display: block; }
 .home-chart-empty, .home-limited, .home-attention-empty { padding: 16px 4px; color: var(--muted); font-size: 13px; }
 .home-attention { padding: 14px; }
@@ -126,13 +128,14 @@
   background-size: 200% 100%; animation: home-skeleton 1.2s linear infinite;
 }
 .home-skeleton span:last-child { width: 36%; }
+.home-rank-panel .home-skeleton.chart { min-height: 135px; }
 .home-skeleton.chart span, .home-skeleton.trend span { height: 16px; margin: 8px 0; }
 @keyframes home-skeleton { to { background-position: -200% 0; } }
 @media (prefers-reduced-motion: reduce) { .home-skeleton span { animation: none; } }
 .home-widget-error { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px; color: var(--muted); font-size: 12px; }
 .home-widget-error button {
   min-height: 44px; min-width: 44px; padding-inline: 10px; font: inherit; font-weight: 650;
-  color: var(--accent-d); background: var(--surface-3); border: 0; border-radius: 8px;
+  color: var(--fg); background: var(--surface-3); border: 0; border-radius: 8px;
 }
 @media (max-width: 940px) {
   .home-chart-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }

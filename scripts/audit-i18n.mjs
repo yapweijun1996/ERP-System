@@ -221,7 +221,7 @@ async function auditBrowser() {
         });
         nextPage.on('pageerror', (error) => runtimeErrors.push(error.message));
         await nextPage.goto(BASE_URL, { waitUntil: 'domcontentloaded', timeout: 20000 });
-        await nextPage.waitForSelector('.dashgrid', { timeout: PAGE_BOOT_TIMEOUT_MS, state: 'visible' });
+        await nextPage.waitForSelector('[data-home-dashboard]', { timeout: PAGE_BOOT_TIMEOUT_MS, state: 'visible' });
         await evaluateWithTimeout(nextPage, async ({ requirePglite }) => {
           const runtimeReady = window.ErpDemoRuntimeReady;
           if (runtimeReady && typeof runtimeReady.then === 'function') await runtimeReady;

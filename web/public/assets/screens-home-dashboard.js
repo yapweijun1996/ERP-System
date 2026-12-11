@@ -39,7 +39,14 @@
     let period = loadPeriod(asOf);
     const charts = window.DashboardCharts;
     const out = key => esc(copy(key));
-    const amount = (value,currency) => formatCurrency(value,currency,{currencyDisplay:'code'});
+    const currencyFormats = new Map();
+    function amount(value,currency){
+      if(!currencyFormats.has(currency)){
+        currencyFormats.set(currency,new Intl.NumberFormat(getLocale(),{style:'currency',currency,currencyDisplay:'code'}));
+      }
+      // Intl accepts the decimal string directly, preserving cents for large balances.
+      return currencyFormats.get(currency).format(value);
+    }
     const placeholders = (label, type) => `<div class="home-skeleton ${type}" role="status" aria-label="${esc(copy('load')+' '+label)}"><span></span><span></span></div>`;
     const link = (route,params={}) => `href="#${route}" data-home-route="${route}" data-home-params="${esc(JSON.stringify(params))}"`;
     const icon = name => `<span aria-hidden="true">${ic(name)}</span>`;
@@ -50,7 +57,7 @@
       id,title,route,kind:'metric',
       render:({data,currency}) => `<a class="home-metric-link" ${link(route,params)}>
         <div class="home-metric-heading">${icon(glyph)}<span>${out(title)}</span>${icon('arrowR')}</div>
-        <strong>${esc(read(data,currency))}</strong>
+        <strong data-i18n-format>${esc(read(data,currency))}</strong>
         <small>${esc(hint(data,currency))}</small>
       </a>`,
     });
@@ -84,7 +91,7 @@
       wire:(node,report)=>charts.wire(node,read(report.data),value=>amount(value,report.currency),monthLabel),
     });
     const visibleCharts = [
-      plot('revenue','trend','sales-home',data=>data.trend,()=>copy('trendBasis'),'trend'),
+      plot('revenue','trend','sales-home',data=>data.trend,()=>copy('trendBasis')+' · '+copy('salesLedger'),'trend'),
       plot('receivables','aging','ar-aging',data=>['notDue','days1To30','days31To60','days61To90','days90Plus']
         .map((key,index)=>({name:copy(key),value:data.totals[key],tone:index===0?'blue':'violet'}))),
       plot('customers','customers','report-sales-customer',data=>data,()=>copy('foreign',{currency:DB.company.currency})),
