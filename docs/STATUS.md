@@ -1,5 +1,14 @@
 # Project Status — reviewed 2026-09-29
 
+EPIC-073 / TASK-305–308 (2026-12-11) adds a business dashboard to Home.
+It reads the active company's real sales, receivables, payables, cash,
+inventory and replenishment facts. The period control updates net sales,
+cash and the rankings. Live balances and queues include overdue invoices,
+pending orders and stock counts, unresolved receipt matches, replenishment
+and unbalanced journals. The dashboard renders each eligible panel
+independently and uses the same tenant reporting commands in Demo and the
+production API. See the [Pass 12 dashboard verification record](evidence/PASS12-HOME-DASHBOARD.md).
+
 EPIC-072 / TASK-300–304 (2026-12-10) delivers sales order to cash through
 the shared Demo and API commands. Quote revisions keep their history and
 conversion preserves the tax, pricing and warehouse snapshots. Order confirmation

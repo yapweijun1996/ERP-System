@@ -65,20 +65,43 @@ boundaries are
 `src/modules/hr/staffOnboarding.ts`; static regression assertions are in
 `src/auth/delegationPolicy.test.ts` and the adjacent role/onboarding tests.
 
-Home monetary KPIs — 2026-09-25: `web/public/assets/screens-ops.js` displays
-Open order value and MTD revenue only when Sales is active and the user has
-`sales.read`; Cash position requires active Finance and `finance.read`.
-Unavailable API values display as `—`, never as a fabricated zero. The canonical
-`/api/dashboard` evaluates current permissions and effective Company module
-entitlements before reading module facts; denied modules return `null` metrics
-and no inventory alerts. The `src/api/dashboard.ts` read model uses
-Company-scoped draft and pending-approval
-sales orders for open value, account `1000` GL debit less credit for cash, and
-account `4000` GL credit less debit posted in the current month of the Company's
-IANA time zone for MTD revenue. The Demo adapter derives the same three values
-from its local canonical facts. A real zero is meaningful only when the owning
-module is available and the corresponding fact query returns zero; local source
-verification does not establish any hosted Company's actual balance.
+## Active company home dashboard (EPIC-073, 2026-12-11)
+
+- [Home widget authorization](../src/auth/homeDashboard.ts) derives master,
+  company and actor from the session, checks the source permission and enabled
+  commercial module, and applies the source data scope. Company aggregates
+  require company scope. Open sales orders can be limited to the assigned
+  salespeople. The shell projects eligible widgets and each read checks access
+  again. The production route is `GET /api/dashboard/widgets/:widget`.
+  Demo calls the same TypeScript boundary through the browser runtime.
+- [Home reports](../src/modules/reporting/homeDashboard.ts) use the selected
+  working month or quarter for net sales from GL account 4000, the preceding
+  equivalent period, a 12-month trend, GL cash and bank from account 1000
+  through period end, and the two net sales rankings. Ledger periods use
+  company-local boundaries with an exclusive end. Customer rankings include
+  posted credit and debit notes. Product rankings use attributable invoice
+  and credit lines. Rank cards show the five highest positive net amounts.
+- Open orders and still-valid quotations use current workflow state. Current
+  AR reuses [AR aging](../src/modules/finance/arAging.ts) with applied balances
+  and all five buckets. Supplier payables follow the canonical supplier register
+  convention that the invoice date is the due date. Only unpaid bills due by
+  today contribute, net of posted supplier adjustments. Document subtotals and
+  rankings use functional-currency documents. AR reports unsupported mixed
+  currencies through its existing validation.
+- [Inventory valuation](../src/modules/inventory/valuation.ts) uses the same
+  cumulative rounding by warehouse as the reconciliation to GL account 1400.
+  [Replenishment](../src/modules/inventory/replenishment.ts) counts warehouse and
+  product positions whose on-hand plus incoming quantity is below the rule
+  minimum. Live balances, aging, procurement, inventory and action queues are
+  current operational facts. The period selector changes the period reports.
+- The action list links to the overdue invoice, approval, count, purchase
+  order, replenishment register or affected journal. Supplier invoice posting
+  still rolls back on a mismatch. The API and Demo append the invoice reference
+  and reason code after rollback, so the unresolved PO can surface on Home.
+  The list also detects persisted receipt and quantity blockers. A successfully
+  posted invoice clears the related PO from the widget. See the [supplier match
+  command](../src/modules/purchasing/supplierInvoiceMatch.ts) and the
+  [dashboard reporting tests](../src/modules/reporting/homeDashboard.test.ts).
 
 Workspace module navigation — 2026-09-25: `web/public/assets/data-core.js`
 and `web/public/assets/app.js` expose Company Receipts under its own
