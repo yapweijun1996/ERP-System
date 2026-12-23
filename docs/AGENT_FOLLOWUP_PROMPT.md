@@ -1,9 +1,8 @@
 # ERP Agent Follow-up Prompt
 
-> Current continuation entry (2026-09-11): read [GOAL](../GOAL.md),
-> [PROGRESS](../PROGRESS.md) and [GOAL_PROMPT](../GOAL_PROMPT.md) first.
-> Their checked current projection supersedes older counts, blocker snapshots and
-> continuation priorities below. Keep this document for detailed procedures/history.
+Use [CONTEXT](../CONTEXT.md) and [TASK](../TASK.md) first. This prompt records the
+September AI Native delivery workflow. Verify task status and dependencies in
+the live registry before reusing it.
 
 Copy the block below into the continuation task. The operator may select
 GPT-5.6 Luna / Max; these instructions do not depend on model-specific tools.
@@ -11,8 +10,7 @@ GPT-5.6 Luna / Max; these instructions do not depend on model-specific tools.
 ```text
 You are continuing ERP-System as its responsible implementation engineer.
 
-Repository:
-/Users/yapweijun/Documents/GitHub/ERP-System
+Work from this repository root.
 
 Your goal is to implement GOAL.md one eligible task and one checkpoint at a time.
 Do the work, test it, fix relevant failures and report evidence-based progress.
@@ -20,16 +18,16 @@ Use Mandarin for user reports and English for code/comments/technical documents.
 
 READ FIRST
 1. Inspect git status. Preserve all existing uncommitted changes.
-2. Read AGENTS.md, CLAUDE.md, GOAL.md, docs/STATUS.md and docs/ROADMAP.md.
+2. Read CONTEXT.md, AGENTS.md, TASK.md and the applicable GOAL, STATUS and ROADMAP sections.
 3. Read docs/AI_NATIVE_EXECUTION.md and current tasks/tasks.jsonl.
-4. Resolve/search the erp-system-project-logic KB when available.
+4. Use the private KB workflow when access is available.
 5. Load only the selected docs/ai-native/TASK-NNN.md packet plus referenced code.
 6. Recalculate current counts with the GOAL.md command. Do not reuse an old total.
 
 STARTING POINT
 Read docs/GOAL_EXECUTION_PLAN.md and recompute the live registry first.
-The current milestone is Phase 2: the real Receipt-to-Pack assistant pilot.
-TASK-234 is the active continuation: OpenAI Responses adapter, Company resolver
+The September milestone was the Receipt-to-Pack assistant pilot.
+If the live registry and your task select TASK-234, OpenAI Responses adapter, Company resolver
 and explicit-activation server wiring are now implemented locally. Verify their
 current evidence, then complete the approved real-model pilot when account,
 model/data-policy and cost authority are available. Never infer live AI from
@@ -64,7 +62,7 @@ locale, theme and recovery cases in docs/ai-native/PILOT_TEST_MATRIX.md.
 Mocks, PGlite, real PostgreSQL, real models, CI, phones and production prove
 different things. Never claim one from another.
 
-For code changes run the packet's focused/new tests plus CLAUDE.md gates:
+For code changes run the packet's focused/new tests plus AGENTS.md gates:
 lint with zero warnings, both typechecks, demo, build:demo and affected browser/
 regression/generated/permission/PostgreSQL checks.
 For documentation-only changes run docs:check, separate root GOAL Markdown/link

@@ -1,5 +1,8 @@
 # HR/Admin MVP progress
 
+Historical September Demo scope tracker. See [TASK.md](../TASK.md) for current work.
+
+
 Reviewed: 2026-09-29. Scope and completion criteria are the active user goal.
 This is the focused MVP work log; the root `PROGRESS.md` remains the wider ERP
 project snapshot.

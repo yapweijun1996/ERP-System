@@ -438,7 +438,7 @@ before any inference request. The focused gateway regression covers 403 and 503
 body cancellation, and the existing assistant/browser regressions remain green.
 This is a local source/Demo resource-cleanup improvement; it does not promote a
 packet checkpoint or G07 criterion and does not claim a real provider, production
-deployment or release-owner acceptance. See the [dated evidence](evidence/TASK-234-2026-09-09.md#demo-gateway-rejected-response-cleanup--2026-09-11t103256z).
+deployment or release-owner acceptance. See the [gateway regression](../../src/receiptDemoGateway.test.ts).
 
 Ownership: a dedicated classic-script gateway client owns HTTP/session/response
 validation; the Demo adapter owns integration; shared domain commands remain

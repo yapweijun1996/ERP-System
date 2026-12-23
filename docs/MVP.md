@@ -1,8 +1,9 @@
 # MVP Definition
 
 Reviewed: **2026-09-07**. MVP-1/MVP-2 below are the original release gates; the
-implementation has progressed beyond them. Current code/status truth is in
-[STATUS.md](STATUS.md), with the current 129 Canonical / 0 Preview boundary.
+implementation has progressed beyond them. The table results describe the
+reviewed checkpoint. See [FEATURES.md](../FEATURES.md) and [STATUS.md](STATUS.md)
+for source and ongoing evidence.
 
 Two MVP gates, in order. Do not start MVP-2 items while MVP-1 exit criteria are open,
 except where a task is explicitly cross-cutting (CI, tests).
@@ -26,7 +27,7 @@ in localStorage).
 | 7 | Installable PWA with update prompt; usable at 375 px mobile width | ✅ done |
 | 8 | Static demo bundle suitable for Pages or another public host | ✅ build verified; Pages workflow configured, hosted revision separately verified |
 | 9 | First-run **setup wizard** (language → company → country/tax → admin) | ✅ done (TASK-009, TASK-010) |
-| 10 | Every routed screen opens without console errors; mock screens clearly labeled as "sample data" | ✅ Current HEAD screen audit covers 129 Canonical / 0 Preview routes; TASK-200 closes API metadata parity, while physical-device and production-release gates remain separate |
+| 10 | Every routed screen opens without console errors; mock screens clearly labeled as "sample data" | ✅ September 2026 screen audit covered 129 Canonical / 0 Preview routes; TASK-200 closes API metadata parity, while physical-device and production-release gates remain separate |
 | 11 | Real-device verification (iPhone/Android) of layout + confirm flow | ⬜ TASK-017 (blocked pending physical-phone access) |
 
 ### Explicitly OUT of MVP-1
@@ -77,7 +78,7 @@ proven in the demo.
 - Browser in api mode performs the confirm-order flow **through the API**; stock and
   money writes never execute client-side.
 - Concurrency test passes against real PostgreSQL.
-- The same `web/` bundle powers both Pages demo and Docker web service.
+- The same [web source](../web/) produces separate Pages Demo and Docker API-mode builds.
 
 ## Guiding rule
 

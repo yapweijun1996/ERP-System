@@ -39,7 +39,7 @@ Start with receipt count and currency-separated receipt totals for an explicit d
 
   Checkpoint exit: Golden fixtures give exact values for empty range, boundary dates, own/company scope and mixed currencies.
 
-  Evidence: [TASK-235-2026-09-09 evidence](evidence/TASK-235-2026-09-09.md#s1-define-the-semantic-contract).
+  Evidence: [TASK-235-2026-09-09 evidence](evidence/TASK-235-2026-09-09.md#s1--define-the-semantic-contract).
 
 - [x] **S2 — Implement bounded factual reads.**
 
@@ -47,7 +47,7 @@ Start with receipt count and currency-separated receipt totals for an explicit d
 
   Checkpoint exit: P02-P05/P09 pass and aggregate totals reconcile with the same authorized records.
 
-  Evidence: [TASK-235-2026-09-09 evidence](evidence/TASK-235-2026-09-09.md#s2-implement-bounded-factual-reads).
+  Evidence: [TASK-235-2026-09-09 evidence](evidence/TASK-235-2026-09-09.md#s2--implement-bounded-factual-reads).
 
 - [x] **S3 — Implement scoped SOP retrieval.**
 
@@ -81,7 +81,7 @@ is needed. Do not mark the task Done merely because all five checkpoints are che
 
 - **G08.1:** Define owned metric/entity contracts including Company, time period, timezone, currency, status and source IDs; compute financial facts through deterministic ERP reads.
   - Required evidence: Versioned metric/entity definitions and golden values.
-  - Current result: S1 defines the versioned Company Receipt metric/entity contract; S2 reads the same facts through the G01 receipt.search selection boundary with live authorization, fixed field projection, keyset bounds and API/PGlite reconciliation. Transaction facts are labeled as grounded non-inference evidence; S4 adds grounded policy citations, freshness metadata and explicit uncertainty without changing the deterministic read boundary. [S1 evidence](evidence/TASK-235-2026-09-09.md#s1-define-the-semantic-contract) · [S2 evidence](evidence/TASK-235-2026-09-09.md#s2-implement-bounded-factual-reads) · [S4 evidence](evidence/TASK-235-2026-09-09.md#s4--add-citations-and-freshness-rules).
+  - Current result: S1 defines the versioned Company Receipt metric/entity contract; S2 reads the same facts through the G01 receipt.search selection boundary with live authorization, fixed field projection, keyset bounds and API/PGlite reconciliation. Transaction facts are labeled as grounded non-inference evidence; S4 adds grounded policy citations, freshness metadata and explicit uncertainty without changing the deterministic read boundary. [S1 evidence](evidence/TASK-235-2026-09-09.md#s1--define-the-semantic-contract) · [S2 evidence](evidence/TASK-235-2026-09-09.md#s2--implement-bounded-factual-reads) · [S4 evidence](evidence/TASK-235-2026-09-09.md#s4--add-citations-and-freshness-rules).
 - **G08.2:** Retrieve selected SOP/policy documents with tenant, record and field permissions checked before content reaches the model.
   - Required evidence: Pre-context tenant/row/field filtering.
   - Current result: S3 registers only approved current managed-document versions with clean scans, successful extraction, Company-scoped effective dates and server-owned field allowlists; retrieval checks live `documents.knowledge.read` before returning content and excludes expired, revoked, retained, cross-Company, field-denied and unclean sources. [S3 evidence](evidence/TASK-235-2026-09-09.md#s3--implement-scoped-sop-retrieval).

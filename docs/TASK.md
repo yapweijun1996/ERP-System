@@ -1,5 +1,9 @@
 # Task Index
 
+Historical September 2026 task index. Go to [TASK.md](../TASK.md) for current work
+and [tasks/tasks.jsonl](../tasks/tasks.jsonl) for task status and dependencies.
+Counts and execution order below describe their dated snapshot.
+
 Execution instructions: [AI Native execution guide](AI_NATIVE_EXECUTION.md),
 [12 task packets](AI_NATIVE_EXECUTION.md#recommended-sequence) and
 [copyable follow-up prompt](AGENT_FOLLOWUP_PROMPT.md). TASK-240 completes this

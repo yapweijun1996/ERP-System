@@ -38,10 +38,10 @@ Key locations:
 | `src/erp-report-runtime.ts` | Bundled governed report/PDF runtime |
 | `public/db/` | Generated schema/migrations and the deterministic Demo showcase pack |
 
-At the 2026-08-12 source review boundary the UI registers 129 Canonical routes and no
-Preview routes. API screen metadata covers 128; `staff-calendar` is the one documented
-exception that TASK-200 must either wire or formalize. Do not claim universal API-route
-parity until that decision and a fresh authenticated browser matrix pass.
+`staff-calendar` declares API mode and uses the authenticated
+`/api/hr/calendar/staff` contract. Read `SCREEN_META` in
+[app.js](public/assets/app.js) or run the screen audit for the route inventory.
+Verify API behavior in the relevant authenticated workflow.
 
 ## Two build modes
 
@@ -78,6 +78,4 @@ Run the focused workflow/browser commands that correspond to a change. Counts in
 documentation are evidence only when the named command was executed at the stated
 revision; source presence, collected tests and hosted deployment are separate claims.
 
-For current architecture, release state and known P0 gaps, read
-[`DESIGN.md`](../docs/DESIGN.md), [`STATUS.md`](../docs/STATUS.md) and
-[`ERP_EXCELLENCE_REVIEW.md`](../docs/ERP_EXCELLENCE_REVIEW.md).
+For task-specific entry points, use [CONTEXT.md](../CONTEXT.md#what-to-read-by-task).

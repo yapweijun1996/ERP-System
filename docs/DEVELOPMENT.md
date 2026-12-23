@@ -2,14 +2,14 @@
 
 ## 1. Prerequisites
 
-- Node.js 20+
+- Node.js 22 for local development (matches CI and Pages)
 - Docker + Docker Compose (for production-mode local runs)
 - PostgreSQL client tools (`psql`, `pg_dump`) optional, for DB work
 
 ## 2. Install
 
 ```bash
-npm install
+npm install && npm --prefix web install
 ```
 
 ## 3. Scripts
@@ -26,7 +26,7 @@ npm install
 | `npm run test:e2e:mobile-usability` | Builds the Demo and checks five-language PO workflow status labels, narrow-screen 44px touch targets, user zoom metadata, modal focus/close recovery and 188px half-width reflow at desktop/mobile viewports. It is browser evidence; physical-device acceptance remains TASK-017. |
 | `node tests/e2e/staff-calendar.spec.mjs` | Uses the current Demo build to verify mixed leave/appointment rendering, create, filter and list search; the test waits for Demo/PGlite readiness before installing its adapter fixture. |
 | `npm run preview` | Serve the built `web/dist/` locally |
-| `npm run migrate` | Apply Drizzle migrations to PostgreSQL (production mode) |
+| `npm run migrate` | Apply Drizzle migrations with the database migration credential. Compose setup invokes this in the migrator service. |
 | `npm run generate` | Generate a Drizzle migration from schema changes |
 | `npm run seed` | Seed sample data (demo dataset) |
 | `npm run typecheck` | `tsc --noEmit` over the schema + data layer |
@@ -37,17 +37,12 @@ npm install
 | `npm run check:availability-alert -- <origin> --expected-revision <commit>` | Run the availability check and emit its sanitized event; delivery stays dry-run unless `ERP_AVAILABILITY_ALERT_ENDPOINT` and `ERP_AVAILABILITY_ALERT_ALLOWED_HOSTS` are both explicitly configured. |
 | `./deploy/rollback-release.sh --plan --api-image <image> --web-image <image> --calendar-worker-image <image>` | No-Docker rollback plan check — validates three immutable `@sha256:<64-hex>` application image references and records that PostgreSQL/document volumes remain unchanged; execution additionally requires `CONFIRM_RELEASE_ROLLBACK=YES`. |
 | `npm run smoke` | **Browser smoke test** — requires `npm run build:demo` first. Launches headless Chromium (Playwright) at desktop (1280×800) and mobile (375×812), bypasses the first-run wizard/login, asserts the dashboard renders with zero console/page errors, and executes the core Demo ESM transaction proof. That proof also opens the freshly-created goods receipt and supplier invoice and asserts their stock/GL traces. Runs in CI on every PR. |
-| `npm run audit:screens` | **Screen audit** — requires `npm run build:demo` first. Boots desktop/mobile, reads live `SCREENS`/`SCREEN_META`, applies detail fixtures and drives every registered route (129 at HEAD). It fails on console/page errors, maturity/contract errors, overflow and hidden active navigation; TASK-223 also waits for and measures the payment-voucher Retry navigation Promise with a bounded 10-second budget. |
-| `npm test` | **Vitest unit/integration suite** — domain transactions, API/auth, migrations, PGlite parity and conditional PostgreSQL security coverage. The current 2026-09-08 HEAD run passes 176 files / 724 tests with 2 skipped files and 2 skipped tests (178 files / 726 tests total). Most isolated tests use fresh PGlite state; the PostgreSQL suite requires its explicit URL/environment and otherwise records conditional skips. |
+| `npm run audit:screens` | **Screen audit** — requires `npm run build:demo` first. Boots desktop/mobile, reads live `SCREENS`/`SCREEN_META`, applies detail fixtures and drives every registered route. It fails on console/page errors, maturity/contract errors, overflow and hidden active navigation; TASK-223 also waits for and measures the payment-voucher Retry navigation Promise with a bounded 10-second budget. |
+| `npm test` | **Vitest unit/integration suite** — domain transactions, API/auth, migrations, PGlite parity and conditional PostgreSQL security coverage. Most isolated tests use fresh PGlite state; the PostgreSQL suite requires its explicit URL/environment and otherwise records conditional skips. |
 | `npm run lint` | ESLint over the current root/Web source set |
 
-Current source note (2026-09-08): 129 Canonical / 0 Preview routes exist and all 129
-declare API mode, including `staff-calendar`. The current HEAD `audit:screens` passes
-all 129 routes at desktop and 375px; the full 129 × 5 × 2 i18n browser matrix, API Staff
-Calendar integration (6/6), Staff Calendar Demo E2E, authenticated API browser proof and
-access matrix pass as separate gates. The current full local Vitest run passes 176 files /
-724 tests with 2 skipped files and 2 skipped tests. Production and current-HEAD remote CI
-remain separate evidence gates.
+For dated results, search by workflow or task ID in [STATUS.md](STATUS.md).
+A fresh run supplies evidence for the current revision.
 
 ### Browser smoke test
 
@@ -71,8 +66,8 @@ npm run audit:screens
 ```
 
 Same Chromium requirement as the smoke test. Unlike the smoke test (which only checks the
-dashboard shell), this drives every route in the live `SCREENS` registry — currently
-129 — through the router directly, so new screens are covered automatically without
+dashboard shell), this drives every route in the live `SCREENS` registry through
+the router directly, so new screens are covered automatically without
 updating a route list here. Route maturity is declared in `SCREEN_META`, not inferred from
 a module-level mock allowlist: partially migrated modules such as Purchasing and CRM can
 therefore promote one route at a time. Detail routes use explicit fixtures so `txn-view`
@@ -110,8 +105,7 @@ npm run dev          # or: npm run build:demo && npm run preview
 
 **Production (Docker):**
 ```bash
-docker compose up -d
-docker compose exec api npm run migrate
+make setup          # starts the stack and applies migrations using the migrator
 # app at http://localhost:8080
 ```
 

@@ -87,7 +87,7 @@ database. Two options:
 | Dexie (IndexedDB wrapper) | Demo uses IndexedDB query API; production uses SQL → **every query written twice**, repository forced to lowest common denominator |
 | **PGlite** (Postgres in WASM, persists to IndexedDB) | Demo and production replay the **same ordered Drizzle migration chain**; production adds RLS and server-only guarantees |
 
-[PGlite](https://github.com/electric-sql/pglite) is ~3 MB gzipped, is *actual* PostgreSQL
+[PGlite](https://pglite.dev) is ~3 MB gzipped, is *actual* PostgreSQL
 (not an emulation), and persists to IndexedDB in the browser. It satisfies the
 "IndexedDB for demo" requirement literally, while collapsing the two code paths into one.
 

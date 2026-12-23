@@ -112,9 +112,9 @@ Codex visual reading, not execution of the ERP OCR worker or the gateway OCR API
 | Reload / authorized download | Same Pack ID/count, same PDF SHA-256 |
 
 Durable local review artifacts (not repository source or production storage):
-[Pack PDF](/Users/yapweijun/.codex/visualizations/2026/09/10/01a08d71-90cb-70c0-b937-77aeac6d30f5/erp-demo-review/pack-1.pdf),
-[source image](/Users/yapweijun/.codex/visualizations/2026/09/10/01a08d71-90cb-70c0-b937-77aeac6d30f5/erp-demo-review/source-receipt.png),
-[sanitized persisted result](/Users/yapweijun/.codex/visualizations/2026/09/10/01a08d71-90cb-70c0-b937-77aeac6d30f5/erp-demo-review/persisted-evidence.json).
+Pack PDF (local artifact),
+source image (local artifact),
+sanitized persisted result (local artifact).
 
 ## Verification and remaining limits
 

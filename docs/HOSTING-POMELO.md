@@ -1,8 +1,8 @@
 # Hosting ERP on Pomelo Cloud Run
 
-The Pomelo satellite uses app ID `erp` and serves the browser demo at
-`https://erp.pomelostem.com/`. ERP data is stored in the browser with PGlite and
-IndexedDB. The Cloud Run service serves files and exposes a health check.
+This guide records the legacy static Pomelo build, which stores ERP data in the
+browser with PGlite and IndexedDB. For the current API-mode satellite image and
+company database routing, use [Pomelo satellite deployment](POMELO-TENANT-DB.md).
 
 | Component | Configuration |
 | --- | --- |

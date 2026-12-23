@@ -1,5 +1,9 @@
 # Epics
 
+Use this file to look up scope by epic ID. Use [TASK.md](../TASK.md) for the live
+backlog and [FEATURES.md](../FEATURES.md) for the source-based feature index.
+Evidence and status labels below are tied to their checkpoints.
+
 Reviewed 2026-09-08: historical Done milestones retain their original scoped evidence.
 TASK-214 does not certify all modules. [TEST_COVERAGE.md](TEST_COVERAGE.md) records
 latest failures and untested boundaries; EPIC-066 now tracks TASK-215 documentation
@@ -1183,8 +1187,7 @@ Acceptance criteria:
       EPF/SOCSO+EIS/PCB) and a non-fabricated YTD figure. **Caveat found during this
       verification, not a payroll-specific regression**: browser demo mode does not
       enforce `role_permission` grants at the screen level for *any* module today (only
-      the production API server does — see `erp_system_demo_mode_permission_enforcement_gap`
-      in project memory, a pre-existing, already-documented gap) — so "Viewer denied
+      the production API server does — as observed at this checkpoint) — so "Viewer denied
       access to payroll-run/payslip" could not be demonstrated in demo mode specifically;
       server-side gating on the new `payroll.read` permission is wired identically to
       every other resource in `resources.ts` and was not separately re-verified against

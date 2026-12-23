@@ -1,5 +1,8 @@
 # ERP Project Progress
 
+Historical September 2026 progress log. For current work see [TASK.md](TASK.md).
+Revision, count and “current” statements below refer to the recorded checkpoints.
+
 **Focused Demo QA addendum — 2026-09-29:** Company setup and policy persistence,
 employee directory/direct login, leave validation/approval, My Receipts capture,
 and Company Receipts access/confirmation/PDF flows passed in local browser tests.

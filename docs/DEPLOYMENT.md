@@ -1,5 +1,10 @@
 # Deployment
 
+For a new installation, start with [Docker Compose](#1-production--docker-compose)
+or the [static Demo workflow](#4-demo--github-pages). Use the target owner's
+environment and run the [Release Checklist](RELEASE_CHECKLIST.md).
+The release records before the Docker section describe dated installations.
+
 For the company-database satellite on Cloud Run, see [Pomelo satellite deployment](POMELO-TENANT-DB.md).
 
 System Settings layout release — 2026-09-25: revision
@@ -520,18 +525,9 @@ re-run), creates the schema and prints the app/API/DB URLs when done. It does **
 demo rows by default. `make help` lists every target (`up`, `down`, `release`, `logs`,
 `migrate`, `seed`, `reset`, `psql`, …).
 
-<details>
-<summary>What <code>make setup</code> does under the hood (manual equivalent)</summary>
-
-```bash
-cp .env.example .env                       # only if missing
-docker compose up -d                       # db + api + web
-# wait until pg_isready, then:
-docker compose exec api npm run migrate    # apply Drizzle migrations
-# optional, disposable local demo only:
-docker compose exec -e ERP_ENV=demo -e ERP_DEMO_SEED=I_UNDERSTAND_DEMO_DATA api npm run seed
-```
-</details>
+[Setup](../scripts/setup.sh) applies migrations through the profiled migrator using
+the migration credential. Use `make setup` to preserve the migration/runtime role boundary. Load sample data only into an explicitly disposable
+environment using the [Demo seed instructions](../README.md#quick-start).
 
 > ⚠️ **Init scripts only run once.** Anything in `/docker-entrypoint-initdb.d/` runs
 > **only on the first boot with an empty `pgdata` volume**. For intentional demo data,
@@ -923,7 +919,7 @@ npm run build:demo            # VITE_DATA_MODE=demo → web/dist/
 The GitHub Pages demo is static only. It must not require Docker, the API container,
 PostgreSQL, or any private environment variable.
 It also includes the PWA shell (`manifest.webmanifest`, `sw.js`, icons, safe-area CSS,
-and update prompt). See [PWA.md](PWA.md).
+and automatic service-worker updates). See [PWA.md](PWA.md).
 
 The repository includes `.github/workflows/deploy-pages.yml` as the reproducible Pages
 workflow. It builds the static PGlite Demo and publishes only the `web/dist/` artifact;
@@ -931,20 +927,10 @@ it does not publish the Node API, PostgreSQL data, `.env` files or production se
 
 ### Vite config requirements (Pages-specific)
 
-```ts
-// vite.config.ts
-export default defineConfig({
-  base: '/<target-repo-name>/',   // REQUIRED or all assets 404 on Pages
-  // ...
-})
-```
-
-- **Base path:** GitHub Pages serves from `https://user.github.io/<repo>/`. Without the
-  correct `base`, every asset 404s.
-- **Client-side routing fallback:** Pages has no server rewrite. Add a `404.html` that
-  loads the app (SPA fallback), or use hash routing, or deep links break.
-- **SPA fallback file:** copy `web/dist/index.html` to `web/dist/404.html` in the build
-  step.
+The Pages workflow sets `GITHUB_PAGES=true`. [Vite configuration](../web/vite.config.ts)
+derives the asset base from the current repository name in `GITHUB_REPOSITORY`.
+The workflow also copies `index.html` to `404.html` for SPA fallback. On another
+static host, build and serve the bundle with the asset base for that host.
 
 ### CI/CD — Pages workflow
 
@@ -978,49 +964,15 @@ the published URL after each release.
 
 Every release must run `npm run check:permissions` before building or deploying. The
 gate validates application permission literals, role templates, compatibility mappings,
-resource/action metadata and canonical route projections. It currently checks 314
-static registry definitions, 116 resources, 62 actions and 5 update contracts. This
+resource/action metadata and canonical route projections. The command reports
+counts from the current source. This
 gate complements, but does not replace, the completed database cutover and browser
 authorization-version invalidation paths or the operational platform-identity bootstrap.
-All committed migrations through 0103 must be applied before a release; migration 0088
+Apply all committed migrations required by the target revision before a release; migration 0088
 provides the freshness marker, 0089 makes the legacy Superadmin flag inert, and 0094–0098
 provide the platform-entitlement, canonical Company Receipt and Platform provisioning
 contracts; 0099–0103 provide the hidden Platform actor, governed tax, Receipt Pack
 governance and bounded document-processing contracts.
-
-### CI/CD — deploy to a *different* public repo
-
-The demo is pushed to a separate public project for hosting.
-
-```yaml
-# .github/workflows/deploy-demo.yml (reference shape)
-name: Deploy Demo
-on:
-  push: { branches: [main] }
-jobs:
-  build-and-deploy:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 20 }
-      - run: npm ci
-      - run: npm ci --prefix web
-      - run: npm run build:demo
-      - run: cp web/dist/index.html web/dist/404.html      # SPA fallback
-      - name: Push to public Pages repo
-        uses: peaceiris/actions-gh-pages@v4
-        with:
-          personal_token: ${{ secrets.DEPLOY_PAT }}   # PAT, NOT GITHUB_TOKEN
-          external_repository: <user>/<public-demo-repo>
-          publish_branch: gh-pages
-          publish_dir: ./web/dist
-```
-
-> ⚠️ **Cross-repo deploy needs a PAT.** The default `GITHUB_TOKEN` can only write to the
-> repo running the workflow. Pushing `web/dist/` to *another* public repo requires a
-> Personal Access Token (or deploy key) with write access to that target repo, stored as
-> a secret (`DEPLOY_PAT`).
 
 ---
 
@@ -1038,7 +990,6 @@ jobs:
 | `DB_API_*` / `DB_WORKER_*` | bundled production | Runtime role names/passwords provisioned by the database init script |
 | `OUTBOX_MAX_ATTEMPTS` | worker | Optional auth-email automatic retry cap; defaults to 5 and is clamped to 1–20 |
 | `COMPOSE_PROJECT_NAME` | production | Stable namespace for named volumes |
-| `DEPLOY_PAT` | CI | token to push demo to the public Pages repo |
 
 Never commit `.env`. See `.env.example`.
 

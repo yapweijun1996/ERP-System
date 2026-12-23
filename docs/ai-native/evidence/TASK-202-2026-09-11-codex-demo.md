@@ -72,7 +72,7 @@ fixture and no tax posting or compliance result is claimed.
 | PDF bytes / pages | 14,183,221 / 2 A4 pages |
 | PDF SHA-256 | `c3fffc9c5654acd90f176e82db76b48ffc6a2129a761269c1e8ed2dfc6175c81` |
 | Text read-back | Company Receipt Pack; 2026-09-11 to 2026-09-11; Coffee Demo Pte Ltd; DEMO-234-0911; 32.8000 SGD |
-| Local review files | [Pack PDF](/Users/yapweijun/.codex/visualizations/2026/09/10/01a08d71-90cb-70c0-b937-77aeac6d30f5/erp-demo-review/pack-1.pdf), [source image](/Users/yapweijun/.codex/visualizations/2026/09/10/01a08d71-90cb-70c0-b937-77aeac6d30f5/erp-demo-review/source-receipt.png) |
+| Local review files | Pack PDF (local artifact), source image (local artifact) |
 
 The local review files are outside the repository and are evidence artifacts only;
 they contain no credentials or provider payloads.

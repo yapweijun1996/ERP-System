@@ -1,4 +1,8 @@
-# HR organization and scoped access — local candidate
+# HR organization and scoped access — September implementation record
+
+The branch and deployment notes below record the original candidate. For later
+mainline source and evidence, see [TASK-256 verification](evidence/TASK-256-mainline-verification.md)
+and the current [task registry](../tasks/tasks.jsonl).
 
 ## Goal and state
 
@@ -56,11 +60,11 @@ en, zh, ms, ja, vi. Tested widths 1280, 768 and 375; native focus containment,
 Escape/focus restoration, localized labels and overflow checks. This focused
 keyboard/layout validation is not a comprehensive accessibility certification.
 
-Existing ERP KB erp-system-project-logic item erp.logic.leave is authoritative:
+The [Leave Application contract](PROJECT_LOGIC.md#3-leave-application-logic) governs this path:
 effective policy/calendar snapshot; paid reservation on submission; final
 approval/rejection settlement; approved cancellation decision restores balance;
 Pending/Approved overlap rejected except opposite same-day AM/PM; versioned
-append-only events. Odoo KB was consulted but yielded no applicable Leave policy.
+append-only events.
 No new policy, external notification delivery, payroll operation or payment is
 introduced by this slice.
 

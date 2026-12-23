@@ -1,11 +1,10 @@
 # Release Checklist
 
-AI Native release is a separate future gate in [GOAL.md](../GOAL.md), EPIC-068.
-The current local/repository baseline accepts 35/48 goal criteria; 13 criteria and
-the production release gate remain open. Historical checked items below retain their
-recorded evidence scope; they do not certify a production release for TASK-228–239.
+AI Native release has programme-specific gates in [GOAL.md](../GOAL.md), EPIC-068.
+Checked items below refer to their recorded revisions. Run the applicable gates
+for the intended release.
 
-Latest release boundary (2026-09-13): see [TEST_COVERAGE.md](TEST_COVERAGE.md).
+September 2026 release evidence: see [TEST_COVERAGE.md](TEST_COVERAGE.md).
 Checked entries below retain named historical/local evidence only; rerun required
 gates for the selected release revision. TASK-214 found open runtime failures, so
 this checklist does not authorize or certify a production release.
@@ -14,9 +13,8 @@ Two independent release paths from one repo — run the shared gate first, then 
 section for the path you are releasing. Deployment mechanics live in
 [DEPLOYMENT.md](DEPLOYMENT.md); this file is the go/no-go checklist.
 
-For the current source-backed action backlog and evidence boundaries, see
-[CODEBASE_REVIEW_2026-09-06.md](CODEBASE_REVIEW_2026-09-06.md) and the
-[pending-task breakdown](PENDING_TASK_BREAKDOWN_2026-09-06.md).
+Use [TASK.md](../TASK.md) and search [STATUS.md](STATUS.md) by feature or task ID
+for open implementation and evidence gates.
 
 ## 0. Shared gate (every release, either path)
 
@@ -80,10 +78,8 @@ For the current source-backed action backlog and evidence boundaries, see
       the primary/calendar entry points emit aggregate-only queue snapshots. This proves
       shape/redaction only: bounded non-blocking collection, claim-predicate parity,
       production metrics/alerts, ownership and recovery exercise remain TASK-201.
-- [x] `tasks/tasks.jsonl` statuses current: 227 Done / 6 In Progress / 4 Todo / 3 Blocked / 240 Total. Blockers are TASK-017, TASK-193 and TASK-209;
-      TASK-203 is Done with current-HEAD remote CI evidence, TASK-204 remains In progress until tax-owner production review and TASK-205 remains
-      In progress until production Vision configuration and live dead-letter alert/recovery
-      evidence is recorded.
+- [ ] Check the target release tasks and evidence dependencies in [the task registry](../tasks/tasks.jsonl).
+      See [TASK.md](../TASK.md) for the current registry caveat.
 - [x] GitHub Actions executes the current candidate with every required gate green. Run
       `34746493412` for revision `b695a833ace3983149dd3728bbb1124fd010b250` passed all four
       Vitest shards, lint/docs/generated checks, root/web typechecks, PostgreSQL security and
@@ -100,11 +96,9 @@ For the current source-backed action backlog and evidence boundaries, see
 
 ## 1. Demo path (static bundle → public showcase)
 
-Source configuration: `deploy-pages.yml` is configured to publish the static Demo
-at `https://yapweijun1996.github.io/ERP-System/`. The workflow contains only the
-PGlite/IndexedDB Demo bundle; production remains the separate Docker/API/PostgreSQL
-track. Remote Actions enablement, repository visibility and the current hosted revision
-were not checked in TASK-215.
+The [Pages workflow](../.github/workflows/deploy-pages.yml) publishes the static
+PGlite/IndexedDB bundle for the repository running it. Verify Actions, Pages and
+the published revision in the target account.
 
 - [ ] `web/public/sw.js` `CACHE_VERSION` bumped **if** any precached asset was
       added/removed/renamed this release (stale-SW symptom: reused tabs serve old JS)

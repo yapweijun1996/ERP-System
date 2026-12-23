@@ -1,4 +1,9 @@
-# Project Status — reviewed 2026-09-29
+# Project Status
+
+Use [FEATURES.md](../FEATURES.md) to locate current source and [TASK.md](../TASK.md)
+for backlog navigation. The December implementation notes below are the newest
+entries. Search by feature or task ID. Older counts, commands and release
+observations apply to their recorded revisions.
 
 TASK-309 (2026-12-11) funds the two Acme Demo companies through the shared
 opening-balance posting path. Posted sample payroll credited cash account
@@ -661,7 +666,7 @@ deployment, production mutation or real-provider/OCR acceptance. See the
 The browser Demo gateway now cancels rejected 403/503 response bodies before
 returning bounded errors, while denied sessions still make no inference request.
 This is local/Demo transport evidence only; it does not claim real-provider or
-production acceptance. See the [cleanup record](ai-native/evidence/TASK-234-2026-09-09.md#demo-gateway-rejected-response-cleanup--2026-09-11t103256z).
+production acceptance. See the [gateway regression](../src/receiptDemoGateway.test.ts).
 The fresh 1440px Chromium recheck also found zero camera controls, zero file
 inputs and zero capture buttons with no console or page errors; local focused
 screen tests and desktop/mobile Company Receipts E2E remain green.
@@ -743,9 +748,8 @@ evidence and artifact hashes are recorded in
 The source versions are ClamAV-clean; no production OCR endpoint is configured,
 so extraction is currently dead-lettered after scanning while the governed manual
 confirmation path remains available for clean/current unbound evidence.
-The prepared Tunnel candidate passes `cloudflared tunnel --config
-~/Documents/ERP-Production/cloudflared-config.proposed.yml ingress validate`; the
-active system configuration remains unchanged pending administrator authentication.
+The prepared Tunnel candidate passed local ingress validation. Activation was
+pending administrator authentication at this checkpoint.
 
 CI checkpoint — 2026-09-10: GitHub Actions run
 [34475283757](https://github.com/yapweijun1996/ERP-System/actions/runs/34475283757)
@@ -1110,8 +1114,8 @@ fact labels and actor/Company/authorization-version scoped cache invalidation. S
 cache warm/cold behavior, cross-Company and permission-downgrade isolation, stale/revoked
 citation rejection, the full local regression suite, Demo/build and repository gates.
 PostgreSQL, provider and production-runtime evidence remain separate release gates. Evidence:
-[TASK-235/S1](ai-native/evidence/TASK-235-2026-09-09.md#s1-define-the-semantic-contract) ·
-[TASK-235/S2](ai-native/evidence/TASK-235-2026-09-09.md#s2-implement-bounded-factual-reads) ·
+[TASK-235/S1](ai-native/evidence/TASK-235-2026-09-09.md#s1--define-the-semantic-contract) ·
+[TASK-235/S2](ai-native/evidence/TASK-235-2026-09-09.md#s2--implement-bounded-factual-reads) ·
 [TASK-235/S3](ai-native/evidence/TASK-235-2026-09-09.md#s3--implement-scoped-sop-retrieval) ·
 [TASK-235/S4](ai-native/evidence/TASK-235-2026-09-09.md#s4--add-citations-and-freshness-rules) ·
 [TASK-235/S5](ai-native/evidence/TASK-235-2026-09-09.md#s5--verify-accuracy-and-isolation).

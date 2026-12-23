@@ -1,9 +1,8 @@
 # AI Native ERP Execution Guide
 
-> Current continuation entry (2026-09-11): read [GOAL](../GOAL.md),
-> [PROGRESS](../PROGRESS.md) and [GOAL_PROMPT](../GOAL_PROMPT.md) first.
-> Their checked current projection supersedes older counts, blocker snapshots and
-> continuation priorities below. Keep this document for detailed procedures/history.
+Start with [CONTEXT.md](../CONTEXT.md) and [TASK.md](../TASK.md). Use the selected
+packet for its procedures and acceptance criteria. The sequence and evidence
+below are dated.
 
 Reviewed: 2026-09-08. TASK-240 refines instructions only.
 Read [GOAL.md](../GOAL.md) for the target and [AGENT_FOLLOWUP_PROMPT.md](AGENT_FOLLOWUP_PROMPT.md)
@@ -13,8 +12,8 @@ handoff profile is GPT-5.6 Luna with Max reasoning, selected by the operator.
 ## Start here: one active implementation packet
 
 1. Inspect `git status --short`. Preserve the existing goal/documentation changes.
-2. Read AGENTS.md, CLAUDE.md, GOAL.md and current STATUS/ROADMAP. Resolve/search the
-   project KB. Read only the selected packet's source files plus needed callers;
+2. Read AGENTS.md, GOAL.md and the selected STATUS/ROADMAP sections. Use the
+   private project KB workflow when access is available. Read only the selected packet's source files plus needed callers;
    there is no need to load all 12 packets into context.
 3. Recompute progress with the read-only command in GOAL.md. Read the task's current
    dependencies; packet status labels are initial snapshots, not live state.
@@ -125,7 +124,7 @@ git diff --check
 ```
 
 Lint requires zero errors and warnings. Apply affected regression, browser,
-PostgreSQL, permission and generated checks as required by CLAUDE.md and the
+PostgreSQL, permission and generated checks as required by AGENTS.md and the
 packet. Do not keep rerunning broad suites once relevant evidence is green unless
 a new change/failure requires it. A failing command is not a completed gate.
 

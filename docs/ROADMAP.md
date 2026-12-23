@@ -1,5 +1,9 @@
 # Roadmap
 
+Phase scope and dated planning history. [TASK.md](../TASK.md) points to current
+work. The opening execution sequence and phase checkmarks record earlier plans
+and acceptance boundaries.
+
 Use [AI_NATIVE_EXECUTION.md](AI_NATIVE_EXECUTION.md) for the dependency-valid
 step-by-step order and [AGENT_FOLLOWUP_PROMPT.md](AGENT_FOLLOWUP_PROMPT.md) for
 continuation. TASK-240 adds 60 execution checkpoints across the existing 12 delivery

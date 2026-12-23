@@ -1,7 +1,6 @@
-# ERP verified state for parent KB update
+# Historical ERP KB handoff for the TASK-256 candidate
 
-Reuse existing ERP project KB; do not create a duplicate. Current source is a
-contained local candidate, TASK-256 In Progress, no committed CI/deployment yet.
+This snapshot predates mainline integration. Use the [mainline evidence](evidence/TASK-256-mainline-verification.md) and [HR organization contract](HR_ORGANIZATION_SLICE.md) for the repository-local record.
 
 Goal: isolated rich fictional Demo and separately blank PostgreSQL Company target;
 Company-owned BU/Position, usable staff/Leave workflows, explicit tenant-scoped
@@ -13,7 +12,7 @@ generic and dedicated HR paths and governed permission-based Leave authority.
 Company scope alone administers masters/organization assignments. BU/Position
 require current active actor assignment and active same-tenant target. Self/team
 retain existing account projection semantics. Approval policy/self-approval and
-current ERP KB Leave balance/overlap/cancellation rules remain enforced.
+[Leave balance, overlap and cancellation rules](PROJECT_LOGIC.md#3-leave-application-logic) remain enforced.
 
 Migration: current-main additive 0118_classy_ronan masters/nullable assignments and authorization
 constraints; no grants/backfill/seed. Demo 119 migrations, version118. Disposable

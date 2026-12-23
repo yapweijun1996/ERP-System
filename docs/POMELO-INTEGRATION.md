@@ -1,7 +1,6 @@
 # ERP as a Pomelo satellite
 
-Aria ERP implements Pomelo App Contract v1 as public client `erp`, served at
-`https://erp.pomelostem.com/`. The Pomelo session provides a company identity
+Aria ERP implements Pomelo App Contract v1 as client `erp`. The Pomelo session provides a company identity
 and AI credit. The browser Demo build (root `Dockerfile`) keeps its own Demo login and PGlite
 database. The production API build (`Dockerfile.pomelo`) exchanges the Pomelo
 token for an ERP session bound to the company's own database; see

@@ -77,7 +77,7 @@ Evidence: [TASK-232-2026-09-09 evidence](evidence/TASK-232-2026-09-09.md#s5-data
 Post-S5 local follow-up (2026-09-09): the Agent Governance module-local locale
 packs, Admin route label resolution and purchase-wizard `Review`/`Currency` labels
 were repaired. The static and full 130-route × five-language × desktop/mobile i18n
-audits now pass with zero blocking findings. [Follow-up evidence](evidence/TASK-232-2026-09-09.md#post-s5-agent-governance-locale-remediation).
+audits now pass with zero blocking findings. [Follow-up evidence](evidence/TASK-232-2026-09-09.md#post-s5-agent-governance-locale-remediation--2026-09-09).
 
 ## DoD mapping: all four must pass
 

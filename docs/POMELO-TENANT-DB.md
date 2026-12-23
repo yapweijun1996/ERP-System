@@ -1,6 +1,6 @@
 # Pomelo satellite deployment
 
-The ERP satellite runs at `https://erp.pomelostem.com`. Pomelo owns database
+The ERP satellite deployment is designed for a Pomelo-hosted origin. Pomelo owns database
 placement. A company has one PostgreSQL database named `t_<company short code>`
 for all its Pomelo apps. ERP owns the `erp` schema in that database. The
 `DATABASE_URL` database is separate and holds the ERP platform session index.

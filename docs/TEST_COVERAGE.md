@@ -1,5 +1,9 @@
 # ERP module verification coverage
 
+Dated module evidence index. For source locations and current task links see
+[FEATURES.md](../FEATURES.md) and [TASK.md](../TASK.md). Test counts below apply to
+their recorded runs.
+
 Post-pull full regression — 2026-09-12: `npm test -- --reporter=dot` passed 211 test
 files and 992 tests; four PostgreSQL-dependent files/tests skipped without
 `POSTGRES_URL`. Exit 0 after 1957 seconds. This is local source evidence only; target

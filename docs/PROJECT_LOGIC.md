@@ -1,5 +1,9 @@
 # ERP-System Project Logic
 
+Use [CONTEXT.md](../CONTEXT.md) to choose the relevant section. Source and tests
+are the implementation evidence. See the private KB workflow in
+[AGENTS.md](../AGENTS.md#main-project-knowledge-base) if you have access.
+
 ## Sales order to cash (EPIC-072, 2026-12-10)
 
 - `src/modules/sales/quotation.ts` creates complete quote snapshots, checks the
@@ -530,7 +534,7 @@ The browser Demo gateway cancels an unconsumed body for rejected 403/503/redirec
 responses before returning a bounded application error, and a denied session still
 dispatches no inference request. This preserves the Demo transport boundary and
 does not establish real-provider or production evidence. See the
-[cleanup record](ai-native/evidence/TASK-234-2026-09-09.md#demo-gateway-rejected-response-cleanup--2026-09-11t103256z).
+[gateway regression](../src/receiptDemoGateway.test.ts).
 
 Upload repair release candidate — 2026-09-11: detached commit
 `02f28fe5a3aaa69b1d6f63c09cf00a1415a8dca4` is based on the deployed Demo source
@@ -823,8 +827,8 @@ Source/test evidence:
 [TASK-234/S3](ai-native/evidence/TASK-234-2026-09-09.md#s3--implement-the-receipt-conversation-loop),
 [TASK-234/S4](ai-native/evidence/TASK-234-2026-09-09.md#s4--build-the-contextual-workspace),
 [TASK-234/S5](ai-native/evidence/TASK-234-2026-09-09.md#s5--validate-fixture-and-real-model-journeys),
-[TASK-235/S1](ai-native/evidence/TASK-235-2026-09-09.md#s1-define-the-semantic-contract) and
-[TASK-235/S2](ai-native/evidence/TASK-235-2026-09-09.md#s2-implement-bounded-factual-reads) and
+[TASK-235/S1](ai-native/evidence/TASK-235-2026-09-09.md#s1--define-the-semantic-contract) and
+[TASK-235/S2](ai-native/evidence/TASK-235-2026-09-09.md#s2--implement-bounded-factual-reads) and
 [TASK-235/S3](ai-native/evidence/TASK-235-2026-09-09.md#s3--implement-scoped-sop-retrieval) and
 [TASK-235/S4](ai-native/evidence/TASK-235-2026-09-09.md#s4--add-citations-and-freshness-rules) and
 [TASK-235/S5](ai-native/evidence/TASK-235-2026-09-09.md#s5--verify-accuracy-and-isolation).
@@ -885,7 +889,7 @@ Agent actor cannot decide. Verification re-runs the governed selection and rejec
 changed filter, record/version, newly eligible row, digest or expiry. This is a
 confirmation record, not an approval workflow or financial authority; S3 supplies
 the guarded Agent execution boundary. Source/test evidence:
-[TASK-233/S2](ai-native/evidence/TASK-233-2026-09-09.md#s2-exact-intent-persistence-and-expiry-binding).
+[TASK-233/S2](ai-native/evidence/TASK-233-2026-09-09.md#s2--exact-intent-persistence-and-expiry-binding).
 
 TASK-233/S3 adds `executeAgentReceiptPackWithin` to the authenticated Agent
 dispatcher. It rechecks the active principal/grant and approved intent inside a
@@ -951,7 +955,7 @@ locally. Fresh schema/RLS checks prove
 109 migrations, 259 tables, 229 generic policy tables and 10 explicit exemptions,
 including the narrow transaction-local `app.agent_issuer` lookup boundary; the
 disposable PostgreSQL proof used a non-superuser/NOBYPASSRLS API role and does not
-claim production isolation. Domain fixes must update this mirror and the KB together.
+claim production isolation. Domain fixes must update this mirror. Maintainers with private access also update the KB.
 
 > Main project knowledge base: `KBID: erp-system-project-logic`
 > KB UUID: `ef47bf4b-83e1-42b2-a412-66912d04ea24`
@@ -960,8 +964,9 @@ claim production isolation. Domain fixes must update this mirror and the KB toge
 
 This document is the source-backed project-logic mirror for future agents and
 maintainers. The KB is the primary continuity layer, while the current source and
-tests remain the implementation proof. When behavior changes, update this document,
-the relevant KB item and the tests in the same task.
+tests remain the implementation proof. When behavior changes, update this document
+and the tests in the same task. Maintainers with private access also update the
+relevant KB item.
 
 ## Product quality and audit evidence
 

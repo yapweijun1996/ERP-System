@@ -38,13 +38,13 @@ builds and is not deployment or security proof.
 
 ## 3. Current inventory and honest parity boundary
 
-Source registers 129 Canonical routes and no Preview routes. API-screen metadata now
-covers all 129, including `staff-calendar`. The current HEAD screen audit covers every
-route at desktop and 375px; the five-language and authenticated API evidence are recorded
-as separate gates rather than inferred from the route registry.
+Use `SCREEN_META` in [app.js](../web/public/assets/app.js) and the screen audit for
+the current inventory. `staff-calendar` declares API support. The screen audit
+covers registered routes at desktop and 375px. Run five-language and authenticated
+API checks for their separate acceptance gates.
 
 The pre-TASK-214 full Vitest checkpoint passed 173 files/705 tests with two skips;
-the latest attempt has no result. TASK-214 route rendering succeeded but the full
+the initial TASK-214 rerun was incomplete. TASK-214 route rendering succeeded but the full
 recovery gate and targeted invoice i18n failed. See [TEST_COVERAGE.md](TEST_COVERAGE.md).
 
 ## 4. Next frontend priorities
@@ -60,8 +60,7 @@ recovery gate and targeted invoice i18n failed. See [TEST_COVERAGE.md](TEST_COVE
    Pack reads and Company Receipt detail/edit/void/date correction plus eligible evidence
    selection. Upstream capture remains My Receipts; TASK-202 production artifact UAT
    is still open. Do not present these completed source fixes as missing implementation.
-3. **Maintain route parity.** All 129 Canonical routes now declare API support,
-   including `staff-calendar`; `audit:screens` fails closed on future metadata gaps.
+3. **Maintain route parity.** `audit:screens` fails on route metadata gaps.
    Keep the Demo screen audit, Staff Calendar API/Demo proofs and authenticated API
    browser checks separate when changing route contracts.
 4. **Preserve financial and locale accuracy.** Keep Decimal values as strings/Decimal

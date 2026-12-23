@@ -1,5 +1,8 @@
 # Contributing
 
+Start with [CONTEXT.md](CONTEXT.md) and follow the shared rules in
+[AGENTS.md](AGENTS.md).
+
 ## Branching
 
 - `main` — integration branch; a pushed commit is not considered deployed until the

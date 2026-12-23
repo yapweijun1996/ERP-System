@@ -1,13 +1,11 @@
 # Studying Odoo (legally) for reference
 
-**Yes, you can study Odoo — but how you do it matters legally.** Read this before cloning
-anything.
+**Yes, you can study Odoo — but how you do it matters legally.** Use the concept-level study boundary below.
 
 ## 1. The license facts
 
 - **Odoo Community Edition is licensed under LGPLv3.**
-  ([odoo/LICENSE](https://github.com/odoo/odoo/blob/19.0/LICENSE),
-  [Odoo licenses](https://www.odoo.com/documentation/19.0/legal/licenses.html))
+  ([Odoo licenses](https://www.odoo.com/documentation/19.0/legal/licenses.html))
 - **Odoo Enterprise Edition is proprietary.** Do **not** read it for porting, do not copy
   from it. Study **Community / LGPL only.**
 - LGPLv3 is derived from the GPL: you may use, modify, and redistribute, **but derivative
@@ -46,8 +44,6 @@ make our code subject to LGPL.
 ## 3. The safe way — clean-room, concept-level study
 
 ✅ **Allowed and encouraged:**
-- Clone Odoo Community into a directory **outside this repo** (a sibling folder), read it,
-  run it, click around.
 - Learn **concepts**: how a chart of accounts composes, how tax rules chain to invoice
   lines, how a sales order flows to delivery and invoice, how the module/registry pattern
   works.
@@ -72,15 +68,6 @@ common accidental paths are git-ignored:
 /odoo/
 /vendor-study/
 /reference/odoo/
-```
-
-Recommended location: a sibling directory, e.g.
-`~/Documents/GitHub/odoo-study/` — completely separate from `ERP-System/`.
-
-```bash
-# OUTSIDE this repo:
-cd ~/Documents/GitHub
-git clone --depth 1 -b 17.0 https://github.com/odoo/odoo.git odoo-study
 ```
 
 ## 5. What we deliberately borrow (concepts, not code)

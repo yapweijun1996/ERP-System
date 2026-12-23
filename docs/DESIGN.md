@@ -69,11 +69,11 @@ docs/                    This documentation suite
   5. Add five-language copy, set the route Canonical only after Demo/API parity, then
      run the type/test/schema/build/current-route gates and live desktop + 375 px checks.
 
-Current source inventory on 2026-09-07 is **129 Canonical / 0 Preview** routes. All
+The 2026-09-07 source inventory is **129 Canonical / 0 Preview** routes. All
 129 routes declare API support; `staff-calendar` uses the shared API adapter and
-`/api/hr/calendar/staff` contract. The current `audit:screens` run covers all
+`/api/hr/calendar/staff` contract. That `audit:screens` run covers all
 129 routes at desktop/mobile; API integration, authenticated API browser, access-matrix
-and i18n evidence remain separately recorded. The current full Vitest run passes 176 files /
+and i18n evidence remain separately recorded. The full Vitest run at that checkpoint passed 176 files /
 724 tests with 2 skipped files and 2 skipped tests; Staff Calendar API integration remains
 6/6. The Calendar browser fixture covers interactions but stubs both reads
 and appointment creation; it is not persisted-create proof. TASK-214 rendered all
