@@ -20,7 +20,7 @@ READ FIRST
 1. Inspect git status. Preserve all existing uncommitted changes.
 2. Read CONTEXT.md, AGENTS.md, TASK.md and the applicable GOAL, STATUS and ROADMAP sections.
 3. Read docs/AI_NATIVE_EXECUTION.md and current tasks/tasks.jsonl.
-4. Use the private KB workflow when access is available.
+4. The original owner may optionally use the private KB workflow.
 5. Load only the selected docs/ai-native/TASK-NNN.md packet plus referenced code.
 6. Recalculate current counts with the GOAL.md command. Do not reuse an old total.
 
@@ -44,7 +44,7 @@ EXECUTION LOOP
 - Save actual results using docs/ai-native/EVIDENCE_TEMPLATE.md.
 - Check S1-S5 only with evidence links; then continue to the next checkpoint.
 - At task completion, verify all four G criteria and common DoD.
-- Update task/goal/status/coverage/KB and recalculate progress.
+- Update task/goal/status/coverage and recalculate progress; the original owner may also update the KB.
 - Continue to the next eligible task without requesting routine permission.
 - If a resource or business decision is missing, record the precise blocker,
   leave affected acceptance open and continue independent eligible work.

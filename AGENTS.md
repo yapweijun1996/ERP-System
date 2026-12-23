@@ -4,21 +4,20 @@ Read [CONTEXT.md](CONTEXT.md) first.
 
 ## Main project knowledge base
 
-The following KB workflow is for maintainers with access to the original private
-project KB. See [CONTEXT.md](CONTEXT.md#external-dependencies) for handoff with the
+The following KB workflow is optional and for the original owner only. See [CONTEXT.md](CONTEXT.md#external-dependencies) for handoff with the
 repository alone.
 
 - Main project KBID: `erp-system-project-logic`
 - KB UUID resolved from `kb_list`: `ef47bf4b-83e1-42b2-a412-66912d04ea24`
-- Use this KB as the primary cross-session project knowledge base for ERP-System
+- The original owner may use this KB as an optional cross-session knowledge base for ERP-System
   architecture, Employee, Leave Application, Staff Calendar, Expense Claim and
   related implementation decisions.
-- Before technical work, resolve the KBID with `kb_list` and retrieve the relevant
+- When using the KB, resolve the KBID with `kb_list` and retrieve the relevant
   entries with `kb_search`. Do not treat a semantic hit as proof when it disagrees
   with the current source or tests.
 - `docs/PROJECT_LOGIC.md` is the human-readable source-backed mirror of the domain
-  logic. When a domain contract changes, update that file and the relevant KB item
-  in the same task.
+  logic. When a domain contract changes, update that file in the same task; the
+  original owner may also update the relevant KB item.
 
 ## Source-of-truth boundaries
 
@@ -27,11 +26,11 @@ repository alone.
 3. `docs/SPEC.md` contains binding cross-cutting invariants.
 4. `docs/PROJECT_LOGIC.md` explains the current domain contract and points to
    source symbols.
-5. The KB is the main agent context and continuity layer; it must remain concise,
-   source-backed and dated.
+5. Repository files are the agent context and continuity layer. The original owner’s
+   optional KB must remain concise, source-backed and dated.
 
 If these layers disagree, verify the source and tests first, then repair the docs
-and KB instead of silently choosing an old summary.
+and, if used, the KB instead of silently choosing an old summary.
 
 ## Repository rules
 
@@ -167,11 +166,10 @@ verified in browser at desktop AND 375 px with zero console errors.
 
 ## Locked design decisions (owner rule, 2026-12-15)
 
-The project memory lookup in this section requires the original owner’s private
-access. [CONTEXT.md](CONTEXT.md#external-dependencies) describes repository-local
+[CONTEXT.md](CONTEXT.md#external-dependencies) describes repository-local
 sources for a new owner.
 
 - Do NOT make major layout or design changes unless the user explicitly asked for them in this task. Major = docking or squeezing the page, reserving page space, navigation structure, widget form factor (floating vs docked vs full screen), adding or removing major sections.
 - A bug fix changes only what the bug needs. Do not add new layout behaviour on the side.
-- Anything the user already decided is locked. Read `docs/decisions/ui-locked.md` if it exists, and the project memory, before any UI change. Changing a locked item needs the user's approval first: stop and ask, do not code it.
+- Anything the user already decided is locked. Read `docs/decisions/ui-locked.md` before any UI change. Changing a locked item needs the user's approval first: stop and ask, do not code it.
 - Known locked example: the website chat on desktop is a floating bottom-right window (no side panel, no page squeeze).

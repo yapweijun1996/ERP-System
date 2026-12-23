@@ -67,7 +67,7 @@ A source-complete task is not a deployed release. Record exact revision, compati
 
 - [ ] **S5 — Handover and close the goal.**
 
-  Action: Ship labelled deterministic Demo/replay, operators' runbooks, limitations and customer acceptance. Recompute all goal/registry/checkpoint counts and update docs/KB. Close G12 only when all four criteria and common DoD pass.
+  Action: Ship labelled deterministic Demo/replay, operators' runbooks, limitations and customer acceptance. Recompute all goal/registry/checkpoint counts and update docs; the original owner may also update the KB. Close G12 only when all four criteria and common DoD pass.
 
   Checkpoint exit: The chosen release is operable, traceable, reversible and accepted; known deferred scope remains explicit.
 

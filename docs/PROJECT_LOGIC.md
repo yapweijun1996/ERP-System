@@ -2,7 +2,7 @@
 
 Use [CONTEXT.md](../CONTEXT.md) to choose the relevant section. Source and tests
 are the implementation evidence. See the private KB workflow in
-[AGENTS.md](../AGENTS.md#main-project-knowledge-base) if you have access.
+[AGENTS.md](../AGENTS.md#main-project-knowledge-base), which the original owner may optionally use.
 
 ## Sales order to cash (EPIC-072, 2026-12-10)
 
@@ -955,7 +955,7 @@ locally. Fresh schema/RLS checks prove
 109 migrations, 259 tables, 229 generic policy tables and 10 explicit exemptions,
 including the narrow transaction-local `app.agent_issuer` lookup boundary; the
 disposable PostgreSQL proof used a non-superuser/NOBYPASSRLS API role and does not
-claim production isolation. Domain fixes must update this mirror. Maintainers with private access also update the KB.
+claim production isolation. Domain fixes must update this mirror. The original owner may also update the private KB.
 
 > Main project knowledge base: `KBID: erp-system-project-logic`
 > KB UUID: `ef47bf4b-83e1-42b2-a412-66912d04ea24`
@@ -963,10 +963,10 @@ claim production isolation. Domain fixes must update this mirror. Maintainers wi
 > Scope: Platform bootstrap/provisioning, Module Entitlement, Employee, Leave Application, Staff Calendar and Claim Record behavior
 
 This document is the source-backed project-logic mirror for future agents and
-maintainers. The KB is the primary continuity layer, while the current source and
+maintainers. Repository files are the continuity layer, while the current source and
 tests remain the implementation proof. When behavior changes, update this document
-and the tests in the same task. Maintainers with private access also update the
-relevant KB item.
+and the tests in the same task. The original owner may also update the
+relevant private KB item.
 
 ## Product quality and audit evidence
 
@@ -1763,7 +1763,7 @@ including current 6% exceptions and transitional rules.
   medical-file bytes into Leave/Claim facts unless the dedicated document-storage
   contract explicitly says so.
 - If a UI or KB summary disagrees with `src/` and its tests, verify and update the
-  summary. Do not implement a new rule from a stale KB hit alone.
+  repository summary; the original owner may also update the KB. Do not implement a new rule from a stale KB hit alone.
 
 ## 9. Source and verification index
 

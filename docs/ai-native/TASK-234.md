@@ -538,7 +538,7 @@ all source while the suite runs. Inspect terminal completion and every failure o
 skip; never infer success from an older KB run or an active process. Diagnose a
 failure before changing code, then rerun the affected tests and relevant gates.
 Record exact file/test totals and omitted PostgreSQL/live/production coverage in
-this packet's evidence and the authoritative status/KB. No task criterion closes
+this packet's evidence and the authoritative status; the original owner may also update the KB. No task criterion closes
 merely because a local suite is green.
 
 ### MCP HTTP test-clock repair checkpoint
@@ -569,7 +569,7 @@ Regenerated PDF hashes can change with renderer changes; source digests do not.
 
 Order: verify font/renderer source -> implement bounded wrapping/page continuation
 and embedding -> font stream, text preservation and deterministic rendering tests
--> SG/MY governed pilot, PDF raster/text inspection -> common gates/docs/KB.
+-> SG/MY governed pilot, PDF raster/text inspection -> common gates/docs; the original owner may also update the KB.
 DoD: no font-type warnings on newly rendered pilot artifacts; full long fields and
 Unicode remain readable without column/page overflow. Existing source attachment
 ordering, failure placeholders and tenant/approval contracts remain covered.
@@ -588,7 +588,7 @@ change shared Pack creation policy or fabricate evidence from model prose.
 
 Order: inspection guard tests -> fixture detail calls -> authenticated source
 retrieval/private artifacts -> SG/MY and cancellation integration -> common gates
-and docs/KB. Observable DoD: both sources exist and hash-match before the review
+and docs; the original owner may also update the KB. Observable DoD: both sources exist and hash-match before the review
 callback; rejected evidence cannot reach approval. File retrieval is not proof of
 human viewing, OCR, scanner execution or model image understanding. Real-model and
 operator confirmation/viewing remain separate authorized acceptance gates.

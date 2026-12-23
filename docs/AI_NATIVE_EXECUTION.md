@@ -12,8 +12,8 @@ handoff profile is GPT-5.6 Luna with Max reasoning, selected by the operator.
 ## Start here: one active implementation packet
 
 1. Inspect `git status --short`. Preserve the existing goal/documentation changes.
-2. Read AGENTS.md, GOAL.md and the selected STATUS/ROADMAP sections. Use the
-   private project KB workflow when access is available. Read only the selected packet's source files plus needed callers;
+2. Read AGENTS.md, GOAL.md and the selected STATUS/ROADMAP sections. The original owner may optionally use the
+   private project KB workflow. Read only the selected packet's source files plus needed callers;
    there is no need to load all 12 packets into context.
 3. Recompute progress with the read-only command in GOAL.md. Read the task's current
    dependencies; packet status labels are initial snapshots, not live state.
@@ -25,8 +25,8 @@ handoff profile is GPT-5.6 Luna with Max reasoning, selected by the operator.
 6. Implement, run the targeted check, inspect results and repair relevant failures.
    Check the S box only after its exit is observed; replace its evidence placeholder
    with a link to the dated record. Then proceed to the next S-checkpoint.
-7. After S5, verify all four goal criteria and common DoD. Update GOAL/task/docs/KB
-   and continue to the next eligible task without asking permission for routine work.
+7. After S5, verify all four goal criteria and common DoD. Update GOAL/task/docs; the original owner may also update the KB.
+   Continue to the next eligible task without asking permission for routine work.
 
 If an external requirement is unavailable, record the exact block once and continue
 independent eligible work. Do not skip required evidence or repeatedly retry an
@@ -188,7 +188,7 @@ Do not claim physical-phone acceptance from viewport emulation.
 
 Run `npm run docs:check` and `git diff --check`. Verify root GOAL.md separately,
 because the current checker scans README and docs only. Render Markdown, inspect
-links/tables/checklists, validate IDs/dependencies/counts and read back KB updates.
+links/tables/checklists, validate IDs/dependencies/counts and read back any optional KB updates.
 Do not run full business tests just to validate prose; disclose that runtime
 verification was not performed.
 

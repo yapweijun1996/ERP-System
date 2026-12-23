@@ -124,8 +124,8 @@ checkpoint, source-backed gaps and continuation rules.
 - [docs/ERP_QUALITY_BASELINE.md](docs/ERP_QUALITY_BASELINE.md) supplies cross-cutting
   workflow, UX, accessibility, localization, themes, market, scale and upgrade criteria.
 - [docs/TEST_COVERAGE.md](docs/TEST_COVERAGE.md) and dated evidence records own test
-  results. [docs/PROJECT_LOGIC.md](docs/PROJECT_LOGIC.md) and the
-  `erp-system-project-logic` KB preserve source-backed continuity.
+  results. [docs/PROJECT_LOGIC.md](docs/PROJECT_LOGIC.md) preserves source-backed
+  continuity; the original owner may also use the private KB.
 - This design establishes a delivery baseline, not a deployment authorization,
   provider purchase, compliance certification or runtime-completion claim.
 - New functionality remains Todo until implemented and verified. A task awaiting
@@ -324,10 +324,10 @@ Every workstream requires its four checklist criteria **and** all applicable rul
    where affected. Pass the applicable ERP quality baseline, including accessibility,
    localization, both themes and safe client updates.
 7. Update task acceptance, this checklist, STATUS/TEST_COVERAGE, domain documentation
-   and relevant KB together. Add a dated evidence link immediately below each checked
+   together; the original owner may also update the relevant KB. Add a dated evidence link immediately below each checked
    criterion. Do not check a box merely because code exists or a plan was written.
 8. Documentation-only work requires JSONL/count/dependency validation, local-link and
-   Markdown-render review, `git diff --check`, and KB read-back. It does not certify
+   Markdown-render review and `git diff --check`; read back any optional KB updates. It does not certify
    runtime behavior.
 
 All four goal boxes, the five packet checkpoints and the common DoD must pass

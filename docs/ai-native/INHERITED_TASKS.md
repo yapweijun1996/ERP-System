@@ -129,5 +129,5 @@ The steps below do not add to the 60 AI execution checkpoints.
 - Prove non-superuser PostgreSQL/FORCE-RLS and read-only production session/module/
   banner/return behavior on the chosen release; preserve existing Platform versus
   tenant boundaries and explicit accepted-risk documentation.
-- Synchronize deployed evidence in STATUS, PROJECT_LOGIC and KB. Done requires
+- Synchronize deployed evidence in STATUS and PROJECT_LOGIC; the original owner may also update the KB. Done requires
   all release acceptance, not merely a green historical CI run or current Demo.

@@ -46,7 +46,7 @@ implementation and production release evidence as distinct.
 | Pick or resume work | [TASK.md](TASK.md), then the task ID in [tasks.jsonl](tasks/tasks.jsonl) and its epic heading in [EPICS.md](docs/EPICS.md). |
 | Check whether a capability is real | [FEATURES.md](FEATURES.md), then the feature name or task ID in [STATUS.md](docs/STATUS.md). Start at the top for recent changes. The “Historical status and evidence log” and “Task backlog snapshot” sections record older checkpoints. |
 | Change domain behavior | [SPEC → Hard invariants](docs/SPEC.md#2-hard-invariants-never-violate), [DESIGN → Transaction design](docs/DESIGN.md#4-transaction-design-the-heart-of-the-system) and the feature section in [PROJECT_LOGIC.md](docs/PROJECT_LOGIC.md). Follow source/test references before editing. |
-| Change a screen, mobile layout or copy | [Frontend plan](docs/FRONTEND_PLAN.md), [Web workspace](web/README.md), [I18N](docs/I18N.md) and the locked decisions in [AGENTS.md](AGENTS.md#locked-design-decisions-owner-rule-2026-12-15). |
+| Change a screen, mobile layout or copy | [Frontend plan](docs/FRONTEND_PLAN.md), [Web workspace](web/README.md), [I18N](docs/I18N.md), the locked decisions in [ui-locked.md](docs/decisions/ui-locked.md) and the rules in [AGENTS.md](AGENTS.md#locked-design-decisions-owner-rule-2026-12-15). |
 | Change tenancy, access or provisioning | [Multi-tenancy](docs/MULTI_TENANCY.md), [Role and permission architecture](docs/ROLE_PERMISSION_ARCHITECTURE.md) and `Platform Bootstrap` in [PROJECT_LOGIC.md](docs/PROJECT_LOGIC.md). |
 | Change HR, Leave, Calendar or expense records | Search `Employee logic`, `Leave Application logic`, `Staff Calendar`, `Employee Expense Claim Record logic` or `Company Receipt logic` in [PROJECT_LOGIC.md](docs/PROJECT_LOGIC.md). |
 | Change finance, stock or tax | Search `Sales order to cash`, `Perpetual inventory valuation` or `GST/SST effective-date` in [PROJECT_LOGIC.md](docs/PROJECT_LOGIC.md). See [Localization](docs/LOCALIZATION.md) and [Scalability](docs/SCALABILITY.md#10-checklist-before-any-large-table-feature-ships). |
@@ -67,7 +67,7 @@ implementation and production release evidence as distinct.
 | Hosting, registry and DNS ([Pages workflow](.github/workflows/deploy-pages.yml), [deploy/](deploy/)) | Existing public URLs, build publication and hosted probes need account access. Build locally or publish the static bundle and Compose images under the new owner's accounts, with its own public URL and routing. [Deployment](docs/DEPLOYMENT.md) |
 
 The original project KB ID, KB sync and project-memory lookup in [AGENTS.md](AGENTS.md)
-require private access and are optional for a new owner. Use this folder's source,
+require private access and are optional for the original owner only. Use this folder's source,
 tests, [PROJECT_LOGIC.md](docs/PROJECT_LOGIC.md), checked-in design decisions and
 the current owner's approval for changes to locked design. Historical deployment
 evidence records its original environment. A new release needs evidence from the
