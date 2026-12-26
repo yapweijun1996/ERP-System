@@ -7,6 +7,36 @@ The release records before the Docker section describe dated installations.
 
 For the company-database satellite on Cloud Run, see [Pomelo satellite deployment](POMELO-TENANT-DB.md).
 
+## Static Demo revalidation (TASK-310, 26 December 2026)
+
+This applies to the public static server in `hosting/server.mjs` only.
+Every GET or HEAD for a regular file carries a content-based ETag.
+Reuse a persistent browser profile for repeated checks. For existence
+use HEAD. For changes send the saved tag with If-None-Match. A match
+returns 304 without a body. The normal cache policy, health endpoints
+and file contents are unchanged. Do not apply this to tenant responses.
+
+Run `node --test tests/e2e/hosting.test.mjs` for the seven HTTP controls.
+On loopback with the same built Demo and service worker, four Chrome
+visits alternating 1440 and 375 px transferred 193,484,440 response body
+bytes before and 70,085,697 after. Each repeat transferred 20,708 bytes
+after the change. The ten JS, CSS and PNG responses of at least 100,000
+bytes each went from 5,552,764 combined bytes per repeat to ten 304s.
+The database opened and the browser reported zero errors on every visit.
+These measurements exclude headers and do not establish production savings.
+
+The Pages build does not deploy this server. For Cloud Run follow the
+release checklist, compare the public asset tree with the serving image
+and keep the previous revision available for rollback. Local build sizes
+alone cannot establish identity with deployed assets.
+
+### Prior lessons checked
+
+- Searched: "ERP-System erp.pomelostem.com Cloud Run static demo release 32ce527 Dockerfile macminim6 candidate deployment rollback health release.txt" without project filter. Keep the existing Mac mini image builder and immutable rollback target.
+- Searched: "ERP-System Cloud Run release static demo Mac builder" in the skill registry. No ERP release procedure matched. Use the repository gates.
+
+## Historical records
+
 System Settings layout release — 2026-09-25: revision
 `bc9cf0595dbd6a5580e47bad832f7394bf99eeb3` is live at
 `https://gmb01.xyz/erp/` in Compose project `erp-system-production-fresh`.
