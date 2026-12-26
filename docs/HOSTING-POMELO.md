@@ -32,22 +32,34 @@ describes localhost mock sign-in and the production sign-in gate.
 
 ## Deploy
 
-Run from an authorized workstation with Google Cloud access. Stamp the build
-from a clean checkout so `/release.txt` identifies the source used by Cloud Build.
+Push the candidate to a new `release/erp-static-*` branch. This runs CI
+without publishing Pages. Run the repository gates, including CI on the
+intended source and
+`node --test tests/e2e/hosting.test.mjs`. Use the Mac mini Colima builder
+for linux/amd64. Never submit a source build. Use the existing registry
+and deploy by digest with a zero-traffic candidate and unique tag.
+Keep the existing IAM, runtime configuration and domain unchanged.
 
-```sh
-git rev-parse --short HEAD > hosting/release.txt
-P=pomelo-stem
-gcloud run deploy erp --project "$P" --region asia-southeast1 --source . \
-  --allow-unauthenticated --port 8080 --cpu 1 --memory 512Mi --min-instances 0 --max-instances 3 \
-  --service-account "site-runtime@$P.iam.gserviceaccount.com" \
-  --build-service-account "projects/$P/serviceAccounts/site-builder@$P.iam.gserviceaccount.com" --quiet
-```
+For a server-only rollout, record the immutable source of both layers.
+Use the verified serving image digest as the base, replace only
+`/app/hosting/server.mjs` and `/app/public/release.txt`, and stamp the
+revision that supplied the server. Do not rebuild the Demo bundle for
+this path. Compare all public paths and hashes except the release marker.
+Rehearse the previous image, the replacement and rollback without network
+access. Check fresh and retained browser data, conditional GET and HEAD,
+the root worker, embedding policy, health and the exact release marker.
 
-Map `erp.pomelostem.com` to service `erp` and apply the DNS records returned by
-Cloud Run when configuring the custom domain. After deployment, check
-`/healthz`, `/release.txt`, the root service worker and embedding from Pomelo OS.
+Before promotion, verify that the serving revision still owns 100 percent
+of traffic and the candidate resolves to the tested digest. Promote by
+explicit revision name. Repeat the public checks. If acceptance fails
+while the candidate owns traffic, restore the previous named revision and
+verify its marker and health. Never switch over another release.
 
 The GitHub Pages workflow continues to publish the separate Pages demo.
-The existing `web/Dockerfile` and Compose deployments keep their current build and
-hosting paths.
+The existing `web/Dockerfile` and Compose deployments keep their current
+build and hosting paths.
+
+## Prior lessons checked
+
+- Searched: "ERP-System erp Cloud Run release hosting/server.mjs Mac mini Colima static Demo rollback deployment" without a project filter. Early Demo notes describe local PGlite builds. Verify the current running image and static server against Git instead of assuming it is an API image.
+- Searched: "ERP-System erp Cloud Run release hosting/server.mjs Mac mini Colima static Demo rollback deployment" in the Skill Registry. The platform release procedure reinforces immutable identity, isolated testing and a named rollback. There is no domain migration in this release.

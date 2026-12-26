@@ -1045,7 +1045,7 @@
         &&(!row.customerId||Number(row.customerId)===state.customerId)&&dateValue(row.effectiveFrom)<=state.quoteDate
         &&(!row.effectiveTo||dateValue(row.effectiveTo)>=state.quoteDate));
       priceSelect.innerHTML=`<option value="">${esc(p('noPriceList'))}</option>`+active.map(row=>
-        `<option value="${row.id}">${esc(row.code)} · ${esc(row.name)}</option>`).join('');
+        `<option data-business-text value="${row.id}">${esc(row.code)} · ${esc(row.name)}</option>`).join('');
       priceSelect.value=active.some(row=>Number(row.id)===Number(state.priceListId))?String(state.priceListId):'';
       state.priceListId=Number(priceSelect.value)||null;
     };

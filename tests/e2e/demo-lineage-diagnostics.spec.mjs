@@ -3,6 +3,7 @@ import { spawn } from 'node:child_process';
 import { readFileSync, mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { PGlite } from '@electric-sql/pglite';
+import { tsImport } from 'tsx/esm/api';
 import { chromium, webkit } from 'playwright';
 
 const root=fileURLToPath(new URL('../../',import.meta.url));
@@ -21,23 +22,67 @@ const canonical=readFileSync(root+'web/public/db/erp-system-schema.sql','utf8');
 const latestMigration=JSON.parse(readFileSync(root+'drizzle/meta/_journal.json','utf8')).entries.at(-1);
 const lineage=JSON.parse(readFileSync(root+'src/demo/schemaLineage.generated.ts','utf8').split('export const DEMO_SCHEMA_LINEAGE = ')[1].split(' as const;')[0]);
 const hrIdentity=lineage.identities.find(identity=>identity.version===118);
-// These disposable fixtures start with today's schema. Remove the two tables
-// introduced after Profile119 before reconstructing a retained v118 database.
-const restoreVersion118Sql = `
-  drop table feedback_reference;
-  drop table pomelo_session;
-  delete from "_erp_demo_migration" where version > 118;
-  insert into "_erp_demo_migration" (version) values (118) on conflict (version) do nothing;
-`;
+// Build the fixture from the two canonical contracts, never by inspecting the
+// browser's retained data. Rehearse in memory so an unsupported schema change
+// fails here instead of silently turning the v119 fixture into a mixed version.
+const { readDemoStructuralContract } = await tsImport('../../src/demo/schemaLineage.ts', import.meta.url);
+function restoreProfileSchema(current, profile) {
+  const quote = name => '"' + name.replaceAll('"', '""') + '"';
+  const retained = new Set(profile.tables);
+  const added = current.tables.filter(table => !retained.has(table));
+  const sql = [];
+  const difference = (left, right) => {
+    const other = new Set(right.map(row => JSON.stringify(row)));
+    return left.filter(row => retained.has(row.table) && !other.has(JSON.stringify(row)));
+  };
+  for (const row of difference(current.constraints, profile.constraints)) {
+    if (row.type !== 'n') sql.push(`ALTER TABLE ${quote(row.table)} DROP CONSTRAINT ${quote(row.name)}`);
+  }
+  for (const row of difference(current.indexes, profile.indexes)) sql.push(`DROP INDEX ${quote(row.name)}`);
+  if (added.length) sql.push('DROP TABLE ' + added.map(quote).join(', '));
+  for (const row of difference(current.columns, profile.columns)) {
+    const original = profile.columns.find(col => col.table === row.table && col.name === row.name);
+    const column = quote(row.name);
+    sql.push(`ALTER TABLE ${quote(row.table)} ` + (original
+      ? `ALTER COLUMN ${column} ${original.nullable ? 'DROP' : 'SET'} NOT NULL`
+      : `DROP COLUMN ${column}`));
+  }
+  for (const row of difference(profile.constraints, current.constraints)) {
+    if (row.type !== 'n') sql.push(`ALTER TABLE ${quote(row.table)} ADD CONSTRAINT ${quote(row.name)} ${row.definition}`);
+  }
+  for (const row of difference(profile.indexes, current.indexes)) sql.push(row.definition);
+  return sql.join(';\n') + ';';
+}
+let restoreVersion118Sql;
 const prior=new PGlite();
 let priorChecks=[];
 try{
-  await prior.exec(canonical.slice(0,canonical.indexOf('-- 0118_classy_ronan')));
+  const hrStart = canonical.indexOf('-- 0118_classy_ronan');
+  const afterProfile = canonical.indexOf('-- 0120_pomelo_session');
+  assert(hrStart > 0 && afterProfile > hrStart);
+  await prior.exec(canonical.slice(0, hrStart));
   priorChecks=(await prior.query(`select relation.relname as table_name,constraint_row.conname as name,pg_get_constraintdef(constraint_row.oid) as definition from pg_constraint constraint_row join pg_class relation on relation.oid=constraint_row.conrelid where constraint_row.conname in ('ck_role_resource_scope_value','ck_user_company_role_scope_value','ck_user_permission_override_scope','ck_user_permission_override_target_type') order by constraint_row.conname`)).rows;
+  await prior.exec(canonical.slice(hrStart, afterProfile));
+  const profile = await readDemoStructuralContract(prior);
+  await prior.exec(canonical.slice(afterProfile));
+  const restore = restoreProfileSchema(await readDemoStructuralContract(prior), profile);
+  await prior.exec(restore);
+  assert.deepEqual(await readDemoStructuralContract(prior), profile);
+  restoreVersion118Sql = `${restore}
+    delete from "_erp_demo_migration" where version > 118;
+    insert into "_erp_demo_migration" (version) values (118) on conflict (version) do nothing;`;
 }finally{await prior.close();}
 assert.equal(priorChecks.length,4);
 mkdirSync(root+'output',{recursive:true});
-async function ready(target=page){await target.waitForFunction(()=>window.ErpSystemData?.databaseReady===true,null,{timeout:180000});}
+async function ready(target = page) {
+  await target.waitForFunction(() => window.ErpSystemData?.databaseReady === true
+    || window.__ERP_DEMO_PROGRESS__?.phase === 'failed', null, { timeout: 180000 });
+  const status = await target.evaluate(() => ({
+    ready: window.ErpSystemData?.databaseReady,
+    failure: window.__ERP_DEMO_FAILURE__,
+  }));
+  assert.equal(status.ready, true, JSON.stringify(status.failure));
+}
 async function preservation(target=page){return target.evaluate(async()=>({
   company:(await ErpSystemData.db.query("select company_fn,name from company order by company_fn")).rows,
   staff:(await ErpSystemData.db.query('select id,employee_no,full_name,department,job_title from employee order by id')).rows,

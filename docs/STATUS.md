@@ -5,6 +5,14 @@ for backlog navigation. The December implementation notes below are the newest
 entries. Search by feature or task ID. Older counts, commands and release
 observations apply to their recorded revisions.
 
+TASK-310 and TASK-311 (2026-12-26) add content validators to the public
+static Demo. Release verification includes conditional GET and HEAD,
+the three inventory list layout declarations, dynamic price-list labels
+and schema-derived upgrade fixtures. The startup test waits for the UI
+ready event after the database opens. For the static service follow
+[Hosting ERP on Pomelo Cloud Run](HOSTING-POMELO.md). A build or a
+Pages publication alone does not establish the serving revision.
+
 TASK-309 (2026-12-11) funds the two Acme Demo companies through the shared
 opening-balance posting path. Posted sample payroll credited cash account
 1000 before either company had opening funding. For the default Home reporting

@@ -143,6 +143,10 @@ try {
   await slow.locator('#wizMaster').fill('Retained typed organization');
   const retainedLanguage = await slow.locator('#wizTopLang').inputValue();
   await ready(slow);
+  // The adapter exposes the DB before it finishes loading widget access.
+  // The final progress event synchronously refreshes the wizard buttons.
+  await slow.waitForFunction(() => window.__ERP_DEMO_PROGRESS__?.phase === 'ready',
+    null, { timeout: 30000 });
   assert.equal(await slow.locator('#wizMaster').inputValue(), 'Retained typed organization');
   assert.equal(await slow.locator('#wizardShowcase').isEnabled(), true);
   assert.equal(await slow.locator('#wizNext').isEnabled(), true);

@@ -5,6 +5,8 @@ on:
   push:
     branches:
       - main
+      # Verify the exact static server candidate before main publishes Pages.
+      - 'release/erp-static-*'
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
@@ -150,6 +152,9 @@ jobs:
 
       - name: Lint (src/, web/src/, web/public/assets/, scripts/)
         run: npm run lint
+
+      - name: Verify static Demo response validators
+        run: node --test tests/e2e/hosting.test.mjs
 
       - name: Check Markdown documentation links
         run: npm run docs:check
