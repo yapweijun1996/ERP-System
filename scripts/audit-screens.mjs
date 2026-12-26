@@ -2313,6 +2313,24 @@ async function auditRoutes(browser, viewport) {
       }
     }
 
+    // Demo submits feedback from the account menu. Direct access to the
+    // legacy API-only Product Cases queue must show a denial, never its shell.
+    const demoCases = route === 'product-cases' && await page.evaluate(() => window.erpDataMode?.() === 'demo');
+    if (demoCases) {
+      const denied = await page.evaluate(() => {
+        const root = document.querySelector('#viewRoot');
+        const panel = root.querySelector('[data-access-denied="403"]');
+        const feedback = document.querySelector('[data-acct="feedback"]');
+        return CURRENT_ROUTE === 'product-cases'
+          && !routeAllowed('product-cases') && !routeShownInCommands('product-cases')
+          && panel?.getClientRects().length > 0 && panel.innerText.includes('403')
+          && panel.innerText.includes('No records were loaded')
+          && !root.querySelector('.sales-subnav,[data-row],[data-case-id],[data-case-command],[id^="productCase"]')
+          && feedback && !feedback.hidden && !feedback.disabled;
+      });
+      if (!denied) rendered.layoutIssues.push('Demo must deny the legacy Product Cases queue and offer account feedback');
+    }
+
     results.push({
       route,
       viewport: viewport.label,
@@ -2329,7 +2347,7 @@ async function auditRoutes(browser, viewport) {
       enabledPreviewWrites: meta && meta.maturity === 'preview' ? rendered.enabledPreviewWrites : [],
       layoutIssues: rendered.layoutIssues,
       layoutProfile: rendered.layoutProfile,
-      missingModuleShell: !['dashboard','settings'].includes(route) && !rendered.moduleShell,
+      missingModuleShell: !demoCases && !['dashboard','settings'].includes(route) && !rendered.moduleShell,
     });
 
     events.length = 0; // fully consumed this route's window; reset for the next
