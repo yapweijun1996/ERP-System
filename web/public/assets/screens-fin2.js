@@ -804,6 +804,8 @@ SCREENS['pnl'] = async function(root){
 
 /* ---------------- AR AGING (report) ---------------- */
 SCREENS['ar-aging'] = async function(root){
+  const sequence=SCREEN_RENDER_SEQUENCE;
+  const active=()=>root.isConnected&&CURRENT_ROUTE==='ar-aging'&&sequence===SCREEN_RENDER_SEQUENCE;
   const adapter=window.ErpSystemData&&window.ErpSystemData.financeReports;
   let options=null,report=null,error=null,loading=true,requestSeq=0;
   let customerId='',cursorStack=[null],pageIndex=0;
@@ -920,13 +922,13 @@ SCREENS['ar-aging'] = async function(root){
         cursor:cursorStack[pageIndex]||undefined,
         limit:50,
       });
-      if(seq!==requestSeq||!root.isConnected||CURRENT_ROUTE!=='ar-aging') return;
+      if(seq!==requestSeq||!active()) return;
       report=response;error=null;
     }catch(caught){
-      if(seq!==requestSeq||!root.isConnected||CURRENT_ROUTE!=='ar-aging') return;
+      if(seq!==requestSeq||!active()) return;
       error=caught;
     }finally{
-      if(seq===requestSeq&&root.isConnected&&CURRENT_ROUTE==='ar-aging'){loading=false;render();}
+      if(seq===requestSeq&&active()){loading=false;render();}
     }
   }
   if(!adapter){
@@ -934,9 +936,11 @@ SCREENS['ar-aging'] = async function(root){
   }
   try{
     const response=await adapter.arAgingOptions();
+    if(!active()) return;
     options=response.data;
     await loadReport({reset:true});
   }catch(caught){
+    if(!active()) return;
     error=caught;loading=false;render();
   }
 };

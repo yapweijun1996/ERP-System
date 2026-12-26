@@ -1792,10 +1792,22 @@ async function auditRoutes(browser, viewport) {
       if (await arAgingCard.count() !== 1) {
         rendered.layoutIssues.push('Dashboard AR aging card is missing or does not target ar-aging');
       } else {
+        // Exercise an immediate return while the report is still resolving.
         await arAgingCard.click();
         await page.waitForFunction(() => CURRENT_ROUTE === 'ar-aging',null,{timeout:5000}).catch(()=>{});
         if (await page.evaluate(() => CURRENT_ROUTE) !== 'ar-aging') {
           rendered.layoutIssues.push('Dashboard AR aging card did not navigate to ar-aging');
+        }
+        await page.evaluate(() => navigate('dashboard'));
+        await page.waitForSelector('[data-home-panel][data-state=ready]',{timeout:5000});
+
+        // navigate() changes CURRENT_ROUTE before the asynchronous report has mounted.
+        await arAgingCard.click();
+        // Require the settled report before returning to the dashboard.
+        const report = page.locator('#viewRoot [data-layout="report-list-v1"][data-list-route="ar-aging"]');
+        await report.locator('[data-list-toolbar-action="0"]:enabled').waitFor({state:'visible',timeout:RECOVERY_TIMEOUT_MS});
+        if (await page.evaluate(() => CURRENT_ROUTE) !== 'ar-aging' || await report.locator('[data-report-error]').count()) {
+          rendered.layoutIssues.push('Dashboard AR aging card did not open the AR aging report');
         }
         await page.evaluate(() => navigate('dashboard'));
         await page.waitForSelector('[data-home-panel][data-state=ready]',{timeout:5000});

@@ -5,6 +5,11 @@ for backlog navigation. The December implementation notes below are the newest
 entries. Search by feature or task ID. Older counts, commands and release
 observations apply to their recorded revisions.
 
+TASK-312 (2026-12-26) keeps a late AR Aging response from replacing
+the dashboard after the user returns. The screen audit exercises both
+immediate return and a fully loaded report. This client fix is separate
+from the server-only Cloud Run rollout, which retains the old client.
+
 TASK-310 and TASK-311 (2026-12-26) add content validators to the public
 static Demo. Release verification includes conditional GET and HEAD,
 the three inventory list layout declarations, dynamic price-list labels
