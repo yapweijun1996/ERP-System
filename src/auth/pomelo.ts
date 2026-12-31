@@ -1,4 +1,11 @@
 import { createHash } from 'node:crypto';
+import type { Scope } from '../data/repo';
+
+/** Stable placement identity shared by SSO bootstrap and the offline export checks. */
+export function pomeloCompanyScope(companyId: string): Scope {
+  const companyDigest = createHash('sha256').update(companyId).digest('hex').slice(0, 26).toUpperCase();
+  return { masterFn: `M-P${companyDigest}`, companyFn: `C-P${companyDigest}` };
+}
 
 export interface PomeloIdentity {
   sub: string;

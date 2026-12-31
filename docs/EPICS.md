@@ -2790,6 +2790,7 @@ ERP implements Pomelo App Contract v1 as app `erp`. See the
 | TASK-263 → TASK-266 | Done | Cloud Run image, root PWA hosting and local smoke checks |
 | TASK-267 | Done | Pomelo tenant database boundary: TK-1432 placement, schema `erp` per group database, migrations/RLS, Pomelo session exchange, Cloud Run API image |
 | TASK-314 | Done | Provision and switch ERP companies inside a Pomelo group |
+| TASK-315 | Done | Export a single group's ERP schema and verify a disposable PG16 restore |
 
 The standalone sign-in gate remains closed pending TK-1225.
 TASK-267 adds Pomelo authentication, TK-1432 placement, schema-isolated company

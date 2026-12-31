@@ -7,7 +7,7 @@ import { workspaceUpdating } from '../../data/tenantPlacement';
 import { appendAudit } from '../../api/audit';
 import { roleTemplate } from '../../auth/accessCatalog';
 import { bumpAuthorizationVersionWithin } from '../../auth/authorizationVersion';
-import { PomeloAuthError, pomeloRoleTemplate, type PomeloIdentity } from '../../auth/pomelo';
+import { PomeloAuthError, pomeloCompanyScope, pomeloRoleTemplate, type PomeloIdentity } from '../../auth/pomelo';
 import { hasPermission, PERMISSIONS } from '../../auth/permissions';
 import { activeRoleAssignmentCondition } from '../../auth/roleAssignmentState';
 import { hashSecret, type SessionData } from '../../auth/session';
@@ -38,10 +38,7 @@ export async function getPomeloUser(db: DB, scope: Scope, userId: number): Promi
   return user ? { ...user, accountState: 'active', passwordChangeRequired: false } : null;
 }
 
-export function pomeloCompanyScope(companyId: string): Scope {
-  const companyDigest = hashSecret(companyId).slice(0, 26).toUpperCase();
-  return { masterFn: `M-P${companyDigest}`, companyFn: `C-P${companyDigest}` };
-}
+export { pomeloCompanyScope } from '../../auth/pomelo';
 
 function pomeloSubjectKey(subject: string): string {
   return `${SUBJECT_PREFIX}${hashSecret(subject)}`;

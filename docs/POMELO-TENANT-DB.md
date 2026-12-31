@@ -35,7 +35,7 @@ existing single-database configuration.
    current ERP account and membership. A database-name change requires a new
    sign-in. An embed on `https://os.pomelostem.com` is same-site with ERP.
 5. Use `POST /api/auth/logout` with the existing CSRF header. This removes the
-   platform session and clears ERP cookies even while the company DB is
+   platform session and clears ERP cookies even while the group DB is
    disabled, read-only or offline. This leaves the host's Pomelo session intact.
 
 The satellite exposes the Pomelo human session flow. Legacy password and
@@ -129,18 +129,18 @@ and budget its upstream connections across database/user pairs. Set idle and
 connection limits for the aggregate Pomelo workload.
 
 Run [the role template](../deploy/pomelo/roles.sql) as the provisioning owner
-inside each ERP-enabled company database. It grants `erp_app` CONNECT and
+inside each ERP-enabled group database. It grants `erp_app` CONNECT and
 `erp` USAGE/CREATE, sets its database-local role default search path and
 revokes public-schema access. `erp_app` owns objects it migrates inside `erp`.
 The template removes default PUBLIC database connect/temp grants in that
-company DB. Provision explicit access for the other Pomelo app roles and give
+group DB. Provision explicit access for the other Pomelo app roles and give
 each app access only to its own schema. RLS is forced on ERP business tables.
 
 PostgreSQL roles are cluster-wide and PUBLIC grants include every role.
 Remove PUBLIC CONNECT and any ERP role grants from the platform, maintenance
 and ERP-disabled databases under the control plane's database ACL policy.
 Retain the intended Pomelo/admin grants and verify denied connections as
-`erp_app`. The shared ERP role connects to ERP-enabled company databases,
+`erp_app`. The shared ERP role connects to ERP-enabled group databases,
 so the server session and placement resolver enforce company routing.
 Give the separate platform runtime credential CONNECT and SELECT, INSERT,
 UPDATE and DELETE on `public.pomelo_session` after platform migration.
@@ -182,12 +182,85 @@ Keep its database and credential separate from the placed `erp_app` login.
   `npm run tenant:provision -- --company <slug>` or the bulk CLI. Production
   startup and both CLIs reject admin provisioning in production.
 
+## Reviewed group export
+
+Use [the operator CLI](../scripts/tenant-export.ts) for a handoff of **one
+group's entire ERP schema**. The separate platform session index, other app
+schemas, cluster credentials, ownership and ACLs are outside the handoff.
+The archive and CSVs contain sensitive business records, authentication hashes,
+encrypted fields, document content and audit history. Use an isolated operator
+host, private encrypted storage and an approved recipient. Never put this output
+in source control, CI artifacts or an application download directory.
+
+1. Review the requested Pomelo group ID, placement database, intended recipient
+   and local destination against the operator ticket. Confirm that the source
+   schema and its stored functions are trusted before running the restore.
+   Schedule around migrations and file purges. Allow space for the dump, an
+   expanded test cluster, the CSVs (binary fields expand to hex) and any files.
+2. Run as a non-root OS user with PostgreSQL 16 tools on PATH or set
+   `ERP_EXPORT_PG_BIN` to their absolute bin directory. Set `TMPDIR` to a short
+   private path with space for the rehearsal. The machine must support local
+   Unix sockets. Use the production placement resolver with
+   `ERP_TENANT_PLACEMENT=pomelo`, `POMELO_INTERNAL_URL` and
+   `POMELO_PLACEMENT_SECRET`. Use the same private connection and TLS controls
+   as for backups. The resolver must point to the PostgreSQL database supporting
+   the shared snapshot. Allow two source connections.
+3. Inject `ERP_EXPORT_USER` and `ERP_EXPORT_PASSWORD` through the operator
+   secret store. Use a dedicated short-lived backup role with CONNECT on the
+   reviewed database, USAGE on `erp`, read access to all its tables and
+   sequences and authority to read through forced RLS. Restrict grants to the
+   reviewed database. Keep the application role unchanged. The CLI refuses
+   partial RLS reads. The platform `DATABASE_URL` is never a fallback.
+4. If filesystem storage is enabled, mount the corresponding store read-only
+   and set `DOCUMENT_STORAGE_FS_ROOT`. The command reports this setting even
+   for an empty store. Every referenced file is checked against the generated
+   tenant locator, byte length and SHA-256 and copied under `documents/`.
+   Missing storage, invalid paths, symlinks and content mismatches fail the
+   handoff. Database-backed `document_blob` bytes are always included and
+   checked against the restored version metadata.
+5. Set the non-secret shell variables below to the reviewed values. Choose a
+   **new absolute directory** outside the repository under a trusted parent.
+
+```sh
+npm run tenant:export -- --group "$GROUP_ID" --database "$PLACED_DB" \
+  --output "$HANDOFF_DIR" --reviewed
+```
+
+The CLI verifies the placement, `system_state.pomelo_company`, single matching
+Master, deterministic main company and all tenant-keyed rows. A read-only
+repeatable-read transaction counts every ordinary `erp` table and exports its
+snapshot to `pg_dump`. The command takes no restore destination. It starts a
+fresh, socket-only PG16 cluster and restores `erp.dump` with `pg_restore`.
+It compares the full table list and counts, then uses client-side COPY to
+write `csv/<table>.csv` with UTF-8 headers, UTC timestamps and PostgreSQL
+hex bytea. COPY row counts are also checked. Import CSV columns as text in
+spreadsheet software to avoid interpreting business text as formulas.
+The rehearsal stops and removes only its own disposable cluster.
+
+Distribute only after a zero exit. Compare the independently recorded digest
+of `SHA256SUMS` through a trusted channel and verify the files after transfer.
+
+```sh
+(cd "$HANDOFF_DIR" && shasum -a 256 -c SHA256SUMS)
+```
+
+`manifest.json` identifies the Master, source database, snapshot time, tool
+evidence, per-table source/restore/CSV counts and file hashes. Failed output
+is private and incomplete. Investigate, retain it under the operator's data
+handling policy and retry in a new directory. The export performs no source
+deletion, migration, ERP sign-in or cleanup. A count rehearsal does not exercise
+application sign-in or restore deployment secrets. Reapply the reviewed role
+and ACL configuration, restore any `documents/` tree to its dedicated root,
+arrange separate custody for encryption keys and follow the recovery checks
+below before serving a recovered database.
+
 ## Local verification
 
 Run `npm run test:pomelo:postgres` as a non-root user with PostgreSQL 16
-binaries under `/usr/lib/postgresql/16/bin`. It starts a disposable loopback
+binaries under `/usr/lib/postgresql/16/bin` or set `ERP_TEST_PG_BIN`. It starts a disposable loopback
 cluster on an available port and exercises the mocked Pomelo endpoints, the
-real role template, migrations, two-group and intra-group company isolation, and read-only placement.
+real role template, migrations, two-group and intra-group company isolation, read-only placement and the
+export rehearsal using synthetic documents in both storage providers.
 For desktop and 375 px Chromium verification, build the API bundle with
 `npm --prefix web run build -- --base=/` and run
 `ERP_TEST_POMELO_WEB=1 npm run test:pomelo:postgres`.

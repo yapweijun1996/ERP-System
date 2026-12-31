@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process';
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { createServer, type AddressInfo, type Server } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -18,6 +18,7 @@ import { PomeloTenantPlacementResolver, type TenantPlacementState } from '../dat
 import { TenantPoolManager } from '../data/tenantPool';
 import { createPlacedDb } from '../data/placedDb';
 import { schema } from '../data/db';
+import { createDocumentStorageRegistry, createManagedDocument } from '../modules/documents/storage';
 import { createApp } from './app';
 import { createPomeloSatellite } from './pomeloSatellite';
 
@@ -558,6 +559,102 @@ describe.skipIf(process.env.ERP_TEST_TENANT_POSTGRES !== '1')('Pomelo HTTP and d
     const migrated = await exec('npm', ['run', 'tenant:migrate-all'], { env });
     expect(migrated.stdout).toContain('Current: "local_cli"');
   }, 60_000);
+
+  it('exports one reviewed group with both document stores and proves the restore and CSV counts', async () => {
+    const owner = await signIn('alpha');
+    const { masterFn, activeCompanyFn: companyFn, userId } = await owner.json();
+    const scope = { masterFn, companyFn };
+    const child = await fetch(base + COMPANIES, {
+      method: 'POST',
+      headers: { ...authHeaders(owner), 'Content-Type': 'application/json', 'Idempotency-Key': 'export-test-company' },
+      body: JSON.stringify({ name: 'Export fixture', country: 'SG' }),
+    });
+    expect(child.status).toBe(200);
+    const childScope = { masterFn, companyFn: (await child.json()).data.companyFn };
+    const db = createPlacedDb(pools, await resolver.resolveTenantPlacement(COMPANY_A), scope);
+    const root = await mkdtemp(join(pgDir!, 'store-'));
+    const registry = createDocumentStorageRegistry({ DOCUMENT_STORAGE_FS_ROOT: root });
+    const content = Buffer.from('Synthetic, "document"\nsecond line');
+    for (const backend of ['database', 'filesystem'] as const) {
+      await createManagedDocument(db, backend === 'database' ? scope : childScope, { userId }, {
+        documentKey: 'test-export-' + backend, purpose: 'other', ownerUserId: userId,
+        originalFileName: 'sample,"test".txt', mimeType: 'text/plain', content,
+        retentionUntil: new Date('2040-01-01'), storageBackend: backend,
+      }, registry);
+    }
+    await writeFile(join(root, 'unrelated.txt'), 'unrelated');
+    const env = {
+      ...process.env, ERP_TENANT_PLACEMENT: 'pomelo', POMELO_INTERNAL_URL: issuer,
+      POMELO_PLACEMENT_SECRET: credentials.placement, ERP_EXPORT_USER: 'postgres',
+      ERP_EXPORT_PASSWORD: credentials.postgres, ERP_EXPORT_PG_BIN: PG_BIN,
+      DOCUMENT_STORAGE_FS_ROOT: root, PGDATABASE: 'platform', PGHOSTADDR: '127.0.0.2',
+    };
+    const output = join(pgDir!, 'handoff');
+    const run = (group = COMPANY_A, database = 't_alpha', reviewed = true, options = env) =>
+      exec('npm', ['run', 'tenant:export', '--', '--group', group, '--database', database,
+        '--output', output, ...(reviewed ? ['--reviewed'] : [])], { env: options });
+    await expect(run(COMPANY_A, 't_alpha', false)).rejects.toMatchObject({ stderr: expect.stringContaining('Usage:') });
+    await expect(run(COMPANY_B)).rejects.toMatchObject({ stderr: expect.stringContaining('does not match') });
+    await expect(run(COMPANY_A, 't_alpha', true, {
+      ...env, ERP_EXPORT_USER: 'erp_app', ERP_EXPORT_PASSWORD: credentials.tenant,
+    })).rejects.toMatchObject({ stderr: expect.stringContaining('RLS') });
+    expect(existsSync(output)).toBe(false);
+
+    const before = await db.execute(sql`select count(*) from document_version`);
+    const result = await run();
+    expect(result.stdout).toContain('Filesystem document storage configured');
+    expect(result.stdout + result.stderr).not.toContain(credentials.postgres);
+    expect((await stat(output)).mode & 0o077).toBe(0);
+    const manifestText = await readFile(join(output, 'manifest.json'), 'utf8');
+    expect(manifestText).not.toContain(root);
+    expect(manifestText).not.toContain(credentials.postgres);
+    const sums = await readFile(join(output, 'SHA256SUMS'), 'utf8');
+    expect(sums).toContain(createHash('sha256').update(manifestText).digest('hex') + '  manifest.json');
+    const manifest = JSON.parse(manifestText);
+    expect(manifest).toMatchObject({
+      masterFn, schema: 'erp', database: 't_alpha', restore: { countsMatch: true, version: /^16\./ },
+      documents: { filesystemConfigured: true, files: [{ bytes: content.length }] },
+    });
+    expect(manifest.tables.length).toBeGreaterThan(200);
+    expect(manifest.tables).toEqual(expect.arrayContaining([
+      expect.objectContaining({ name: 'master', rows: 1 }),
+      expect.objectContaining({ name: 'document_blob', rows: 1 }),
+      expect.objectContaining({ name: 'document_file_location', rows: 1 }),
+      expect.objectContaining({ name: '__drizzle_migrations' }),
+    ]));
+    expect(await readdir(join(output, 'csv'))).toHaveLength(manifest.tables.length);
+    for (const table of manifest.tables) {
+      expect(table.csvRows).toBe(table.rows);
+      expect(table.restoredRows).toBe(table.rows);
+      expect(table.file).toBe('csv/' + table.name + '.csv');
+      expect(table.bytes).toBeGreaterThan(0);
+    }
+    for (const item of [manifest.dump, ...manifest.tables, ...manifest.documents.files]) {
+      expect(createHash('sha256').update(await readFile(join(output, item.file))).digest('hex')).toBe(item.sha256);
+      expect(sums).toContain(item.sha256 + '  ' + item.file + '\n');
+    }
+    expect(await readFile(join(output, manifest.documents.files[0].file))).toEqual(content);
+    expect(await readFile(join(output, 'csv/document_blob.csv'), 'utf8')).toContain(content.toString('hex'));
+    const companiesCsv = await readFile(join(output, 'csv/company.csv'), 'utf8');
+    expect(companiesCsv).toContain(COMPANY_A);
+    expect(companiesCsv).toContain('Export fixture');
+    expect(companiesCsv).not.toContain(COMPANY_B);
+    const archive = await exec(join(PG_BIN, 'pg_restore'), ['--list', join(output, 'erp.dump')]);
+    expect(archive.stdout).toContain('TABLE DATA erp document_blob');
+    expect(archive.stdout).not.toContain('canary');
+    expect((await db.execute(sql`select count(*) from document_version`)).rows).toEqual(before.rows);
+    await expect(run()).rejects.toMatchObject({ stderr: expect.stringContaining('EEXIST') });
+    expect(await readFile(join(output, 'manifest.json'), 'utf8')).toBe(manifestText);
+
+    // Corrupt only the second disposable fixture. Even a correct placement
+    // must be refused if the physical schema contains multiple groups.
+    await signIn('beta');
+    const mixed = admin('t_beta');
+    try {
+      await mixed.query(`insert into erp.master (master_fn, login_code, name) values ('M-TEST', 'TEST', 'Test fixture')`);
+      await expect(run(COMPANY_B, 't_beta')).rejects.toMatchObject({ stderr: expect.stringContaining('one matching ERP Master') });
+    } finally { await mixed.end(); }
+  }, 120_000);
 
   it.runIf(process.env.ERP_TEST_POMELO_WEB === '1')('serves the SPA and sends feedback on desktop and mobile', async () => {
     expect((await fetch(base + '/health')).status).toBe(200);

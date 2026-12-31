@@ -120,6 +120,11 @@ and 375 px. See [Pass 10 screenshots](screenshots/pass10/finance-pnl-1440.jpg).
 
 ## Pomelo satellite (EPIC-070)
 
+TASK-315 adds a [reviewed operator export](POMELO-TENANT-DB.md#reviewed-group-export)
+with schema dump, per-table CSVs, verified documents, checksums and a disposable
+PostgreSQL 16 restore. Verification covers synthetic data and mocked placement.
+No customer database or production restore was used.
+
 TASK-314 adds owner provisioning and switching from Settings within one
 Pomelo group database. Platform access remains blocked in satellite mode.
 

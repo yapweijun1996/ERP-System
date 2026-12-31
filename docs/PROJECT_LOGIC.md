@@ -20,6 +20,16 @@ databases do not share a distributed transaction. See the
 [group workflow](POMELO-TENANT-DB.md#group-companies) and
 `src/api/pomeloPostgres.integration.test.ts`.
 
+## Group data handoff (EPIC-070, TASK-315)
+
+`src/data/tenantExport.ts` resolves one reviewed group, checks the binding
+and every tenant-keyed table under a read-only PostgreSQL snapshot, and passes
+the same snapshot to an ERP-only custom dump. The disposable PG16 restore
+supplies the CSVs and document checks. Matching source, restore and COPY
+counts are required for the manifest. The [operator procedure](POMELO-TENANT-DB.md#reviewed-group-export)
+covers filesystem content, key custody and boundaries. The integration
+fixture in `src/api/pomeloPostgres.integration.test.ts` uses two databases.
+
 ## Sales order to cash (EPIC-072, 2026-12-10)
 
 - `src/modules/sales/quotation.ts` creates complete quote snapshots, checks the

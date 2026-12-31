@@ -5,7 +5,7 @@ two keys (`master_fn`, `company_fn`); users are the third level.
 
 ```
 master_fn          group / holding / franchise master   (top tenant)
-   └── company_fn   legal entity — ONE per country (SG entity, MY entity, …)
+   └── company_fn   legal entity in one country (SG or MY)
           └── user_id   a person who logs in
 ```
 
@@ -27,7 +27,8 @@ deliberately rather than inventing a new one.
 
 ## 2. What "company" means here
 
-A **company (`company_fn`) is a legal entity in one country.** A group operating in both
+A **company (`company_fn`) is a legal entity in one country.** Multiple companies
+under the same Master can share a country. A group operating in both
 Singapore and Malaysia has (at least) two companies under one master:
 
 ```
