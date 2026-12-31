@@ -50,3 +50,19 @@ export async function touchPomeloSession(db: DB, record: typeof pomeloSession.$i
     lt(pomeloSession.idleExpiresAt, new Date(next)),
   ));
 }
+
+/** Compare-and-set in the platform transaction. The caller must verify live
+ * tenant membership and commit its tenant audit before releasing this lock. */
+export async function setPomeloSessionCompanyWithin(
+  tx: DB, sessionId: string, current: SessionData, targetCompanyFn: string,
+) {
+  const now = new Date();
+  const [updated] = await tx.update(pomeloSession).set({ activeCompanyFn: targetCompanyFn }).where(and(
+    eq(pomeloSession.tokenHash, hashSecret(sessionId)),
+    eq(pomeloSession.masterFn, current.masterFn),
+    eq(pomeloSession.userId, current.userId),
+    eq(pomeloSession.activeCompanyFn, current.activeCompanyFn),
+    gt(pomeloSession.expiresAt, now), gt(pomeloSession.idleExpiresAt, now),
+  )).returning({ tenantKey: pomeloSession.tenantKey });
+  return updated;
+}

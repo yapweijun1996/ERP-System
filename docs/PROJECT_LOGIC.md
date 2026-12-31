@@ -4,6 +4,22 @@ Use [CONTEXT.md](../CONTEXT.md) to choose the relevant section. Source and tests
 are the implementation evidence. See the private KB workflow in
 [AGENTS.md](../AGENTS.md#main-project-knowledge-base), which the original owner may optionally use.
 
+## Pomelo group companies (EPIC-070, TASK-314)
+
+In satellite mode, `pomeloCompanyScope` derives the single Master and main
+Company from the verified placement key. In `src/modules/setup/pomeloProvisioning.ts`,
+`createPomeloCompanyWithin` shares `insertOwnedCompanyWithin` and
+`initializeCompanyOperationsWithin` with standalone provisioning. It reuses
+the SSO users and records the new owner grants. The provisioning lock also
+serializes owner promotions and revocations. `pomeloGroupAccess` checks the
+workspace binding and live system assignments before each business request.
+`src/api/pomeloSatellite.ts` scopes session and dashboard choices to those
+assignments. Switching conditionally updates the platform session, with a
+tenant audit committed before the platform transaction can commit. The two
+databases do not share a distributed transaction. See the
+[group workflow](POMELO-TENANT-DB.md#group-companies) and
+`src/api/pomeloPostgres.integration.test.ts`.
+
 ## Sales order to cash (EPIC-072, 2026-12-10)
 
 - `src/modules/sales/quotation.ts` creates complete quote snapshots, checks the

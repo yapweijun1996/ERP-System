@@ -289,6 +289,7 @@ export function createAuthRouter(db: DB, options: AuthRouterOptions): Router {
       allowStaleAuthorization: true,
     });
     if (!session) return;
+    const group = context(res).pomeloGroup;
     const [capabilities, modules, onboarding, companyAssignments, employeeLink] = await Promise.all([
       effectiveCapabilities(db, session),
       listCompanyModules(db, session.masterFn, session.activeCompanyFn),
@@ -299,7 +300,7 @@ export function createAuthRouter(db: DB, options: AuthRouterOptions): Router {
         eq(companyOnboarding.masterFn, session.masterFn),
         eq(companyOnboarding.companyFn, session.activeCompanyFn),
       )).limit(1),
-      db.select({ companyFn: userCompany.companyFn }).from(userCompany)
+      group ? group.companyFns.map(companyFn => ({ companyFn })) : db.select({ companyFn: userCompany.companyFn }).from(userCompany)
         .innerJoin(company, eq(company.companyFn, userCompany.companyFn))
         .where(and(
           eq(userCompany.userId, session.userId),
@@ -317,6 +318,7 @@ export function createAuthRouter(db: DB, options: AuthRouterOptions): Router {
     ]);
     res.json({
       ...session,
+      ...(group ? { pomeloGroupOwner: group.owner } : {}),
       ...(employeeLink ? { employeeLinked: employeeLink.length === 1 } : {}),
       ...(context(res).platformTenantAccess ? {
         actingPrincipal: context(res).platformTenantAccess!.actingPrincipal,

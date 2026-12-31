@@ -1,4 +1,4 @@
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, ne, sql } from 'drizzle-orm';
 import type { DB } from '../../data/db';
 import type { Scope } from '../../data/repo';
 import { setTenantContext } from '../../data/tenantTransaction';
@@ -8,10 +8,11 @@ import { appendAudit } from '../../api/audit';
 import { roleTemplate } from '../../auth/accessCatalog';
 import { bumpAuthorizationVersionWithin } from '../../auth/authorizationVersion';
 import { PomeloAuthError, pomeloRoleTemplate, type PomeloIdentity } from '../../auth/pomelo';
+import { hasPermission, PERMISSIONS } from '../../auth/permissions';
 import { activeRoleAssignmentCondition } from '../../auth/roleAssignmentState';
 import { hashSecret, type SessionData } from '../../auth/session';
 import { ensureEmployeeRoleWithin } from '../hr/employeeAccount';
-import { initializeCompanyOperationsWithin, insertCompanyWithin, insertMasterWithin, insertProvisionedCompanyRole } from './platformProvisioning';
+import { initializeCompanyOperationsWithin, insertCompanyWithin, insertOwnedCompanyWithin, insertMasterWithin, insertProvisionedCompanyRole } from './platformProvisioning';
 
 const WORKSPACE_KEY = 'pomelo_company';
 const SUBJECT_PREFIX = 'pomelo_subject:';
@@ -51,7 +52,11 @@ export async function hasBoundPomeloSubject(db: DB, scope: Scope, userId: number
     .where(eq(systemState.key, WORKSPACE_KEY)).limit(1);
   if (typeof binding?.value !== 'string') return false;
   const boundScope = pomeloCompanyScope(binding.value);
-  if (boundScope.masterFn !== scope.masterFn || boundScope.companyFn !== scope.companyFn) return false;
+  if (boundScope.masterFn !== scope.masterFn) return false;
+  if (scope.companyFn !== boundScope.companyFn) {
+    const access = await pomeloGroupAccess(db, binding.value, scope, userId);
+    if (!access) return false;
+  }
   const [subject] = await db.select({ key: systemState.key }).from(systemState).where(and(
     sql`starts_with(${systemState.key}, ${SUBJECT_PREFIX})`,
     sql`${systemState.value} = ${JSON.stringify(userId)}::jsonb`,
@@ -62,10 +67,122 @@ export async function hasBoundPomeloSubject(db: DB, scope: Scope, userId: number
 export async function getBoundPomeloUser(db: DB, scope: Scope, identity: PomeloIdentity) {
   const [binding] = await db.select({ value: systemState.value }).from(systemState)
     .where(eq(systemState.key, WORKSPACE_KEY)).limit(1);
-  if (binding?.value !== identity.company_id) return null;
+  if (binding?.value !== identity.company_id || pomeloCompanyScope(identity.company_id).masterFn !== scope.masterFn) return null;
   const [subject] = await db.select({ value: systemState.value }).from(systemState)
     .where(eq(systemState.key, pomeloSubjectKey(identity.sub))).limit(1);
   return typeof subject?.value === 'number' ? getPomeloUser(db, scope, subject.value) : null;
+}
+
+function managedRole(masterFn: string) {
+  return and(
+    eq(role.masterFn, masterFn), eq(role.companyFn, userCompanyRole.companyFn),
+    eq(userCompanyRole.managedBySystem, true), eq(userCompanyRole.assignmentSource, 'system'),
+    eq(userCompanyRole.assignmentReason, ASSIGNMENT_REASON), activeRoleAssignmentCondition(),
+  );
+}
+
+// The SSO grant in the main company is the group authority. A local admin,
+// another company's Owner role or a leftover membership is insufficient.
+export async function pomeloGroupAccess(db: DB, tenantKey: string, scope: Scope, userId: number) {
+  const main = pomeloCompanyScope(tenantKey);
+  if (scope.masterFn !== main.masterFn) return null;
+  const grants = await db.select({
+    companyFn: company.companyFn, template: role.sourceTemplateKey,
+  }).from(userCompanyRole)
+    .innerJoin(role, eq(role.roleId, userCompanyRole.roleId))
+    .innerJoin(company, eq(company.companyFn, userCompanyRole.companyFn))
+    .innerJoin(systemState, eq(systemState.key, WORKSPACE_KEY))
+    .where(and(
+      eq(company.masterFn, main.masterFn), eq(userCompanyRole.userId, userId),
+      sql`${systemState.value} = ${JSON.stringify(tenantKey)}::jsonb`, managedRole(main.masterFn),
+    ));
+  const primary = grants.find(row => row.companyFn === main.companyFn);
+  if (!primary) return null;
+  const owner = primary.template === 'company_owner';
+  const companyFns = owner
+    ? grants.filter(row => row.template === 'company_owner').map(row => row.companyFn)
+    : [main.companyFn];
+  return companyFns.includes(scope.companyFn) ? { owner, companyFns, main } : null;
+}
+
+async function assignPomeloRole(tx: DB, companyFn: string, userId: number, roleId: number) {
+  await tx.insert(userCompany).values({ userId, companyFn, roleId }).onConflictDoUpdate({
+    target: [userCompany.userId, userCompany.companyFn], set: { roleId, updatedAt: new Date() },
+  });
+  await tx.insert(userCompanyRole).values({
+    userId, companyFn, roleId, managedBySystem: true, assignmentSource: 'system', assignmentReason: ASSIGNMENT_REASON,
+  });
+}
+
+async function lockProvisioning(tx: DB) {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('erp:pomelo-provisioning', 0))`);
+}
+
+export async function createPomeloCompanyWithin(
+  tx: DB, session: SessionData, main: Scope,
+  input: { name: string; country: 'SG' | 'MY'; language: string }, requestId: string,
+) {
+  await lockProvisioning(tx);
+  const { masterFn, userId } = session;
+  const active = { masterFn, companyFn: session.activeCompanyFn };
+  const owners = await tx.selectDistinct({ userId: userCompanyRole.userId }).from(userCompanyRole)
+    .innerJoin(role, eq(role.roleId, userCompanyRole.roleId))
+    .innerJoin(appUser, eq(appUser.userId, userCompanyRole.userId))
+    .where(and(
+      eq(appUser.masterFn, masterFn), managedRole(masterFn),
+      eq(userCompanyRole.companyFn, main.companyFn), eq(role.sourceTemplateKey, 'company_owner'),
+    ));
+  if (main.masterFn !== masterFn || !owners.some(owner => owner.userId === userId)
+    || !await hasPermission(tx, session, PERMISSIONS.settingsManage)
+    || !await hasPermission(tx, session, PERMISSIONS.companySwitch)) {
+    throw new PomeloAuthError(403, 'permission_denied', 'Group owner access is required.');
+  }
+  const { companyFn, ownerRoleId } = await insertOwnedCompanyWithin(tx, {
+    masterFn, name: input.name, country: input.country, language: input.language,
+  });
+  for (const owner of owners) await assignPomeloRole(tx, companyFn, owner.userId, ownerRoleId);
+  await initializeCompanyOperationsWithin(tx, { masterFn, companyFn, country: input.country }, userId);
+  const result = { companyFn, name: input.name, country: input.country };
+  await appendAudit(tx, {
+    masterFn, companyFn, actorUserId: userId, requestId, entity: 'company', entityId: companyFn,
+    action: 'pomelo_company_provisioned', after: { ...result, ownerUserIds: owners.map(owner => owner.userId) },
+  });
+  // The caller completes the idempotency claim under the originating company.
+  await setTenantContext(tx, active);
+  return result;
+}
+
+// Only run on an SSO role transition. Preserve membership and assignment
+// history, but retire all inherited owner grants when the main grant changes.
+async function syncGroupOwnership(tx: DB, main: Scope, userId: number, owner: boolean, requestId: string) {
+  const children = await tx.select({ companyFn: company.companyFn }).from(company)
+    .where(and(eq(company.masterFn, main.masterFn), ne(company.companyFn, main.companyFn)));
+  for (const { companyFn } of children) {
+    const scope = { masterFn: main.masterFn, companyFn };
+    await setTenantContext(tx, scope);
+    const current = await tx.select({ id: userCompanyRole.assignmentId }).from(userCompanyRole)
+      .innerJoin(role, eq(role.roleId, userCompanyRole.roleId))
+      .where(and(managedRole(main.masterFn), eq(userCompanyRole.userId, userId),
+        eq(userCompanyRole.companyFn, companyFn), eq(role.sourceTemplateKey, 'company_owner')));
+    if (owner === Boolean(current.length)) continue;
+    if (owner) {
+      await assignPomeloRole(tx, companyFn, userId, await resolveRole(tx, scope, userId, 'company_owner'));
+    } else {
+      for (const { id } of current) await revokePomeloRole(tx, id);
+    }
+    await bumpAuthorizationVersionWithin(tx, scope);
+    await appendAudit(tx, {
+      ...scope, actorUserId: userId, requestId, entity: 'app_user', entityId: userId,
+      action: owner ? 'pomelo_owner_granted' : 'pomelo_owner_revoked',
+    });
+  }
+  await setTenantContext(tx, main);
+}
+
+async function revokePomeloRole(tx: DB, assignmentId: number) {
+  await tx.update(userCompanyRole).set({
+    revokedAt: new Date(), updatedAt: new Date(), revocationReason: 'Pomelo role changed',
+  }).where(eq(userCompanyRole.assignmentId, assignmentId));
 }
 
 export async function provisionPomeloIdentityWithin(
@@ -78,7 +195,7 @@ export async function provisionPomeloIdentityWithin(
   const scope = pomeloCompanyScope(identity.company_id);
   const subjectDigest = hashSecret(identity.sub);
   const identityKey = pomeloSubjectKey(identity.sub);
-  if (!readOnly) await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('erp:pomelo-provisioning', 0))`);
+  if (!readOnly) await lockProvisioning(tx);
   await setTenantContext(tx, scope);
 
   const [binding] = await tx.select({ value: systemState.value }).from(systemState)
@@ -120,25 +237,16 @@ export async function provisionPomeloIdentityWithin(
   }).from(userCompanyRole).innerJoin(role, eq(role.roleId, userCompanyRole.roleId))
     .where(and(
       eq(userCompanyRole.userId, userId), eq(userCompanyRole.companyFn, scope.companyFn),
-      eq(role.masterFn, scope.masterFn), eq(role.companyFn, scope.companyFn),
-      eq(userCompanyRole.managedBySystem, true), eq(userCompanyRole.assignmentSource, 'system'),
-      eq(userCompanyRole.assignmentReason, ASSIGNMENT_REASON), activeRoleAssignmentCondition(),
+      managedRole(scope.masterFn),
     ));
   if (assignments.length !== 1 || assignments[0].template !== templateKey) {
     if (readOnly) throw workspaceUpdating();
     const roleId = await resolveRole(tx, scope, userId, templateKey);
-    await tx.insert(userCompany).values({ userId, companyFn: scope.companyFn, roleId }).onConflictDoUpdate({
-      target: [userCompany.userId, userCompany.companyFn], set: { roleId, updatedAt: new Date() },
-    });
-    for (const assignment of assignments) {
-      await tx.update(userCompanyRole).set({
-        revokedAt: new Date(), updatedAt: new Date(), revocationReason: 'Pomelo role changed',
-      }).where(eq(userCompanyRole.assignmentId, assignment.id));
+    for (const assignment of assignments) await revokePomeloRole(tx, assignment.id);
+    await assignPomeloRole(tx, scope.companyFn, userId, roleId);
+    if (templateKey === 'company_owner' || assignments.some(row => row.template === 'company_owner')) {
+      await syncGroupOwnership(tx, scope, userId, templateKey === 'company_owner', requestId);
     }
-    await tx.insert(userCompanyRole).values({
-      userId, companyFn: scope.companyFn, roleId,
-      managedBySystem: true, assignmentSource: 'system', assignmentReason: ASSIGNMENT_REASON,
-    });
     await bumpAuthorizationVersionWithin(tx, scope);
     await appendAudit(tx, {
       ...scope, actorUserId: userId, requestId, entity: 'app_user', entityId: userId,

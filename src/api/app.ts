@@ -159,7 +159,7 @@ export function createApp(platformDb: DB, options: AppOptions = {}): Express {
       res.setHeader('Cache-Control', 'no-store');
       res.json({ authMode: 'pomelo', sessionCookiePresent: Boolean(parseCookies(req.headers.cookie)[SESSION_COOKIE]) });
     });
-    app.use('/api', options.pomelo.router, options.pomelo.gate);
+    app.use('/api', options.pomelo.router, options.pomelo.gate, options.pomelo.companies);
     app.use('/api/feedback', options.pomelo.feedback);
   }
 
@@ -356,8 +356,9 @@ export function createApp(platformDb: DB, options: AppOptions = {}): Express {
       masterFn: session.masterFn,
       companyFn: session.activeCompanyFn,
     };
+    const allowed = context(res).pomeloGroup?.companyFns;
     if (req.query.view === 'shell') {
-      const companies = await withTenantTransaction(db, scope, tx => listCompanies(tx, scope.masterFn));
+      const companies = await withTenantTransaction(db, scope, tx => listCompanies(tx, scope.masterFn, allowed));
       const homeWidgets = await listHomeWidgetAccess(db, session);
       res.setHeader('Cache-Control', 'no-store');
       res.json({ scope, companies, homeWidgets });
@@ -372,7 +373,7 @@ export function createApp(platformDb: DB, options: AppOptions = {}): Express {
         finance: financeRead && await isModuleEnabled(tx, scope.masterFn, scope.companyFn, 'finance'),
         inventory: inventoryRead && await isModuleEnabled(tx, scope.masterFn, scope.companyFn, 'inventory'),
       };
-      return buildDashboard(tx, scope.masterFn, scope.companyFn, access);
+      return buildDashboard(tx, scope.masterFn, scope.companyFn, access, new Date(), allowed);
     }));
   });
 

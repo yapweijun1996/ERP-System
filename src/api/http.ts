@@ -13,6 +13,7 @@ export interface RequestContext {
   requestId: string;
   sessionId?: string;
   session?: SessionData;
+  pomeloGroup?: { owner: boolean; companyFns: string[]; main: { masterFn: string; companyFn: string } };
   /** Set by the app middleware only when a valid platform session is actively
    * simulating an exact target tenant user. */
   platformSimulation?: PlatformSimulationData;

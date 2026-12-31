@@ -280,6 +280,15 @@ SCREENS['settings'] = async function(root, params){
       "adapterMissing": "Đặt lại bản demo không có sẵn.",
       "paletteApplied": "bảng màu được áp dụng"
     },};
+  const group=i18nLegacy({
+    en:{add:'Add sub-company',name:'Company name',country:'Country',created:'Company added. Choose it in the company switcher.'},
+    ms:{add:'Tambah anak syarikat',name:'Nama syarikat',country:'Negara',created:'Syarikat ditambah. Pilih dalam menu syarikat.'},
+    zh:{add:'添加子公司',name:'公司名称',country:'国家',created:'已添加公司。可在公司切换菜单中选择。'},
+    ja:{add:'子会社を追加',name:'会社名',country:'国',created:'会社を追加しました。会社切り替えメニューから選択できます。'},
+    vi:{add:'Thêm công ty con',name:'Tên công ty',country:'Quốc gia',created:'Đã thêm công ty. Hãy chọn công ty trong menu chuyển đổi.'},
+  });
+  const maySwitch=apiMode&&rawSession.pomeloGroupOwner&&rawSession.capabilities?.permissions?.includes('session.switch_company');
+  const mayCreate=maySwitch&&rawSession.capabilities.permissions.includes('settings.manage');
   const copy=i18nLegacy(COPY);
   const s=key=>copy[key]||COPY.en[key]||key;
   const row=(title,desc,control,top=false,extraClass='')=>`<div class="set-row${top?' top':''}${extraClass?' '+extraClass:''}">
@@ -381,7 +390,10 @@ SCREENS['settings'] = async function(root, params){
     ${row(s('signedInAs'),s('sessionDesc'),`<span>${esc(userEmail)}</span>`,true)}
     ${row(s('mode'),'',cap(modeLabel,apiMode?'ok':'accent'))}
     ${row(s('scope'),'',`<span>${esc(scopeLabel)}</span>`)}
-    ${row(s('company'),s('companyDesc'),`<span>${esc(companyName)}</span>`)}
+    ${row(s('company'),s('companyDesc'),maySwitch
+      ?btn(companyName,{icon:'chevD',attrs:'data-group-switch aria-haspopup="menu" aria-expanded="false"'})
+        +(mayCreate?btn(group.add,{icon:'plus',attrs:'data-group-add'}):'')
+      :`<span>${esc(companyName)}</span>`)}
     <div class="set-row"><div class="grow"></div>
       ${btn(s('signOut'),{icon:'signout',cls:'soft',attrs:'data-act="signout"'})}
     </div>`);
@@ -427,6 +439,51 @@ SCREENS['settings'] = async function(root, params){
       ${btn(s('reset'),{icon:'refresh',cls:'soft',attrs:'data-act="reset-device"'})}
     </div>
   </section></div>`;
+
+  root.querySelector('[data-group-switch]')?.addEventListener('click',event=>{
+    event.stopPropagation();
+    togglePop('companyMenu',event.currentTarget);
+    const menu=document.getElementById('companyMenu');
+    menu.style.top=Math.max(8,Math.min(parseFloat(menu.style.top),innerHeight-menu.offsetHeight-8))+'px';
+  });
+  root.querySelector('[data-group-add]')?.addEventListener('click',()=>{
+    appModal({
+      icon:'plus',title:group.add,width:440,
+      body:`<form id="group-company" class="set-grid">
+        <label class="fld"><span>${esc(group.name)}</span><input name="name" maxlength="160" required></label>
+        <label class="fld"><span>${esc(group.country)}</span><select name="country">
+          <option value="SG">SG · SGD</option><option value="MY">MY · MYR</option>
+        </select></label>
+        <div role="alert" hidden></div>
+      </form>`,
+      actions:btn(group.add,{cls:'primary',attrs:'form="group-company" type="submit"'}),
+    });
+    const form=document.getElementById('group-company');
+    form.elements.country.value=currentCompany?.country||'SG';
+    const submit=document.querySelector('[form="group-company"]');
+    let key=controlPlaneKey('group-company');
+    form.addEventListener('input',()=>{ key=controlPlaneKey('group-company'); });
+    form.addEventListener('submit',async event=>{
+      event.preventDefault();
+      if(submit.disabled) return;
+      const error=form.querySelector('[role="alert"]');
+      error.hidden=true;
+      submit.disabled=true;
+      try{
+        await adapter.create('settings/companies',{
+          name:form.elements.name.value.trim(),country:form.elements.country.value,language:lang,
+        },key);
+        await adapter.refresh();
+        wireCompanyMenu();
+        if(form.isConnected) closeModal();
+        toast(group.created,'ok');
+      }catch(failure){
+        error.textContent=failure.message;
+        error.hidden=false;
+        submit.disabled=false;
+      }
+    });
+  });
 
   const feedbackList=root.querySelector('[data-feedback-list]');
   if(feedbackList) mountMyFeedback(feedbackList);

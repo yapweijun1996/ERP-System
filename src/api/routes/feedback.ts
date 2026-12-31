@@ -69,7 +69,7 @@ export function createFeedbackRouter(db: DB, { verifier, client }: FeedbackRoute
     try {
       const token = req.get('X-Pomelo-Token') ?? '';
       const identity = await verifier.verify(token);
-      if (pomeloCompanyScope(identity.company_id).companyFn !== scope.companyFn
+      if (pomeloCompanyScope(identity.company_id).masterFn !== scope.masterFn
         || (await getBoundPomeloUser(db, scope, identity))?.userId !== session.userId) mismatch();
       const report = parseTicketReport(req.body, token);
       sendSubmission(res, await submitFeedback(db, scope, { source: 'human', submitter: String(session.userId) },

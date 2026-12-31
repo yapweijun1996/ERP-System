@@ -268,16 +268,7 @@ export async function createCompanyWithin(
     if (duplicateMasterUsername) throw new PlatformAccessError(409, 'username_exists', 'A user with this Master Admin username already exists.');
   }
 
-  const companyFn = `C-${country}-${randomUUID().replaceAll('-', '').slice(0, 12).toUpperCase()}`;
-  // The generated Company key is not available to the route before this
-  // command starts. Establish it immediately so the first tenant-protected
-  // write (role_resource_scope) cannot rely on a superuser or BYPASSRLS.
-  await setTenantContext(exec, { masterFn, companyFn });
-  await insertCompanyWithin(exec, { masterFn, companyFn, name, country, language });
-  const ownerRoleId = await insertProvisionedCompanyRole(
-    exec, masterFn, companyFn, 'Company Owner', COMPANY_OWNER_ROLE_TEMPLATE_KEY,
-    COMPANY_OWNER_PERMISSION_KEYS, ['*'],
-  );
+  const { companyFn, ownerRoleId } = await insertOwnedCompanyWithin(exec, { masterFn, name, country, language });
   const masterRoleId = await insertProvisionedCompanyRole(
     exec, masterFn, companyFn, 'Master Admin', MASTER_ADMIN_ROLE_TEMPLATE_KEY,
     MASTER_ADMIN_PERMISSION_KEYS, ['admin/*', 'settings/*'],
@@ -312,6 +303,23 @@ export async function createCompanyWithin(
     companyOwner: { userId: ownerUserId, username: owner.username, email: owner.email },
     masterAdmin: { userId: masterAdminUserId },
   };
+}
+
+/** Shared company foundation. The caller authorizes the parent and supplies
+ * either the standalone accounts or the existing Pomelo SSO identities. */
+export async function insertOwnedCompanyWithin(exec: DB, input: Omit<Parameters<typeof insertCompanyWithin>[1], 'companyFn'>) {
+  const { masterFn, name, country, language } = input;
+  const companyFn = `C-${country}-${randomUUID().replaceAll('-', '').slice(0, 12).toUpperCase()}`;
+  // The generated Company key is not available to the route before this
+  // command starts. Establish it immediately so the first tenant-protected
+  // write (role_resource_scope) cannot rely on a superuser or BYPASSRLS.
+  await setTenantContext(exec, { masterFn, companyFn });
+  await insertCompanyWithin(exec, { masterFn, companyFn, name, country, language });
+  const ownerRoleId = await insertProvisionedCompanyRole(
+    exec, masterFn, companyFn, 'Company Owner', COMPANY_OWNER_ROLE_TEMPLATE_KEY,
+    COMPANY_OWNER_PERMISSION_KEYS, ['*'],
+  );
+  return { companyFn, ownerRoleId };
 }
 
 export async function insertCompanyWithin(exec: DB, input: {

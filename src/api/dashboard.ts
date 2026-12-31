@@ -100,13 +100,13 @@ async function stockAlerts(db: DB, masterFn: string, companyFn: string, threshol
 }
 
 export async function buildDashboard(
-  db: DB, masterFn: string, companyFn: string, access: DashboardAccess, asOf = new Date(),
+  db: DB, masterFn: string, companyFn: string, access: DashboardAccess, asOf = new Date(), allowedCompanyFns?: string[],
 ) {
   // `/api/dashboard` runs inside withTenantTransaction(). On PostgreSQL that
   // transaction is backed by one pg Client, so its queries must be awaited in
   // order rather than dispatched through Promise.all(). node-postgres currently
   // queues the concurrent calls but warns that this will be rejected in pg@9.
-  const companies = await listCompanies(db, masterFn);
+  const companies = await listCompanies(db, masterFn, allowedCompanyFns);
   const timeZone = companies.find((item) => item.companyFn === companyFn)?.timeZone ?? 'UTC';
   const productCount = access.inventory ? await countProducts(db, masterFn, companyFn) : null;
   const orders = access.sales ? await openOrders(db, masterFn, companyFn) : null;

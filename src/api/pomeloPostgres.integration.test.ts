@@ -26,6 +26,8 @@ const PG_BIN = process.env.ERP_TEST_PG_BIN ?? '/usr/lib/postgresql/16/bin';
 const COMPANY_A = 'company-alpha';
 const COMPANY_B = 'company-beta';
 const PATH = '/api/hr/organization/business_unit';
+const COMPANIES = '/api/settings/companies';
+const SWITCH = '/api/auth/session/actions/switch-company';
 const FEEDBACK = '/api/feedback';
 const AGENT_FEEDBACK = '/api/agent/feedback';
 const credentials = {
@@ -243,9 +245,9 @@ describe.skipIf(process.env.ERP_TEST_TENANT_POSTGRES !== '1')('Pomelo HTTP and d
     const readB = await fetch(base + PATH, { headers: bHeaders });
     expect(readB.status).toBe(200);
     expect((await readB.json()).data).toEqual([]);
-    expect((await fetch(base + '/api/auth/session/actions/switch-company', {
-      method: 'POST', headers: aHeaders, body: JSON.stringify({ companyFn: bUser.activeCompanyFn }),
-    })).status).toBe(404);
+    expect((await fetch(base + SWITCH, {
+      method: 'POST', headers: { ...aHeaders, 'Content-Type': 'application/json' }, body: JSON.stringify({ companyFn: bUser.activeCompanyFn }),
+    })).status).toBe(403);
     const withAnotherBearer = await fetch(base + PATH, { headers: { ...aHeaders, Authorization: 'Bearer beta' } });
     expect((await withAnotherBearer.json()).data).toEqual([expect.objectContaining({ code: 'ALPHA' })]);
     expect((await fetch(base + '/api/auth/login', { method: 'POST' })).status).toBe(404);
@@ -300,6 +302,90 @@ describe.skipIf(process.env.ERP_TEST_TENANT_POSTGRES !== '1')('Pomelo HTTP and d
     expect(staffUser.userId).not.toBe(managerUser.userId);
     expect((await fetch(base + PATH, { headers: authHeaders(manager) })).status).toBe(403);
   });
+
+  it('creates and switches companies only inside the owner’s bound group', async () => {
+    roles.set('second', 'owner');
+    roles.set('admin', 'manager');
+    const owner = await signIn('alpha');
+    const main = await owner.json();
+    const ownerHeaders = authHeaders(owner);
+    const second = authHeaders(await signIn('second'));
+    const adminHeaders = authHeaders(await signIn('admin'));
+    const other = authHeaders(await signIn('beta'));
+    const post = (path: string, body: unknown, headers = ownerHeaders, key = 'group-company-create') =>
+      fetch(base + path, {
+        method: 'POST', headers: { ...headers, 'Content-Type': 'application/json', 'Idempotency-Key': key },
+        body: JSON.stringify(body),
+      });
+    const session = async (headers = ownerHeaders) => (await fetch(base + '/api/auth/session', { headers })).json();
+    const input = { name: 'Test subsidiary', country: 'MY' };
+    expect((await post('/api/platform/companies', input)).status).toBe(404);
+    expect((await post(COMPANIES, input, { ...ownerHeaders, 'X-CSRF-Token': '' })).status).toBe(403);
+    expect((await post(COMPANIES, { ...input, masterFn: main.masterFn })).status).toBe(400);
+    expect((await post(COMPANIES, { ...input, companyFn: main.activeCompanyFn })).status).toBe(400);
+    expect((await post(COMPANIES, { ...input, country: 'XX' })).status).toBe(400);
+    expect((await post(COMPANIES, input, ownerHeaders, '')).status).toBe(428);
+    expect((await post(COMPANIES, input, adminHeaders)).status).toBe(403);
+    expect((await post(COMPANIES, input, authHeaders(await signIn('staff')))).status).toBe(403);
+    const created = await post(COMPANIES, input);
+    const body = await created.json();
+    expect(created.status, JSON.stringify(body)).toBe(200);
+    const { companyFn } = body.data;
+    expect(companyFn).toMatch(/^C-MY-/);
+    const replay = await post(COMPANIES, input);
+    expect(replay.headers.get('Idempotency-Replayed')).toBe('true');
+    expect(await replay.json()).toEqual(body);
+    expect((await post(COMPANIES, { ...input, name: 'Changed' })).status).toBe(409);
+    expect((await session()).companyFns.sort()).toEqual([main.activeCompanyFn, companyFn].sort());
+    expect((await session(adminHeaders)).companyFns).toEqual([main.activeCompanyFn]);
+    const shell = await (await fetch(base + '/api/dashboard?view=shell', { headers: adminHeaders })).json();
+    expect(shell.companies).toHaveLength(1);
+    expect((await post(SWITCH, { companyFn }, adminHeaders)).status).toBe(403);
+    expect((await post(SWITCH, { companyFn }, other)).status).toBe(403);
+    expect((await post(SWITCH, { companyFn, masterFn: main.masterFn })).status).toBe(400);
+    expect((await post(SWITCH, { companyFn }, { ...ownerHeaders, 'X-CSRF-Token': '' })).status).toBe(403);
+    expect((await post(SWITCH, { companyFn })).status).toBe(200);
+    expect(await session()).toMatchObject({
+      activeCompanyFn: companyFn, masterFn: main.masterFn, userId: main.userId,
+      capabilities: { isCompanyOwner: true }, onboarding: { status: 'live' },
+    });
+    expect((await post(COMPANIES, input, { ...ownerHeaders, 'X-ERP-Expected-Company': main.activeCompanyFn })).status).toBe(409);
+    expect((await (await fetch(base + PATH, { headers: ownerHeaders })).json()).data).toEqual([]);
+    expect((await writeUnit(ownerHeaders, 'CHILD')).status).toBe(201);
+    expect((await post(SWITCH, { companyFn: main.activeCompanyFn })).status).toBe(200);
+    expect((await (await fetch(base + PATH, { headers: ownerHeaders })).json()).data).toEqual([expect.objectContaining({ code: 'ALPHA' })]);
+    expect((await post(SWITCH, { companyFn }, second)).status).toBe(200);
+    roles.set('second', 'manager');
+    now += 60_000;
+    const demoted = await signIn('second');
+    expect((await session(authHeaders(demoted))).companyFns).toEqual([main.activeCompanyFn]);
+    expect((await fetch(base + PATH, { headers: second })).status).toBe(401);
+    roles.set('late', 'owner');
+    const late = await signIn('late');
+    const lateUser = await late.json();
+    const lateHeaders = authHeaders(late);
+    expect((await post(SWITCH, { companyFn }, lateHeaders)).status).toBe(200);
+    const db = admin('t_alpha');
+    try {
+      const deny = (permission: string) => db.query(`insert into erp.user_permission_override
+        (master_fn, company_fn, user_id, permission_key, effect, reason, assigned_by_user_id)
+        values ($1, $2, $3, $4, 'deny', 'Permission test', $5)`,
+      [main.masterFn, companyFn, lateUser.userId, permission, main.userId]);
+      await deny('settings.manage');
+      expect((await post(COMPANIES, input, lateHeaders)).status).toBe(403);
+      await deny('session.switch_company');
+      expect((await post(SWITCH, { companyFn: main.activeCompanyFn }, lateHeaders)).status).toBe(403);
+      expect((await session(lateHeaders)).activeCompanyFn).toBe(companyFn);
+      const audit = await db.query(`select action from erp.audit_log where company_fn=$1 and master_fn=$2
+        and actor_user_id=$3 and action in ('pomelo_company_provisioned','switch_company') order by id`,
+      [companyFn, main.masterFn, main.userId]);
+      expect(audit.rows).toEqual([{ action: 'pomelo_company_provisioned' }, { action: 'switch_company' }]);
+      for (const table of ['company_module', 'tax_rule', 'account']) {
+        const result = await db.query(`select 1 from erp.${table} where company_fn=$1 and master_fn=$2 limit 1`, [companyFn, main.masterFn]);
+        expect(result.rowCount).toBe(1);
+      }
+    } finally { await db.end(); }
+  }, 60_000);
 
   it('routes human feedback once with verified identity, scopes and tenant isolation', async () => {
     const [alpha, beta, staff, manager] = await Promise.all(['alpha', 'beta', 'staff', 'manager'].map(signIn));
@@ -432,6 +518,10 @@ describe.skipIf(process.env.ERP_TEST_TENANT_POSTGRES !== '1')('Pomelo HTTP and d
       states.set(COMPANY_A, 'read_only');
       now += 60_000;
       expect((await fetch(base + PATH, { headers })).status).toBe(200);
+      for (const path of [COMPANIES, SWITCH]) {
+        const blocked = await fetch(base + path, { method: 'POST', headers });
+        expect((await blocked.json()).error.code).toBe('workspace_read_only');
+      }
       const refused = await writeUnit(headers, 'READONLY');
       expect(refused.status).toBe(403);
       expect((await refused.json()).error.code).toBe('workspace_read_only');
@@ -526,6 +616,19 @@ describe.skipIf(process.env.ERP_TEST_TENANT_POSTGRES !== '1')('Pomelo HTTP and d
         const reference = page.locator('#set-feedback .feedback-refs li').filter({ hasText: subject });
         await reference.getByRole('link', { name: ticketNumber }).waitFor();
         expect(await reference.innerText()).toContain('Open');
+        const childName = 'Test unit ' + width;
+        await page.locator('[data-group-add]').click();
+        const add = page.getByRole('dialog', { name: 'Add sub-company' });
+        await add.getByLabel('Company name').fill(childName);
+        await add.getByLabel('Country').selectOption('MY');
+        expect(await add.evaluate(dialog => dialog.scrollWidth - dialog.clientWidth)).toBeLessThanOrEqual(1);
+        await add.getByRole('button', { name: 'Add sub-company' }).click();
+        await add.waitFor({ state: 'hidden' });
+        await page.locator(width === 375 ? '[data-group-switch]' : '#ctxCompany').click();
+        await page.locator('#companyMenu [data-co]').filter({ hasText: childName }).click();
+        await page.locator('#ctxCompany').filter({ hasText: childName }).waitFor({ state: 'attached' });
+        await page.locator('#app[aria-hidden="false"]').waitFor();
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
         await page.locator('#avatarBtn').click();
         await page.locator('#acctMenu [data-acct="signout"]').click();
         await page.getByRole('button', { name: 'Continue with Pomelo' }).waitFor();

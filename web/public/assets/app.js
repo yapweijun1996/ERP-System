@@ -2512,7 +2512,8 @@ function wireCompanyMenu(){
     if(window.ErpWebMcp&&typeof window.ErpWebMcp.invalidate==='function'){
       window.ErpWebMcp.invalidate('company-change');
     }
-    window.ErpSystemDemo.switchCompany(fn).then(async()=>{
+    window.ErpSystemDemo.switchCompany(fn).then(async result=>{
+      if(result?.reloadWorkspace){ window.location.reload(); return; }
       await loadModuleControl();
       await loadNotifications();
       await refreshApprovalBadges();

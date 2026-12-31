@@ -1,8 +1,11 @@
 # Pomelo satellite deployment
 
 The ERP satellite deployment is designed for a Pomelo-hosted origin. Pomelo owns database
-placement. A company has one PostgreSQL database named `t_<company short code>`
-for all its Pomelo apps. ERP owns the `erp` schema in that database. The
+placement. A verified Pomelo
+`company_id` identifies one group (ERP Master). Its PostgreSQL database
+`t_<company short code>` contains the group's Pomelo apps. Only that group
+may use the database. The main ERP Company and all sub-companies share its
+`erp` schema, each with a distinct `company_fn` under the same `master_fn`. The
 `DATABASE_URL` database is separate and holds the ERP platform session index.
 The satellite uses the existing canonical ERP schema, commands, company scoping
 and production RLS. Installations with `ERP_AUTH_MODE` unset continue using the
@@ -36,12 +39,37 @@ existing single-database configuration.
    disabled, read-only or offline. This leaves the host's Pomelo session intact.
 
 The satellite exposes the Pomelo human session flow. Legacy password and
-Platform tenant tooling, cross-company switching, and the independent Agent/MCP
+Platform tenant tooling and the independent Agent/MCP
 authentication routes belong to the standalone deployment. The canonical company
 module defaults still apply. Configure `ERP_POMELO_DEFAULT_COUNTRY=SG` or `MY`
 before first sign-in to select the existing country, currency and accounting
 defaults. The default is SG. TK-1432 and `/me` supply no country or HR/payroll
 facts. Review company localization before posting.
+
+## Group companies
+
+In Settings → Current session, choose **Add sub-company** beside Active company.
+Enter a legal name and select SG or MY. Choose the company in the existing
+top-bar switcher or use the Active company button in Settings on a phone.
+Creation keeps the current company selected. Signing in again starts in the
+main company.
+
+- `POST /api/settings/companies` accepts only `name`, `country` and optional
+  `language`. It requires CSRF, an `Idempotency-Key`, a live Pomelo owner or
+  superadmin assignment in the main company, `settings.manage` and
+  `session.switch_company`. The server generates the company key, initializes
+  operations and assigns the existing SSO owners in one audited transaction.
+  No extra database, Platform principal or password is created.
+- `POST /api/auth/session/actions/switch-company` accepts only a target
+  `companyFn`. It checks CSRF, current switch permission, group ownership,
+  membership and the target Master. Only the active company in the platform
+  session changes. Both actions require an active placement. A browser can
+  send `X-ERP-Expected-Company` to reject writes from a stale tab.
+- Verified SSO role changes update inherited owner roles at sign-in. Existing
+  sub-company sessions require current owner grants in both companies. Local
+  Company Admin authority alone cannot create or switch group companies.
+  Human feedback uses the original Pomelo group ticket endpoint and records
+  its reference in the active ERP company.
 
 ## TK-1432 placement contract
 
@@ -159,7 +187,7 @@ Keep its database and credential separate from the placed `erp_app` login.
 Run `npm run test:pomelo:postgres` as a non-root user with PostgreSQL 16
 binaries under `/usr/lib/postgresql/16/bin`. It starts a disposable loopback
 cluster on an available port and exercises the mocked Pomelo endpoints, the
-real role template, migrations, two-company isolation, and read-only placement.
+real role template, migrations, two-group and intra-group company isolation, and read-only placement.
 For desktop and 375 px Chromium verification, build the API bundle with
 `npm --prefix web run build -- --base=/` and run
 `ERP_TEST_POMELO_WEB=1 npm run test:pomelo:postgres`.
@@ -184,7 +212,7 @@ Use Secret Manager for `DATABASE_URL`, `POMELO_PLACEMENT_SECRET` and
 PgBouncer authentication, connection headroom, Pomelo token delivery into the
 ERP iframe and end-to-end access through TK-1432 on the target network.
 
-Back up the separate platform database and each company database with encryption,
+Back up the separate platform database and each group database with encryption,
 retention and a restore rehearsal. Coordinate company backups with Pomelo to
 preserve the other app schemas. Preserve the tenant migration journal,
 `system_state`, role grants and production RLS on restore. Revoke restored ERP

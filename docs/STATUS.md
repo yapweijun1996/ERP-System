@@ -120,7 +120,10 @@ and 375 px. See [Pass 10 screenshots](screenshots/pass10/finance-pnl-1440.jpg).
 
 ## Pomelo satellite (EPIC-070)
 
-TASK-267 implements Pomelo sign-in, per-company database routing, canonical migrations
+TASK-314 adds owner provisioning and switching from Settings within one
+Pomelo group database. Platform access remains blocked in satellite mode.
+
+TASK-267 implements Pomelo sign-in, per-group database routing, canonical migrations
 and RLS, and the combined API/web image. The [deployment guide](POMELO-TENANT-DB.md)
 tracks the remaining Pomelo control-plane, networking, and production rollout work.
 

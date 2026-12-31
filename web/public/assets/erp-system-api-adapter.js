@@ -59,6 +59,9 @@
   async function apiFetch(url,options){
     options=options||{};
     var headers=Object.assign({},options.headers||{});
+    if(state.session?.pomeloGroupOwner&&options.method&&options.method!=='GET'){
+      headers['X-ERP-Expected-Company']=SCOPE.companyFn;
+    }
     var authorizationVersion=currentAuthorizationVersion();
     if(authorizationVersion!=null&&!headers['X-ERP-Authorization-Version']){
       headers['X-ERP-Authorization-Version']=String(authorizationVersion);
@@ -843,6 +846,9 @@
         method:'POST',body:{companyFn:companyFn},
       });
       SCOPE.companyFn = companyFn;
+      // A satellite switch changes the shared cookie session. Rebuild the
+      // workspace from it so company-local editors and caches cannot survive.
+      if(state.session?.pomeloGroupOwner) return {reloadWorkspace:true};
       return await loadAuthenticatedShell();
     } catch (e) {
       SCOPE.companyFn = previous; // don't leave SCOPE pointing at a company we failed to load

@@ -156,7 +156,7 @@ role                (role_id, master_fn, name, is_superadmin)
 ## 6. Standalone deployment placement
 
 The standalone deployment uses a shared PostgreSQL schema. The [Pomelo satellite](POMELO-TENANT-DB.md)
-places each company in its Pomelo-owned database with ERP in schema `erp`. Both
+places one Master per database. Its main company and sub-companies share schema `erp`. Both
 placements use identical migrations, application scopes and the production RLS overlay.
 
 | Model | Verdict at 100–800 GB, SG+MY |

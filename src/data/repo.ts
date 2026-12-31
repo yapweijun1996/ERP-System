@@ -1,7 +1,7 @@
 // Minimal tenant-scoped query layer. Written ONCE against `DB`; runs on both adapters.
 // Conventions (docs/SCALABILITY.md): explicit columns (no SELECT *), tenant-scoped by
 // master_fn + company_fn, bounded with LIMIT, keyset-ready ordering.
-import { and, eq, desc, lte, gt, isNull, or } from 'drizzle-orm';
+import { and, eq, inArray, desc, lte, gt, isNull, or } from 'drizzle-orm';
 import type { DB } from './db';
 import { company, product, taxRule } from './schema';
 
@@ -11,14 +11,14 @@ export interface Scope {
 }
 
 /** Companies under a master (tenant root). */
-export function listCompanies(db: DB, masterFn: string) {
+export function listCompanies(db: DB, masterFn: string, allowedCompanyFns?: string[]) {
   return db
     .select({
       companyFn: company.companyFn, name: company.name, country: company.country,
       currency: company.currency, taxRegime: company.taxRegime, timeZone: company.timeZone,
     })
     .from(company)
-    .where(eq(company.masterFn, masterFn))
+    .where(and(eq(company.masterFn, masterFn), allowedCompanyFns && inArray(company.companyFn, allowedCompanyFns)))
     .orderBy(company.companyFn);
 }
 
