@@ -1,11 +1,12 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { sql } from 'drizzle-orm';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import type { PgTransactionConfig } from 'drizzle-orm/pg-core';
 import type { Pool, PoolClient } from 'pg';
 import { schema, type DB } from './db';
 import type { Scope } from './repo';
-import type { TenantPlacement } from './tenantPlacement';
-import { setTenantContext, setTenantSearchPath } from './tenantTransaction';
+import { tenantIdentifier, type TenantPlacement } from './tenantPlacement';
+import { setTenantContext } from './tenantTransaction';
 import type { TenantPoolManager } from './tenantPool';
 
 type PlacedTransaction = Parameters<Parameters<NodePgDatabase<typeof schema>['transaction']>[0]>[0];
@@ -30,7 +31,7 @@ export function createPlacedDb(pools: TenantPoolManager, placement: TenantPlacem
         const db = drizzle(client, { schema });
         const result = await db.transaction(async (tx) => {
           begun = true;
-          await setTenantSearchPath(tx, placement.schema);
+          await tx.execute(sql.raw(`set local search_path to ${tenantIdentifier(placement.schema)}`));
           if (scope) await setTenantContext(tx, scope);
           return command(tx, client);
         }, placement.state === 'read_only' ? { ...config, accessMode: 'read only' } : config);

@@ -1,8 +1,10 @@
 import { execFile } from 'node:child_process';
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, createHmac, randomBytes, randomInt } from 'node:crypto';
+import { once } from 'node:events';
 import { existsSync } from 'node:fs';
 import { cp, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
-import { createServer, type AddressInfo, type Server } from 'node:net';
+import { createServer } from 'node:http';
+import type { AddressInfo, Server } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
@@ -11,10 +13,10 @@ import express from 'express';
 import { chromium } from 'playwright';
 import { Pool } from 'pg';
 import { drizzle } from 'drizzle-orm/node-postgres';
-import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { sql } from 'drizzle-orm';
 import { PomeloVerifier } from '../auth/pomelo';
-import { PomeloTenantPlacementResolver, type TenantPlacementState } from '../data/tenantPlacement';
+import { PomeloTenantPlacementResolver, tenantTls, type TenantPlacementState } from '../data/tenantPlacement';
+import { scramVerifier } from '../data/tenantProvisioning';
 import { TenantPoolManager } from '../data/tenantPool';
 import { createPlacedDb } from '../data/placedDb';
 import { schema } from '../data/db';
@@ -26,6 +28,9 @@ const exec = promisify(execFile);
 const PG_BIN = process.env.ERP_TEST_PG_BIN ?? '/usr/lib/postgresql/16/bin';
 const COMPANY_A = 'company-alpha';
 const COMPANY_B = 'company-beta';
+const DB_A = 't_' + 'a'.repeat(32);
+const DB_B = 't_' + 'b'.repeat(32);
+const tenantRole = (dbName: string) => 'erp_app_' + dbName.slice(2);
 const PATH = '/api/hr/organization/business_unit';
 const COMPANIES = '/api/settings/companies';
 const SWITCH = '/api/auth/session/actions/switch-company';
@@ -34,15 +39,29 @@ const AGENT_FEEDBACK = '/api/agent/feedback';
 const credentials = {
   postgres: randomBytes(24).toString('hex'),
   platform: randomBytes(24).toString('hex'),
-  tenant: randomBytes(24).toString('hex'),
+  provisioner: randomBytes(24).toString('hex'),
+  backup: randomBytes(24).toString('hex'),
+  dev: randomBytes(24).toString('hex'),
   placement: randomBytes(24).toString('hex'),
 };
 
-function listen(server: Server) {
-  return new Promise<number>((resolve, reject) => {
-    server.once('error', reject);
-    server.once('listening', () => resolve((server.address() as AddressInfo).port));
-  });
+// Independent platform-side implementation for the fixture.
+function tenantPassword(database: string) {
+  return createHmac('sha256', Buffer.from(credentials.placement, 'utf8'))
+    .update('pomelo-db-role-v1:' + tenantRole(database)).digest('base64url');
+}
+
+async function listen(server: Server) {
+  // Keep fixture listeners outside the high port range used by other local clusters.
+  for (let attempt = 0; ; attempt++) {
+    server.listen(randomInt(20000, 48000), '127.0.0.1');
+    try {
+      await once(server, 'listening');
+      return (server.address() as AddressInfo).port;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'EADDRINUSE' || attempt >= 5) throw error;
+    }
+  }
 }
 
 async function stop(server: Server) {
@@ -58,7 +77,7 @@ function authHeaders(response: Response): Record<string, string> {
 
 describe.skipIf(process.env.ERP_TEST_TENANT_POSTGRES !== '1')('Pomelo HTTP and disposable PostgreSQL 16', () => {
   const states = new Map<string, TenantPlacementState>();
-  const companies = new Map([[COMPANY_A, 't_alpha'], [COMPANY_B, 't_beta']]);
+  const companies = new Map([[COMPANY_A, DB_A], [COMPANY_B, DB_B]]);
   const roles = new Map([['alpha', 'owner'], ['beta', 'owner'], ['staff', 'staff'], ['manager', 'manager']]);
   const pools = new TenantPoolManager();
   let pgDir: string | undefined;
@@ -71,11 +90,16 @@ describe.skipIf(process.env.ERP_TEST_TENANT_POSTGRES !== '1')('Pomelo HTTP and d
   let base: string;
   let now = 0;
   let issuer: string;
+  let tlsEnv: { ERP_TENANT_DB_SSLROOTCERT: string; ERP_TENANT_DB_SSLMODE: string };
   const tickets = new Map<string, { ticketId: string; ticketNumber: string; status: string }>();
   const ticketRequests: Array<{ company: string; arguments: Record<string, unknown>; key: string }> = [];
 
   const admin = (database: string) => new Pool({
-    host: '127.0.0.1', port: pgPort, database, user: 'postgres', password: credentials.postgres,
+    host: '127.0.0.1', port: pgPort, database, ssl: tenantTls(tlsEnv), user: 'postgres', password: credentials.postgres,
+  });
+
+  const provisioner = (database: string) => new Pool({
+    host: '127.0.0.1', port: pgPort, database, ssl: tenantTls(tlsEnv), user: 'provisioner', password: credentials.provisioner,
   });
 
   async function signIn(token: string) {
@@ -97,48 +121,72 @@ describe.skipIf(process.env.ERP_TEST_TENANT_POSTGRES !== '1')('Pomelo HTTP and d
     pgDir = await mkdtemp(join(tmpdir(), 'erp-pomelo-pg-'));
     const passwordFile = join(pgDir, 'password');
     await writeFile(passwordFile, credentials.postgres + '\n', { mode: 0o600 });
-    const portProbe = createServer().listen(0, '127.0.0.1');
+    const portProbe = createServer();
     pgPort = await listen(portProbe);
     await stop(portProbe);
     const dataDir = join(pgDir, 'data');
     await exec(join(PG_BIN, 'initdb'), [
       '-D', dataDir, '-U', 'postgres', '--auth-local=trust', '--auth-host=scram-sha-256',
-      `--pwfile=${passwordFile}`, '--no-locale',
+      `--pwfile=${passwordFile}`, '--no-locale', '--encoding=UTF8',
     ]);
     await rm(passwordFile);
+    const cert = join(dataDir, 'server.crt');
+    await exec('openssl', [
+      'req', '-new', '-x509', '-nodes', '-newkey', 'rsa:2048', '-days', '1',
+      '-subj', '/CN=localhost', '-addext', 'subjectAltName=IP:127.0.0.1',
+      '-keyout', join(dataDir, 'server.key'), '-out', cert,
+    ]);
+    tlsEnv = { ERP_TENANT_DB_SSLROOTCERT: cert, ERP_TENANT_DB_SSLMODE: 'verify-full' };
+    const hba = join(dataDir, 'pg_hba.conf');
+    await writeFile(hba, `hostnossl ${DB_A},${DB_B} all 127.0.0.1/32 reject\n` + await readFile(hba, 'utf8'));
     await exec(join(PG_BIN, 'pg_ctl'), [
       '-D', dataDir, '-l', join(pgDir, 'postgres.log'),
-      '-o', `-h 127.0.0.1 -p ${pgPort} -k ${pgDir} -c max_connections=20`, '-w', 'start',
+      '-o', `-h 127.0.0.1 -p ${pgPort} -k ${pgDir} -c max_connections=20 -c ssl=on`, '-w', 'start',
     ]);
     clusterRunning = true;
 
     const control = admin('postgres');
     try {
-      for (const dbName of ['platform', ...companies.values()]) {
-        await control.query(`create database "${dbName}"`);
-      }
-      await control.query(`create role platform_app login password '${credentials.platform}' nosuperuser nocreatedb nocreaterole nobypassrls`);
-      await control.query('revoke connect on database platform, postgres, template1 from public');
-      await control.query('grant connect on database platform to platform_app');
-      const roleSql = await readFile('deploy/pomelo/roles.sql', 'utf8');
-      for (const dbName of companies.values()) {
-        const tenantAdmin = admin(dbName);
-        try {
-          await tenantAdmin.query(roleSql);
-          await tenantAdmin.query('create table public.canary (value text); grant select on public.canary to erp_app');
-          await tenantAdmin.query('create schema other_app; create table other_app.canary (value text); grant select on other_app.canary to erp_app');
-        } finally {
-          await tenantAdmin.end();
-        }
-      }
-      await control.query(`alter role erp_app password '${credentials.tenant}'`);
+      await control.query(`create role provisioner login createdb createrole password '${scramVerifier(credentials.provisioner)}'`);
+      await control.query(`create role platform_app login password '${scramVerifier(credentials.platform)}'`);
+      await control.query(`create role backup_reader login password '${scramVerifier(credentials.backup)}'`);
+      await control.query('revoke all on database postgres, template1 from public');
+      await control.query('grant connect on database postgres to provisioner');
     } finally {
       await control.end();
     }
 
-    const platformAdmin = admin('platform');
+    const owner = provisioner('postgres');
     try {
-      await migrate(drizzle(platformAdmin), { migrationsFolder: 'drizzle' });
+      await owner.query('create database platform');
+      await owner.query('revoke all on database platform from public');
+      await owner.query('grant connect on database platform to platform_app');
+      const roleSql = await readFile('deploy/pomelo/roles.sql', 'utf8');
+      for (const dbName of companies.values()) {
+        await owner.query(`create database "${dbName}"`);
+        const tenantAdmin = provisioner(dbName);
+        try {
+          const role = tenantRole(dbName);
+          await tenantAdmin.query(roleSql);
+          await tenantAdmin.query(roleSql); // Reconcile an existing role and schema as the same limited owner.
+          await tenantAdmin.query(`alter role "${role}" password '${scramVerifier(tenantPassword(dbName))}'`);
+          await tenantAdmin.query(`create table public.canary (value text); grant select on public.canary to "${role}"`);
+          await tenantAdmin.query(`create schema other_app; create table other_app.canary (value text); grant select on other_app.canary to "${role}"`);
+        } finally {
+          await tenantAdmin.end();
+        }
+      }
+    } finally {
+      await owner.end();
+    }
+
+    await exec('npm', ['run', 'migrate'], { env: {
+      ...process.env, DATABASE_URL: `postgresql://provisioner:${credentials.provisioner}@127.0.0.1:${pgPort}/platform`,
+    } });
+    const platformAdmin = provisioner('platform');
+    try {
+      await platformAdmin.query('revoke all on schema public from public');
+      await platformAdmin.query('grant usage on schema public to platform_app');
       await platformAdmin.query('grant select, insert, update, delete on public.pomelo_session to platform_app');
     } finally {
       await platformAdmin.end();
@@ -190,18 +238,18 @@ describe.skipIf(process.env.ERP_TEST_TENANT_POSTGRES !== '1')('Pomelo HTTP and d
       res.json({ jsonrpc: '2.0', id: key, result: { structuredContent: tickets.get(key) } });
     });
     pomelo.get('/internal/placements/:companyId', (req, res) => {
-      if (req.header('authorization') !== `Bearer ${credentials.placement}`) { res.sendStatus(401); return; }
+      if (req.header('authorization') !== `Bearer ${credentials.placement}` || req.header('x-pomelo-app') !== 'erp') { res.sendStatus(401); return; }
       const companyId = req.params.companyId;
       const database = companies.get(companyId);
       if (!database || req.query.app !== 'erp') { res.sendStatus(404); return; }
       res.json({
-        companyId, database, schema: 'erp', role: 'erp_app',
+        companyId, database, schema: 'erp', role: tenantRole(database),
         host: '127.0.0.1', port: pgPort, state: states.get(companyId) ?? 'active',
       });
     });
-    upstream = pomelo.listen(0, '127.0.0.1');
+    upstream = createServer(pomelo);
     issuer = `http://127.0.0.1:${await listen(upstream)}`;
-    resolver = new PomeloTenantPlacementResolver(issuer, credentials.placement, credentials.tenant, undefined, fetch, () => now);
+    resolver = new PomeloTenantPlacementResolver(issuer, credentials.placement, tenantTls(tlsEnv), fetch, () => now);
     const db = drizzle(platformDb, { schema });
     const satellite = createPomeloSatellite(db, {
       pools, resolver, verifier: new PomeloVerifier(issuer, fetch, () => now),
@@ -216,7 +264,7 @@ describe.skipIf(process.env.ERP_TEST_TENANT_POSTGRES !== '1')('Pomelo HTTP and d
       const html = await readFile(index, 'utf8');
       await writeFile(index, html.replace(/(<meta name="pomelo-issuer" content=")[^"]+/, `$1${issuer}`));
     }
-    api = createApp(db, { pomelo: satellite, webDist }).listen(0, '127.0.0.1');
+    api = createServer(createApp(db, { pomelo: satellite, webDist }));
     base = `http://127.0.0.1:${await listen(api)}`;
   }, 60_000);
 
@@ -262,7 +310,17 @@ describe.skipIf(process.env.ERP_TEST_TENANT_POSTGRES !== '1')('Pomelo HTTP and d
     const placement = await resolver.resolveTenantPlacement(COMPANY_A);
     const direct = new Pool(placement.connection);
     try {
-      expect((await direct.query('show search_path')).rows[0]).toEqual({ search_path: 'erp' });
+      expect((await direct.query(`select current_user, current_schema(), pg_get_userbyid(n.nspowner) as owner,
+        pg_get_userbyid(d.datdba) as db_owner, has_database_privilege(d.oid, 'CREATE') as db_create,
+        has_database_privilege(d.oid, 'TEMP') as db_temp, pg_get_userbyid(c.relowner) as table_owner,
+        c.relrowsecurity, c.relforcerowsecurity, s.ssl
+        from pg_namespace n join pg_class c on c.relnamespace = n.oid
+        join pg_database d on d.datname = current_database()
+        join pg_stat_ssl s on s.pid = pg_backend_pid()
+        where n.nspname = 'erp' and c.relname = 'hr_business_unit'`)).rows).toEqual([{
+        current_user: tenantRole(DB_A), current_schema: null, owner: 'provisioner', db_owner: 'provisioner',
+        db_create: false, db_temp: false, table_owner: tenantRole(DB_A), relrowsecurity: true, relforcerowsecurity: true, ssl: true,
+      }]);
       expect((await direct.query('select count(*)::int as count from erp.__drizzle_migrations')).rows[0].count).toBeGreaterThan(119);
       await expect(direct.query('select * from public.canary')).rejects.toMatchObject({ code: '42501' });
       await expect(direct.query('select * from other_app.canary')).rejects.toMatchObject({ code: '42501' });
@@ -270,9 +328,14 @@ describe.skipIf(process.env.ERP_TEST_TENANT_POSTGRES !== '1')('Pomelo HTTP and d
     } finally {
       await direct.end();
     }
-    const wrongDatabase = new Pool({ ...placement.connection, database: 'platform' });
-    try { await expect(wrongDatabase.query('select 1')).rejects.toMatchObject({ code: '42501' }); }
-    finally { await wrongDatabase.end(); }
+    for (const database of ['platform', DB_B]) {
+      const wrongDatabase = new Pool({ ...placement.connection, database });
+      try { await expect(wrongDatabase.query('select 1')).rejects.toMatchObject({ code: '42501' }); }
+      finally { await wrongDatabase.end(); }
+    }
+    const wrongPassword = new Pool({ ...placement.connection, password: tenantPassword(DB_B) });
+    try { await expect(wrongPassword.query('select 1')).rejects.toMatchObject({ code: '28P01' }); }
+    finally { await wrongPassword.end(); }
     const placed = createPlacedDb(pools, {
       ...placement, connection: { ...placement.connection, options: '-c search_path=pg_catalog' },
     }, { masterFn: user.masterFn, companyFn: user.activeCompanyFn });
@@ -366,7 +429,7 @@ describe.skipIf(process.env.ERP_TEST_TENANT_POSTGRES !== '1')('Pomelo HTTP and d
     const lateUser = await late.json();
     const lateHeaders = authHeaders(late);
     expect((await post(SWITCH, { companyFn }, lateHeaders)).status).toBe(200);
-    const db = admin('t_alpha');
+    const db = admin(DB_A);
     try {
       const deny = (permission: string) => db.query(`insert into erp.user_permission_override
         (master_fn, company_fn, user_id, permission_key, effect, reason, assigned_by_user_id)
@@ -546,12 +609,20 @@ describe.skipIf(process.env.ERP_TEST_TENANT_POSTGRES !== '1')('Pomelo HTTP and d
     }
   });
 
+  it('rechecks both placed journals through the production migration CLI', async () => {
+    const { stdout } = await exec('npm', ['run', 'tenant:migrate-all'], { env: {
+      ...process.env, ...tlsEnv, NODE_ENV: 'production', POMELO_INTERNAL_URL: issuer,
+      POMELO_PLACEMENT_SECRET: credentials.placement, ERP_TENANT_COMPANIES: [COMPANY_A, COMPANY_B].join(','),
+    } });
+    for (const company of companies.keys()) expect(stdout).toContain(`Current: "${company}"`);
+  });
+
   it('provisions local databases and runs the bulk migration CLI idempotently', async () => {
     const env = {
       ...process.env, NODE_ENV: 'test', ERP_TENANT_PLACEMENT: 'env',
       ERP_TENANT_PROVISIONING: 'admin',
       ERP_TENANT_ADMIN_URL: `postgresql://postgres:${credentials.postgres}@127.0.0.1:${pgPort}/postgres`,
-      ERP_TENANT_DB_URL_TEMPLATE: `postgresql://erp_app:${credentials.tenant}@127.0.0.1:${pgPort}/{database}`,
+      ERP_TENANT_DB_URL_TEMPLATE: `postgresql://erp_app:${credentials.dev}@127.0.0.1:${pgPort}/{database}`,
       ERP_TENANT_COMPANIES: 'local_cli',
     };
     const provisioned = await exec('npm', ['run', 'tenant:provision', '--', '--company', 'local_cli'], { env });
@@ -583,36 +654,49 @@ describe.skipIf(process.env.ERP_TEST_TENANT_POSTGRES !== '1')('Pomelo HTTP and d
       }, registry);
     }
     await writeFile(join(root, 'unrelated.txt'), 'unrelated');
+    async function grantBackupAccess(database: string) {
+      const grantor = admin(database);
+      try {
+        await grantor.query(`grant connect on database "${database}" to backup_reader`);
+        await grantor.query('grant usage on schema erp to backup_reader');
+        await grantor.query('grant select on all tables in schema erp to backup_reader');
+        await grantor.query('grant select on all sequences in schema erp to backup_reader');
+      } finally { await grantor.end(); }
+    }
+    await grantBackupAccess(DB_A);
     const env = {
-      ...process.env, ERP_TENANT_PLACEMENT: 'pomelo', POMELO_INTERNAL_URL: issuer,
-      POMELO_PLACEMENT_SECRET: credentials.placement, ERP_EXPORT_USER: 'postgres',
-      ERP_EXPORT_PASSWORD: credentials.postgres, ERP_EXPORT_PG_BIN: PG_BIN,
+      ...process.env, ...tlsEnv, ERP_TENANT_PLACEMENT: 'pomelo', POMELO_INTERNAL_URL: issuer,
+      POMELO_PLACEMENT_SECRET: credentials.placement, ERP_EXPORT_USER: 'backup_reader',
+      ERP_EXPORT_PASSWORD: credentials.backup, ERP_EXPORT_PG_BIN: PG_BIN,
       DOCUMENT_STORAGE_FS_ROOT: root, PGDATABASE: 'platform', PGHOSTADDR: '127.0.0.2',
     };
     const output = join(pgDir!, 'handoff');
-    const run = (group = COMPANY_A, database = 't_alpha', reviewed = true, options = env) =>
+    const run = (group = COMPANY_A, database = DB_A, reviewed = true) =>
       exec('npm', ['run', 'tenant:export', '--', '--group', group, '--database', database,
-        '--output', output, ...(reviewed ? ['--reviewed'] : [])], { env: options });
-    await expect(run(COMPANY_A, 't_alpha', false)).rejects.toMatchObject({ stderr: expect.stringContaining('Usage:') });
+        '--output', output, ...(reviewed ? ['--reviewed'] : [])], { env });
+    await expect(run(COMPANY_A, DB_A, false)).rejects.toMatchObject({ stderr: expect.stringContaining('Usage:') });
     await expect(run(COMPANY_B)).rejects.toMatchObject({ stderr: expect.stringContaining('does not match') });
-    await expect(run(COMPANY_A, 't_alpha', true, {
-      ...env, ERP_EXPORT_USER: 'erp_app', ERP_EXPORT_PASSWORD: credentials.tenant,
-    })).rejects.toMatchObject({ stderr: expect.stringContaining('RLS') });
+    await expect(run()).rejects.toMatchObject({ stderr: expect.stringContaining('42501') });
     expect(existsSync(output)).toBe(false);
+    const grantor = admin(DB_A);
+    try { await grantor.query('alter role backup_reader bypassrls'); }
+    finally { await grantor.end(); }
 
     const before = await db.execute(sql`select count(*) from document_version`);
     const result = await run();
     expect(result.stdout).toContain('Filesystem document storage configured');
-    expect(result.stdout + result.stderr).not.toContain(credentials.postgres);
+    for (const secret of [credentials.placement, credentials.backup, tenantPassword(DB_A)]) {
+      expect((result.stdout + result.stderr).includes(secret)).toBe(false);
+    }
     expect((await stat(output)).mode & 0o077).toBe(0);
     const manifestText = await readFile(join(output, 'manifest.json'), 'utf8');
     expect(manifestText).not.toContain(root);
-    expect(manifestText).not.toContain(credentials.postgres);
+    expect(manifestText.includes(credentials.backup)).toBe(false);
     const sums = await readFile(join(output, 'SHA256SUMS'), 'utf8');
     expect(sums).toContain(createHash('sha256').update(manifestText).digest('hex') + '  manifest.json');
     const manifest = JSON.parse(manifestText);
     expect(manifest).toMatchObject({
-      masterFn, schema: 'erp', database: 't_alpha', restore: { countsMatch: true, version: /^16\./ },
+      masterFn, schema: 'erp', database: DB_A, restore: { countsMatch: true, version: /^16\./ },
       documents: { filesystemConfigured: true, files: [{ bytes: content.length }] },
     });
     expect(manifest.tables.length).toBeGreaterThan(200);
@@ -649,10 +733,11 @@ describe.skipIf(process.env.ERP_TEST_TENANT_POSTGRES !== '1')('Pomelo HTTP and d
     // Corrupt only the second disposable fixture. Even a correct placement
     // must be refused if the physical schema contains multiple groups.
     await signIn('beta');
-    const mixed = admin('t_beta');
+    await grantBackupAccess(DB_B);
+    const mixed = admin(DB_B);
     try {
       await mixed.query(`insert into erp.master (master_fn, login_code, name) values ('M-TEST', 'TEST', 'Test fixture')`);
-      await expect(run(COMPANY_B, 't_beta')).rejects.toMatchObject({ stderr: expect.stringContaining('one matching ERP Master') });
+      await expect(run(COMPANY_B, DB_B)).rejects.toMatchObject({ stderr: expect.stringContaining('one matching ERP Master') });
     } finally { await mixed.end(); }
   }, 120_000);
 

@@ -3,7 +3,7 @@
 The ERP satellite deployment is designed for a Pomelo-hosted origin. Pomelo owns database
 placement. A verified Pomelo
 `company_id` identifies one group (ERP Master). Its PostgreSQL database
-`t_<company short code>` contains the group's Pomelo apps. Only that group
+`t_<32 lowercase hex digits>` contains the group's Pomelo apps. Only that group
 may use the database. The main ERP Company and all sub-companies share its
 `erp` schema, each with a distinct `company_fn` under the same `master_fn`. The
 `DATABASE_URL` database is separate and holds the ERP platform session index.
@@ -73,22 +73,29 @@ main company.
 
 ## TK-1432 placement contract
 
-ERP calls:
+ERP uses the verified company ID in the request.
 
 ```http
 GET ${POMELO_INTERNAL_URL}/internal/placements/{url-encoded companyId}?app=erp
-Authorization: Bearer <per-app server secret>
+Authorization: Bearer <POMELO_PLACEMENT_SECRET>
+X-Pomelo-App: erp
 ```
 
-`POMELO_PLACEMENT_SECRET` contains the secret. Configure
-`POMELO_PLACEMENT_HEADER` to change the header name while keeping the
-`Bearer <secret>` value. The response is
-`{ companyId, database, host, port, schema, role, state }`. ERP validates the
-company, database identifier, endpoint, schema `erp` and role `erp_app`. ERP
-uses `ERP_DB_PASSWORD` for the role password. The placement response contains
-no password. Redirects are rejected and the client bounds the request time to five
-seconds. Pomelo provisions the database, schema and role idempotently on first
-lookup. ERP caches successful placements for 60 seconds per process.
+The response is `{ companyId, database, host, port, schema, role, state }`.
+ERP requires the requested company, schema `erp`, database `t_<key>` and
+role `erp_app_<key>` with the **same 32 lowercase hexadecimal digits**. It
+rejects a password field, redirects and invalid endpoints. The request timeout
+is five seconds and successful placements are cached for 60 seconds per process.
+
+Both sides derive the role password as unpadded base64url of HMAC-SHA256.
+The key is the UTF-8 string in `POMELO_PLACEMENT_SECRET`. The message is the
+UTF-8 string `pomelo-db-role-v1:` followed by the full role name. ERP derives
+it in the PostgreSQL password callback. Pomelo provisions idempotently and
+sets the role password with a locally computed SCRAM-SHA-256 verifier.
+Require SCRAM authentication on the database endpoint. Never put plaintext
+in SQL, logs, errors or the placement response. Coordinate secret rotation
+with reprovisioning each role and refreshing the ERP processes. A rotated
+secret takes effect for a role on the next provisioning.
 
 | Placement result | ERP behavior |
 | --- | --- |
@@ -128,29 +135,45 @@ connection at commit or rollback. Configure PgBouncer in **transaction** mode
 and budget its upstream connections across database/user pairs. Set idle and
 connection limits for the aggregate Pomelo workload.
 
-Run [the role template](../deploy/pomelo/roles.sql) as the provisioning owner
-inside each ERP-enabled group database. It grants `erp_app` CONNECT and
-`erp` USAGE/CREATE, sets its database-local role default search path and
-revokes public-schema access. `erp_app` owns objects it migrates inside `erp`.
-The template removes default PUBLIC database connect/temp grants in that
-group DB. Provision explicit access for the other Pomelo app roles and give
-each app access only to its own schema. RLS is forced on ERP business tables.
+The platform's non-superuser provisioner has CREATEDB and CREATEROLE.
+It creates the database and owns schema `erp`. The [role template](../deploy/pomelo/roles.sql)
+runs as that owner inside the placed database. It revokes PUBLIC access to
+the database and schemas and grants the per-company login CONNECT to this
+database and USAGE, CREATE on `erp`. The login owns its migrated objects,
+including the tables on which the overlay forces RLS. It needs no database
+CREATE, TEMP, schema ownership, role memberships or default search path.
+For an existing installation, check object ownership before switching logins.
+A new grant on the schema alone cannot confer ownership of existing tables.
 
-PostgreSQL roles are cluster-wide and PUBLIC grants include every role.
-Remove PUBLIC CONNECT and any ERP role grants from the platform, maintenance
-and ERP-disabled databases under the control plane's database ACL policy.
-Retain the intended Pomelo/admin grants and verify denied connections as
-`erp_app`. The shared ERP role connects to ERP-enabled group databases,
-so the server session and placement resolver enforce company routing.
-Give the separate platform runtime credential CONNECT and SELECT, INSERT,
-UPDATE and DELETE on `public.pomelo_session` after platform migration.
-Keep its database and credential separate from the placed `erp_app` login.
+Roles are cluster-wide. Remove PUBLIC CONNECT on other databases, including
+maintenance and platform databases. Grant each app access only to its own
+database and schema. Verify each ERP login is denied the other databases.
 
 ## Migrations and local provisioning
 
-- Migrate the platform database with the existing `DATABASE_URL` and
-  `npm run migrate` using its migration credential before deploying the
-  satellite. Use the platform runtime credential for the server afterwards.
+**Platform session database.** Before starting the service, point `DATABASE_URL`
+at the separate platform database with a migration credential and run
+`npm run migrate` from the release root. [Drizzle Kit](../drizzle.config.ts)
+applies the full journal to the default `public` schema, including
+[0120_pomelo_session.sql](../drizzle/0120_pomelo_session.sql), and maintains
+its own `drizzle.__drizzle_migrations` journal. The migration principal needs
+DDL rights in `public` and permission to create and maintain the journal schema.
+The server does not run this step. Switch `DATABASE_URL` to a separate login
+whose search path resolves `public.pomelo_session` and grant only the following
+privileges, substituting the actual database and login identifiers.
+
+```sql
+GRANT CONNECT ON DATABASE platform_db TO platform_runtime;
+GRANT USAGE ON SCHEMA public TO platform_runtime;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.pomelo_session TO platform_runtime;
+```
+
+No sequence, DDL, tenant grants or RLS bypass are required. The
+[session code](../src/auth/pomeloSession.ts) stores hashed tokens and
+refreshes, switches and expires sessions. `GET /health` probes table access.
+
+**Tenant databases**
+
 - On first sign-in for an active placement, ERP checks the tenant journal in
   `erp.__drizzle_migrations` (the Drizzle `migrationsSchema`). The runner validates
   canonical timestamps and hashes and applies entries in batches of up to 12
@@ -202,8 +225,9 @@ in source control, CI artifacts or an application download directory.
    private path with space for the rehearsal. The machine must support local
    Unix sockets. Use the production placement resolver with
    `ERP_TENANT_PLACEMENT=pomelo`, `POMELO_INTERNAL_URL` and
-   `POMELO_PLACEMENT_SECRET`. Use the same private connection and TLS controls
-   as for backups. The resolver must point to the PostgreSQL database supporting
+   `POMELO_PLACEMENT_SECRET`. Set the [tenant TLS settings](#cloud-run-service-configuration)
+   for both the snapshot connection and `pg_dump`. Supply the CA file for
+   libpq certificate verification. The resolver must point to the PostgreSQL database supporting
    the shared snapshot. Allow two source connections.
 3. Inject `ERP_EXPORT_USER` and `ERP_EXPORT_PASSWORD` through the operator
    secret store. Use a dedicated short-lived backup role with CONNECT on the
@@ -257,13 +281,49 @@ below before serving a recovered database.
 ## Local verification
 
 Run `npm run test:pomelo:postgres` as a non-root user with PostgreSQL 16
-binaries under `/usr/lib/postgresql/16/bin` or set `ERP_TEST_PG_BIN`. It starts a disposable loopback
-cluster on an available port and exercises the mocked Pomelo endpoints, the
-real role template, migrations, two-group and intra-group company isolation, read-only placement and the
-export rehearsal using synthetic documents in both storage providers.
+binaries under `/usr/lib/postgresql/16/bin` or set `ERP_TEST_PG_BIN`. OpenSSL
+with `req -addext` generates a disposable certificate. The test uses loopback
+PG16 with SCRAM and tenant TLS, a non-superuser provisioning owner, the role
+template and mocked Pomelo endpoints. It runs the platform migration CLI,
+checks migrations, forced RLS, cross-database denial and read-only placement,
+and rehearses export using a separate backup login and both document stores.
 For desktop and 375 px Chromium verification, build the API bundle with
 `npm --prefix web run build -- --base=/` and run
 `ERP_TEST_POMELO_WEB=1 npm run test:pomelo:postgres`.
+
+## Cloud Run service configuration
+
+The [server entry point](../src/server.ts) uses the following settings with
+[Dockerfile.pomelo](../Dockerfile.pomelo). Grant the service identity access
+to its secrets. Keep administrative and backup credentials out of the service.
+
+| Setting | Source and use |
+| --- | --- |
+| `DATABASE_URL` | Required secret. Platform **runtime** PostgreSQL URL, with its own TLS settings. Pool limit 2. |
+| `POMELO_INTERNAL_URL` | Required control-plane base URL. Use a trusted HTTPS endpoint. |
+| `POMELO_PLACEMENT_SECRET` | Required ERP app secret. Authenticates placement and derives tenant logins. No separate tenant password setting. |
+| `ERP_TENANT_DB_SSLMODE`, `ERP_TENANT_DB_SSLROOTCERT` | Use `verify-full` and a mounted PEM CA file path for private trust. The certificate must match the placement host or IP. A CA implies verification. Explicit `disable` cannot be combined with a CA. If both are absent, node-postgres uses its normal defaults, including `PGSSLMODE`. |
+| `NODE_ENV`, `ERP_AUTH_MODE`, `ERP_SERVE_WEB`, `PORT` | Image defaults are `production`, `pomelo`, `1`, `8080`. Cloud Run supplies the listening port. |
+| `ERP_PUBLIC_URL`, `COOKIE_SECURE`, `TRUST_PROXY` | Image sets the public ERP origin and both flags to `true`. Keep the origin aligned with the web build and proxy. |
+| `ERP_RELEASE_COMMIT`, `CHROMIUM_EXECUTABLE_PATH` | Build argument for the release revision (default `unknown`), and image browser path `/usr/bin/chromium`. |
+| `ERP_TENANT_PLACEMENT`, `ERP_TENANT_POOL_MAX_TENANTS`, `ERP_TENANT_POOL_SIZE` | Production defaults to `pomelo`, 5, 2. Leave admin provisioning unset. |
+| `POMELO_ISSUER`, `ERP_POMELO_DEFAULT_COUNTRY` | Optional issuer override for server verification. Match the browser issuer in `web/index.html`. Country defaults to SG and also accepts MY. |
+| `ERP_POMELO_COMPANY_MCP_URL`, `ERP_POMELO_COMPANY_MCP_COMPANY_ID` | Optional same-origin ticket endpoint template and fixed-company binding. Default uses the verified company slug. |
+| `ERP_TOKEN_ENCRYPTION_KEY` | Separate stable secret for encrypted features including connectors and payout data. Supply 32 bytes as base64 or 64 hex characters. Optional for sign-in. |
+| `DOCUMENT_STORAGE_FS_ROOT` | Optional durable mounted document store. Database storage works without it. |
+| `ERP_RECEIPT_ASSISTANT_ENABLED` | Defaults off. Enabling the pilot requires the encryption key, Company provider setup, `ERP_RECEIPT_ASSISTANT_AGENT_KEY`, `ERP_RECEIPT_ASSISTANT_INPUT_MICROS_PER_MILLION`, `ERP_RECEIPT_ASSISTANT_OUTPUT_MICROS_PER_MILLION` and `ERP_RECEIPT_ASSISTANT_MAX_OUTPUT_TOKENS`. |
+
+**Sizing.** The image declares no CPU or memory minimum. A local Linux ARM64
+container capped at 1 vCPU and 1 GiB peaked at about 277 MiB during a synthetic
+API sign-in, migration and write/read test including the test client. The peak
+rose to 647 MiB when Playwright generated a single small PDF with the API still
+running. Use 1 vCPU and 1 GiB as a low-concurrency starting point and measure
+on the target architecture under representative load.
+
+Chromium uses the non-root user's writable home. Only the [report worker](../src/worker.ts)
+calls [the PDF renderer](../src/modules/reporting/reportJobs.ts), which launches
+and closes a browser per PDF. The server command starts no worker. Budget
+separately for rendering and load-test with real report sizes before rollout.
 
 ## Cloud Run and recovery
 
@@ -280,8 +340,7 @@ Before launch, configure Direct VPC egress to the PostgreSQL or PgBouncer VM's
 internal IP. See [Direct VPC with a VPC network](https://docs.cloud.google.com/run/docs/configuring/vpc-direct-vpc). Configure private `listen_addresses` or PgBouncer
 `listen_addr`, TLS and `pg_hba.conf` for the approved subnet or PgBouncer host.
 Allow the required internal port in the firewall from the Cloud Run subnet.
-Use Secret Manager for `DATABASE_URL`, `POMELO_PLACEMENT_SECRET` and
-`ERP_DB_PASSWORD` and grant access to the Cloud Run service identity. Verify
+Use Secret Manager for the [service secrets](#cloud-run-service-configuration). Verify
 PgBouncer authentication, connection headroom, Pomelo token delivery into the
 ERP iframe and end-to-end access through TK-1432 on the target network.
 

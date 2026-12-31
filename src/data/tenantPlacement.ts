@@ -1,3 +1,5 @@
+import { createHmac } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import type { PoolConfig } from 'pg';
 
 export type TenantPlacementState = 'active' | 'migrating' | 'read_only' | 'maintenance' | 'disabled';
@@ -74,6 +76,15 @@ export class EnvTenantPlacementResolver implements TenantPlacementResolver {
 const STATES: ReadonlySet<unknown> = new Set(['active', 'migrating', 'read_only', 'maintenance', 'disabled']);
 const CACHE_TTL_MS = 60_000;
 
+export function tenantTls(env: NodeJS.ProcessEnv): PoolConfig['ssl'] {
+  const ca = env.ERP_TENANT_DB_SSLROOTCERT;
+  const mode = env.ERP_TENANT_DB_SSLMODE ?? (ca ? 'verify-full' : undefined);
+  if (mode === undefined) return undefined;
+  if (mode === 'disable' && !ca) return false;
+  if (mode !== 'verify-full') throw new Error('Use ERP_TENANT_DB_SSLMODE=verify-full with a CA, or disable without a CA');
+  return { rejectUnauthorized: true, ca: ca ? readFileSync(ca, 'utf8') : undefined };
+}
+
 export class PomeloTenantPlacementResolver implements TenantPlacementResolver {
   private readonly cache = new Map<string, { expiresAt: number; value: TenantPlacement }>();
   private readonly pending = new Map<string, Promise<TenantPlacement>>();
@@ -81,13 +92,14 @@ export class PomeloTenantPlacementResolver implements TenantPlacementResolver {
   constructor(
     private readonly internalUrl: string,
     private readonly secret: string,
-    private readonly password: string,
-    private readonly header = 'Authorization',
+    private readonly ssl?: PoolConfig['ssl'],
     private readonly fetcher: typeof fetch = fetch,
     private readonly now: () => number = Date.now,
   ) {
     // Validate configuration before serving a request.
-    new Headers({ [header]: `Bearer ${secret}` });
+    if (!secret || secret.trim() !== secret || /[\r\n]/.test(secret)) {
+      throw new Error('Invalid POMELO_PLACEMENT_SECRET');
+    }
     const url = new URL(internalUrl);
     if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash) {
       throw new Error('POMELO_INTERNAL_URL must be an HTTP(S) base URL');
@@ -119,7 +131,7 @@ export class PomeloTenantPlacementResolver implements TenantPlacementResolver {
     try {
       response = await this.fetcher(url, {
         method: 'GET',
-        headers: { [this.header]: `Bearer ${this.secret}` },
+        headers: { Authorization: `Bearer ${this.secret}`, 'X-Pomelo-App': 'erp' },
         redirect: 'error',
         signal: AbortSignal.timeout(5_000),
       });
@@ -136,13 +148,14 @@ export class PomeloTenantPlacementResolver implements TenantPlacementResolver {
     if (!response.ok) throw unavailable();
     const body = await response.json().catch(() => null) as Record<string, unknown> | null;
     if (body?.companyId !== companyId || typeof body.database !== 'string'
-      || !/^t_[a-z0-9_]{1,61}$/.test(body.database)
-      || body.schema !== 'erp' || body.role !== 'erp_app'
+      || !/^t_[0-9a-f]{32}$/.test(body.database)
+      || body.schema !== 'erp' || body.role !== `erp_app_${body.database.slice(2)}` || 'password' in body
       || typeof body.host !== 'string' || !/^[a-zA-Z0-9.:_-]{1,253}$/.test(body.host)
       || typeof body.port !== 'number' || !Number.isInteger(body.port) || body.port < 1 || body.port > 65535
       || !STATES.has(body.state)) {
       throw unavailable();
     }
+    const role = body.role;
     return {
       companyId,
       database: body.database,
@@ -150,7 +163,10 @@ export class PomeloTenantPlacementResolver implements TenantPlacementResolver {
       state: body.state as TenantPlacementState,
       connection: {
         database: body.database, host: body.host, port: body.port,
-        user: body.role, password: this.password,
+        user: role,
+        // Derive only at authentication time, keeping the password out of cached placements.
+        password: () => createHmac('sha256', this.secret).update(`pomelo-db-role-v1:${role}`).digest('base64url'),
+        ssl: typeof this.ssl === 'object' ? { ...this.ssl, host: body.host } : this.ssl,
       },
     };
   }
@@ -159,11 +175,11 @@ export class PomeloTenantPlacementResolver implements TenantPlacementResolver {
 export function createTenantPlacementResolver(env: NodeJS.ProcessEnv = process.env): TenantPlacementResolver {
   const mode = env.ERP_TENANT_PLACEMENT ?? (env.NODE_ENV === 'production' ? 'pomelo' : 'env');
   if (mode === 'pomelo') {
-    const { POMELO_INTERNAL_URL, POMELO_PLACEMENT_SECRET, ERP_DB_PASSWORD, POMELO_PLACEMENT_HEADER } = env;
-    if (!POMELO_INTERNAL_URL || !POMELO_PLACEMENT_SECRET || !ERP_DB_PASSWORD) {
-      throw new Error('Pomelo placement requires POMELO_INTERNAL_URL, POMELO_PLACEMENT_SECRET and ERP_DB_PASSWORD');
+    const { POMELO_INTERNAL_URL, POMELO_PLACEMENT_SECRET } = env;
+    if (!POMELO_INTERNAL_URL || !POMELO_PLACEMENT_SECRET) {
+      throw new Error('Pomelo placement requires POMELO_INTERNAL_URL and POMELO_PLACEMENT_SECRET');
     }
-    return new PomeloTenantPlacementResolver(POMELO_INTERNAL_URL, POMELO_PLACEMENT_SECRET, ERP_DB_PASSWORD, POMELO_PLACEMENT_HEADER);
+    return new PomeloTenantPlacementResolver(POMELO_INTERNAL_URL, POMELO_PLACEMENT_SECRET, tenantTls(env));
   }
   if (mode === 'env' && env.NODE_ENV !== 'production') return new EnvTenantPlacementResolver(env);
   throw new Error('ERP_TENANT_PLACEMENT must be pomelo in production or pomelo/env in development');

@@ -1,13 +1,15 @@
+import { createHash } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
 import {
   assertTenantAvailable, createTenantPlacementResolver, EnvTenantPlacementResolver, PomeloTenantPlacementResolver,
-  tenantDatabaseSlug, type TenantPlacementState,
+  tenantDatabaseSlug, tenantTls, type TenantPlacementState,
 } from './tenantPlacement';
 import { validateTenantProvisioning } from './tenantProvisioning';
 
+const key = '0123456789abcdef'.repeat(2);
 const responseBody = {
-  companyId: 'company/1', database: 't_a', host: 'db.example', port: 6432,
-  schema: 'erp', role: 'erp_app', state: 'active',
+  companyId: 'company/1', database: 't_' + key, host: 'db.example', port: 6432,
+  schema: 'erp', role: 'erp_app_' + key, state: 'active',
 };
 
 describe('tenant placement', () => {
@@ -34,7 +36,7 @@ describe('tenant placement', () => {
   it('defaults to Pomelo only in production and forbids local admin there', () => {
     expect(createTenantPlacementResolver({ NODE_ENV: 'development' })).toBeInstanceOf(EnvTenantPlacementResolver);
     expect(createTenantPlacementResolver({
-      NODE_ENV: 'production', ERP_DB_PASSWORD: 'test', POMELO_PLACEMENT_SECRET: 'test',
+      NODE_ENV: 'production', POMELO_PLACEMENT_SECRET: 'test',
       POMELO_INTERNAL_URL: 'https://control.example',
     })).toBeInstanceOf(PomeloTenantPlacementResolver);
     expect(() => createTenantPlacementResolver({ NODE_ENV: 'production', ERP_TENANT_PLACEMENT: 'env' })).toThrow();
@@ -47,7 +49,7 @@ describe('tenant placement', () => {
     [500, 503, 'placement_unavailable'],
   ])('maps upstream %s to HTTP %s without caching the error', async (upstream, status, code) => {
     const fetcher = vi.fn(async () => new Response(null, { status: upstream }));
-    const resolver = new PomeloTenantPlacementResolver('https://control.example', 'test', 'test', undefined, fetcher);
+    const resolver = new PomeloTenantPlacementResolver('https://control.example', 'test', undefined, fetcher);
     for (let attempt = 0; attempt < 2; attempt++) {
       await expect(resolver.resolveTenantPlacement('company/1')).rejects.toMatchObject({ status, code });
     }
@@ -56,16 +58,21 @@ describe('tenant placement', () => {
 
   it('sends the exact contract, coalesces concurrent lookups and expires cached placements', async () => {
     let now = 0;
-    const fetcher = vi.fn(async () => Response.json({ ...responseBody, password: 'ignored' }));
-    const resolver = new PomeloTenantPlacementResolver('https://control.example/', 'service', 'local', 'X-Pomelo-Key', fetcher, () => now);
+    const fetcher = vi.fn(async () => Response.json(responseBody));
+    const resolver = new PomeloTenantPlacementResolver('https://control.example/', 'sérvice', undefined, fetcher, () => now);
     const [placement] = await Promise.all([
       resolver.resolveTenantPlacement('company/1'), resolver.resolveTenantPlacement('company/1'),
     ]);
     expect(placement.connection).toEqual({
-      database: 't_a', host: 'db.example', port: 6432, user: 'erp_app', password: 'local',
+      database: 't_' + key, host: 'db.example', port: 6432, user: responseBody.role, password: expect.any(Function),
     });
+    const derive = placement.connection.password;
+    if (typeof derive !== 'function') throw new Error('Expected a password callback');
+    // Pin the digest of a synthetic UTF-8 test vector without printing login material on failure.
+    expect(createHash('sha256').update(await derive()).digest('hex'))
+      .toBe('6798cf5a734ca04b1907b40e10c01ae2da13ae84f29110de745546c7017476aa');
     expect(fetcher).toHaveBeenCalledWith('https://control.example/internal/placements/company%2F1?app=erp',
-      expect.objectContaining({ method: 'GET', headers: { 'X-Pomelo-Key': 'Bearer service' }, redirect: 'error' }));
+      expect.objectContaining({ method: 'GET', headers: { Authorization: 'Bearer sérvice', 'X-Pomelo-App': 'erp' }, redirect: 'error' }));
     now = 59_999;
     await resolver.resolveTenantPlacement('company/1');
     expect(fetcher).toHaveBeenCalledTimes(1);
@@ -74,9 +81,22 @@ describe('tenant placement', () => {
     expect(fetcher).toHaveBeenCalledTimes(2);
   });
 
-  it.each([{ companyId: 'different' }, { schema: 'public' }, { database: 'postgres' }, { port: '5432' }, { role: 'postgres' }])(
+  it('uses verified tenant TLS and rejects incompatible settings', () => {
+    expect(tenantTls({ ERP_TENANT_DB_SSLMODE: 'verify-full' })).toMatchObject({ rejectUnauthorized: true });
+    expect(tenantTls({ ERP_TENANT_DB_SSLMODE: 'disable' })).toBe(false);
+    expect(() => tenantTls({ ERP_TENANT_DB_SSLMODE: 'no-verify' })).toThrow();
+    expect(() => tenantTls({ ERP_TENANT_DB_SSLMODE: 'disable', ERP_TENANT_DB_SSLROOTCERT: 'unused' })).toThrow();
+  });
+
+  it.each([
+    { companyId: 'different' }, { schema: 'public' }, { database: 'postgres' }, { port: '5432' },
+    { role: 'postgres' }, { role: 'erp_app' }, { role: 'erp_app_' + 'f'.repeat(32) }, { password: 'unexpected' },
+    ...['a', key.slice(1), key + '0', key.toUpperCase(), 'g'.repeat(32)].map(invalid => ({
+      database: 't_' + invalid, role: 'erp_app_' + invalid,
+    })),
+  ])(
     'rejects invalid placement fields (%o)', async (patch) => {
-      const resolver = new PomeloTenantPlacementResolver('https://control.example', 'test', 'test', undefined,
+      const resolver = new PomeloTenantPlacementResolver('https://control.example', 'test', undefined,
         async () => Response.json({ ...responseBody, ...patch }));
       await expect(resolver.resolveTenantPlacement('company/1')).rejects.toMatchObject({ status: 503, code: 'placement_unavailable' });
     },
@@ -84,7 +104,7 @@ describe('tenant placement', () => {
 
   it.each<TenantPlacementState>(['active', 'read_only', 'migrating', 'maintenance', 'disabled'])(
     'applies %s placement restrictions', async (state) => {
-      const resolver = new PomeloTenantPlacementResolver('https://control.example', 'test', 'test', undefined,
+      const resolver = new PomeloTenantPlacementResolver('https://control.example', 'test', undefined,
         async () => Response.json({ ...responseBody, state }));
       const placement = await resolver.resolveTenantPlacement('company/1');
       expect(placement.state).toBe(state);

@@ -20,7 +20,7 @@ WORKDIR /app
 RUN apt-get update \
   && apt-get install -y --no-install-recommends chromium fonts-noto-cjk fonts-noto-core \
   && rm -rf /var/lib/apt/lists/* \
-  && useradd --system --uid 10001 erp
+  && useradd --system --uid 10001 --create-home erp
 
 ARG ERP_RELEASE_COMMIT=unknown
 ENV NODE_ENV=production ERP_AUTH_MODE=pomelo ERP_SERVE_WEB=1 PORT=8080 \

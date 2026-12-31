@@ -1,26 +1,37 @@
--- Run in each ERP-enabled company database as its provisioning owner.
--- Set the login password using Secret Manager and the control plane.
+-- Run inside the placed database as its non-superuser owner (CREATEROLE).
+-- The provisioner sets the password separately using a locally computed
+-- SCRAM-SHA-256 verifier. No role-level search_path is needed in Pomelo.
 DO $$
+DECLARE
+  app_role text := 'erp_app_' || substring(current_database() from '^t_([0-9a-f]{32})$');
+  dev boolean := current_setting('erp.dev_provisioning', true) = 'on';
 BEGIN
-  IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'erp_app') THEN
-    CREATE ROLE erp_app LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;
+  IF dev THEN
+    app_role := 'erp_app';
+  ELSIF app_role IS NULL THEN
+    RAISE EXCEPTION 'Invalid Pomelo database name';
   END IF;
-  ALTER ROLE erp_app LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS;
+  IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = app_role) THEN
+    EXECUTE format('CREATE ROLE %I LOGIN NOINHERIT', app_role);
+  END IF;
   IF EXISTS (
-    SELECT FROM pg_auth_members AS memberships
-    JOIN pg_roles AS roles ON roles.oid = memberships.member
-    WHERE roles.rolname = 'erp_app'
+    SELECT FROM pg_roles r WHERE r.rolname = app_role AND (
+      NOT r.rolcanlogin OR r.rolsuper OR r.rolcreatedb OR r.rolcreaterole
+      OR r.rolreplication OR r.rolbypassrls OR r.rolinherit
+      OR EXISTS (SELECT FROM pg_auth_members WHERE member = r.oid)
+    )
   ) THEN
-    RAISE EXCEPTION 'erp_app must have no role memberships';
+    RAISE EXCEPTION 'Unexpected ERP role privileges';
   END IF;
-  EXECUTE format('REVOKE CONNECT, TEMPORARY ON DATABASE %I FROM PUBLIC', current_database());
-  EXECUTE format('GRANT CONNECT ON DATABASE %I TO erp_app', current_database());
-  EXECUTE format('REVOKE CREATE, TEMPORARY ON DATABASE %I FROM erp_app', current_database());
-  EXECUTE format('ALTER ROLE erp_app IN DATABASE %I SET search_path = erp', current_database());
+  EXECUTE format('REVOKE ALL ON DATABASE %I FROM PUBLIC, %I', current_database(), app_role);
+  EXECUTE format('GRANT CONNECT ON DATABASE %I TO %I', current_database(), app_role);
+  IF dev THEN
+    EXECUTE format('ALTER ROLE %I IN DATABASE %I SET search_path = erp', app_role, current_database());
+  END IF;
+
+  CREATE SCHEMA IF NOT EXISTS erp;
+  REVOKE ALL ON SCHEMA erp FROM PUBLIC;
+  EXECUTE format('GRANT USAGE, CREATE ON SCHEMA erp TO %I', app_role);
+  EXECUTE format('REVOKE ALL ON SCHEMA public FROM PUBLIC, %I', app_role);
 END
 $$;
-
-CREATE SCHEMA IF NOT EXISTS erp;
-REVOKE ALL ON SCHEMA erp FROM PUBLIC;
-GRANT USAGE, CREATE ON SCHEMA erp TO erp_app;
-REVOKE ALL ON SCHEMA public FROM PUBLIC, erp_app;

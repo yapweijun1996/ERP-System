@@ -95,7 +95,7 @@ async function inventory(client: Client, group: string): Promise<TableCount[]> {
 async function dumpSource(request: ExportRequest, output: string) {
   const { ERP_EXPORT_USER: role, ERP_EXPORT_PASSWORD: password } = process.env;
   check(role && password, 'Supply the dedicated export role through ERP_EXPORT_USER and ERP_EXPORT_PASSWORD.');
-  const resolver = createTenantPlacementResolver({ ...process.env, ERP_DB_PASSWORD: password });
+  const resolver = createTenantPlacementResolver();
   const placement = await resolver.resolveTenantPlacement(request.group);
   assertTenantAvailable(placement);
   check(placement.database === request.database && placement.companyId === request.group && placement.schema === 'erp',
@@ -104,8 +104,9 @@ async function dumpSource(request: ExportRequest, output: string) {
   const host = url ? url.hostname.replace(/^\[|\]$/g, '') : placement.connection.host;
   const pgPort = url ? Number(url.port || 5432) : placement.connection.port;
   check(host && pgPort, 'Incomplete placement endpoint.');
+  const { ssl } = placement.connection;
   const client = new Client({
-    host, port: pgPort, user: role, password, database: request.database,
+    host, port: pgPort, user: role, password, database: request.database, ssl,
     connectionTimeoutMillis: 10_000, options: '-c default_transaction_read_only=on -c search_path=pg_catalog',
   });
   try {
@@ -121,8 +122,9 @@ async function dumpSource(request: ExportRequest, output: string) {
     await mkdir(output, { mode: 0o700 });
     const env = {
       ...pgEnv(host, pgPort, request.database, role), PGPASSWORD: password,
-      PGOPTIONS: '-c default_transaction_read_only=on', PGSSLMODE: process.env.PGSSLMODE,
-      PGSSLROOTCERT: process.env.PGSSLROOTCERT,
+      PGOPTIONS: '-c default_transaction_read_only=on',
+      PGSSLMODE: ssl === undefined ? process.env.PGSSLMODE : ssl ? 'verify-full' : 'disable',
+      PGSSLROOTCERT: process.env.ERP_TENANT_DB_SSLROOTCERT ?? process.env.PGSSLROOTCERT,
     };
     await exec(program('pg_dump'), [
       '--no-password', '--format=custom', '--schema=erp', '--strict-names', '--no-privileges', '--no-owner',

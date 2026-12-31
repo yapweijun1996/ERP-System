@@ -120,6 +120,11 @@ and 375 px. See [Pass 10 screenshots](screenshots/pass10/finance-pnl-1440.jpg).
 
 ## Pomelo satellite (EPIC-070)
 
+TASK-316 binds each placement to its matching PostgreSQL login and supports
+verified tenant TLS. Local PG16 tests cover SCRAM, first sign-in, forced RLS,
+database isolation and export with a provisioner-owned schema. The placement
+and identity endpoints are local fixtures. Live integration remains unverified.
+
 TASK-315 adds a [reviewed operator export](POMELO-TENANT-DB.md#reviewed-group-export)
 with schema dump, per-table CSVs, verified documents, checksums and a disposable
 PostgreSQL 16 restore. Verification covers synthetic data and mocked placement.

@@ -1,6 +1,18 @@
 import { Client } from 'pg';
+import { createHash, createHmac, pbkdf2Sync, randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { assertTenantAvailable, tenantIdentifier, type TenantPlacement } from './tenantPlacement';
+
+// PostgreSQL role DDL accepts a SCRAM verifier in place of a cleartext password.
+export function scramVerifier(password: string): string {
+  const salt = randomBytes(16);
+  const iterations = 4096;
+  const salted = pbkdf2Sync(password, salt, iterations, 32, 'sha256');
+  const clientKey = createHmac('sha256', salted).update('Client Key').digest();
+  const storedKey = createHash('sha256').update(clientKey).digest('base64');
+  const serverKey = createHmac('sha256', salted).update('Server Key').digest('base64');
+  return `SCRAM-SHA-256$${iterations}:${salt.toString('base64')}$${storedKey}:${serverKey}`;
+}
 
 export function validateTenantProvisioning(env: NodeJS.ProcessEnv = process.env): void {
   if (env.ERP_TENANT_PROVISIONING == null) return;
@@ -46,12 +58,10 @@ export async function provisionDevTenant(
     try {
       await target.connect();
       await target.query('begin');
+      await target.query("set local erp.dev_provisioning = 'on'");
       await target.query(roles);
-      const { rows: [command] } = await target.query<{ ddl: string }>(
-        "select format('alter role erp_app password %L', $1::text) as ddl",
-        [decodeURIComponent(tenantUrl.password)],
-      );
-      await target.query(command.ddl);
+      const verifier = scramVerifier(decodeURIComponent(tenantUrl.password));
+      await target.query(`alter role erp_app password '${verifier}'`);
       await target.query('commit');
     } finally {
       await target.end();
