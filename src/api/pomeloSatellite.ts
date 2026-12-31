@@ -75,7 +75,8 @@ export function createPomeloSatellite(platformDb: DB, options: PomeloSatelliteOp
     res.setHeader('Cache-Control', 'no-store');
     const token = bearerToken(req.get('authorization'));
     if (!token) throw new PomeloAuthError(401, 'pomelo_auth_required', 'A Pomelo access token is required.');
-    const identity = await verifier.verify(token);
+    // A sign-in reconciles group grants even when Pomelo reuses the token.
+    const identity = await verifier.verify(token, { fresh: true });
     const placement = await resolve(identity.company_id);
     assertTenantAvailable(placement);
     await provisionDevTenant(placement);

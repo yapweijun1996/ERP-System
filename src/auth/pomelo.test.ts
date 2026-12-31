@@ -3,7 +3,7 @@ import { bearerToken, PomeloVerifier, pomeloRoleTemplate } from './pomelo';
 
 const identity = {
   sub: 'Subject-42', company_id: 'company-a', company_name: 'Company A',
-  app_id: 'erp', role: 'owner', scopes: ['erp'], name: 'Test User',
+  app_id: 'erp', role: 'manager', scopes: ['erp'], name: 'Test User',
 };
 
 describe('Pomelo verification', () => {
@@ -44,9 +44,9 @@ describe('Pomelo verification', () => {
   it('extracts a single bearer credential and maps only supported roles', () => {
     expect(bearerToken('bearer token')).toBe('token');
     expect(bearerToken('Bearer a b')).toBeUndefined();
-    expect(pomeloRoleTemplate('owner')).toBe('company_owner');
+    expect(() => pomeloRoleTemplate('owner')).toThrow(expect.objectContaining({ code: 'pomelo_role_invalid' }));
     expect(pomeloRoleTemplate('superadmin')).toBe('company_owner');
-    expect(pomeloRoleTemplate('manager')).toBe('company_admin');
+    expect(pomeloRoleTemplate('manager')).toBe('company_owner');
     expect(pomeloRoleTemplate('staff')).toBe('employee');
     expect(() => pomeloRoleTemplate('unknown')).toThrow();
   });

@@ -14,6 +14,8 @@ import { chromium } from 'playwright';
 import { Pool } from 'pg';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { sql } from 'drizzle-orm';
+import { roleTemplate } from '../auth/accessCatalog';
+import { insertProvisionedCompanyRole } from '../modules/setup/platformProvisioning';
 import { PomeloVerifier } from '../auth/pomelo';
 import { PomeloTenantPlacementResolver, tenantTls, type TenantPlacementState } from '../data/tenantPlacement';
 import { scramVerifier } from '../data/tenantProvisioning';
@@ -78,7 +80,7 @@ function authHeaders(response: Response): Record<string, string> {
 describe.skipIf(process.env.ERP_TEST_TENANT_POSTGRES !== '1')('Pomelo HTTP and disposable PostgreSQL 16', () => {
   const states = new Map<string, TenantPlacementState>();
   const companies = new Map([[COMPANY_A, DB_A], [COMPANY_B, DB_B]]);
-  const roles = new Map([['alpha', 'owner'], ['beta', 'owner'], ['staff', 'staff'], ['manager', 'manager']]);
+  const roles = new Map([['alpha', 'manager'], ['beta', 'superadmin'], ['staff', 'staff'], ['manager', 'manager']]);
   const pools = new TenantPoolManager();
   let pgDir: string | undefined;
   let clusterRunning = false;
@@ -359,7 +361,6 @@ describe.skipIf(process.env.ERP_TEST_TENANT_POSTGRES !== '1')('Pomelo HTTP and d
     const managerUser = await manager.json();
     expect((await fetch(base + PATH, { headers: authHeaders(manager) })).status).toBe(200);
     roles.set('manager', 'staff');
-    now += 60_000;
     const downgraded = await signIn('manager');
     expect(downgraded.status).toBe(200);
     expect((await downgraded.json()).userId).toBe(managerUser.userId);
@@ -367,14 +368,29 @@ describe.skipIf(process.env.ERP_TEST_TENANT_POSTGRES !== '1')('Pomelo HTTP and d
     expect((await fetch(base + PATH, { headers: authHeaders(manager) })).status).toBe(403);
   });
 
-  it('creates and switches companies only inside the owner’s bound group', async () => {
-    roles.set('second', 'owner');
-    roles.set('admin', 'manager');
+  it('lets managers create and switch companies only inside their bound group', async () => {
+    roles.set('second', 'manager');
+    roles.set('admin', 'staff');
     const owner = await signIn('alpha');
     const main = await owner.json();
     const ownerHeaders = authHeaders(owner);
     const second = authHeaders(await signIn('second'));
-    const adminHeaders = authHeaders(await signIn('admin'));
+    const secondMain = authHeaders(await signIn('second'));
+    const legacy = await signIn('admin');
+    const adminHeaders = authHeaders(legacy);
+    const { userId } = await legacy.json();
+    // Reproduce a pre-upgrade manager's managed Company Admin assignment.
+    const scope = { masterFn: main.masterFn, companyFn: main.activeCompanyFn };
+    const placed = createPlacedDb(pools, await resolver.resolveTenantPlacement(COMPANY_A), scope);
+    await placed.transaction(async tx => {
+      const template = roleTemplate('company_admin')!;
+      const roleId = await insertProvisionedCompanyRole(tx, scope.masterFn, scope.companyFn,
+        template.name, template.key, template.permissions, Object.keys(template.scopes));
+      await tx.execute(sql`update user_company set role_id=${roleId}
+        where user_id=${userId} and company_fn=${scope.companyFn}`);
+      await tx.execute(sql`update user_company_role set role_id=${roleId}
+        where user_id=${userId} and company_fn=${scope.companyFn} and assignment_reason='Pomelo SSO'`);
+    });
     const other = authHeaders(await signIn('beta'));
     const post = (path: string, body: unknown, headers = ownerHeaders, key = 'group-company-create') =>
       fetch(base + path, {
@@ -383,6 +399,7 @@ describe.skipIf(process.env.ERP_TEST_TENANT_POSTGRES !== '1')('Pomelo HTTP and d
       });
     const session = async (headers = ownerHeaders) => (await fetch(base + '/api/auth/session', { headers })).json();
     const input = { name: 'Test subsidiary', country: 'MY' };
+    expect(await session()).toMatchObject({ pomeloGroupOwner: true, capabilities: { isCompanyOwner: true } });
     expect((await post('/api/platform/companies', input)).status).toBe(404);
     expect((await post(COMPANIES, input, { ...ownerHeaders, 'X-CSRF-Token': '' })).status).toBe(403);
     expect((await post(COMPANIES, { ...input, masterFn: main.masterFn })).status).toBe(400);
@@ -419,14 +436,25 @@ describe.skipIf(process.env.ERP_TEST_TENANT_POSTGRES !== '1')('Pomelo HTTP and d
     expect((await post(SWITCH, { companyFn: main.activeCompanyFn })).status).toBe(200);
     expect((await (await fetch(base + PATH, { headers: ownerHeaders })).json()).data).toEqual([expect.objectContaining({ code: 'ALPHA' })]);
     expect((await post(SWITCH, { companyFn }, second)).status).toBe(200);
-    roles.set('second', 'manager');
-    now += 60_000;
+    // Reuse the same token immediately, inside the verifier's usual cache TTL.
+    roles.set('second', 'staff');
     const demoted = await signIn('second');
     expect((await session(authHeaders(demoted))).companyFns).toEqual([main.activeCompanyFn]);
+    expect(await session(secondMain)).toMatchObject({
+      pomeloGroupOwner: false, companyFns: [main.activeCompanyFn], capabilities: { isCompanyOwner: false },
+    });
+    expect((await post(COMPANIES, input, secondMain)).status).toBe(403);
+    expect((await post(SWITCH, { companyFn }, secondMain)).status).toBe(403);
     expect((await fetch(base + PATH, { headers: second })).status).toBe(401);
-    roles.set('late', 'owner');
-    const late = await signIn('late');
+    const demotedUser = await demoted.json();
+    const grants = await placed.execute(sql`select r.source_template_key from user_company_role a
+      join role r on r.role_id=a.role_id where r.master_fn=${main.masterFn} and a.user_id=${demotedUser.userId}
+      and a.assignment_reason='Pomelo SSO' and a.revoked_at is null`);
+    expect(grants.rows).toEqual([{ source_template_key: 'employee' }]);
+    roles.set('admin', 'manager');
+    const late = await signIn('admin');
     const lateUser = await late.json();
+    expect(lateUser.userId).toBe(userId);
     const lateHeaders = authHeaders(late);
     expect((await post(SWITCH, { companyFn }, lateHeaders)).status).toBe(200);
     const db = admin(DB_A);

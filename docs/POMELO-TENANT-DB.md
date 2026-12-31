@@ -19,13 +19,15 @@ existing single-database configuration.
 2. The browser POSTs to `/api/auth/pomelo/session` with the Pomelo bearer token.
    ERP calls `GET ${POMELO_ISSUER}/apps/api/v1/me` and requires a successful
    response for `app_id: "erp"` with `sub`, `company_id`, `company_name`,
-   `role` and `scopes`. Identity results are cached for up to 60 seconds by
-   SHA-256 token digest. The issuer defaults to `https://app.pomelostem.com`.
+   `role` and `scopes`. Every sign-in fetches a fresh identity, even for the
+   same token. Feedback requests can reuse the result for up to 60 seconds
+   by SHA-256 token digest. The issuer defaults to `https://app.pomelostem.com`.
 3. ERP resolves the verified company, checks its placement state and applies
    pending migrations under an advisory lock. A transaction bootstraps the
    ERP Master and Company plus the user's company membership. The verified
-   subject binds to a stable ERP identity. Owner and superadmin map to Company
-   Owner, manager to Company Admin, and staff to the canonical Employee role.
+   subject binds to a stable ERP identity. Pomelo `manager` and `superadmin`
+   map to ERP Company Owner (group owner). `staff` maps to Employee.
+   ERP rejects other roles, including `owner`.
    An Employee can use My Work after HR links a real employee profile.
 4. ERP sends its usual `erp_session` HttpOnly cookie and `erp_csrf` cookie
    with SameSite=Strict. The platform database stores the session and CSRF
@@ -55,8 +57,8 @@ Creation keeps the current company selected. Signing in again starts in the
 main company.
 
 - `POST /api/settings/companies` accepts only `name`, `country` and optional
-  `language`. It requires CSRF, an `Idempotency-Key`, a live Pomelo owner or
-  superadmin assignment in the main company, `settings.manage` and
+  `language`. It requires CSRF, an `Idempotency-Key`, a live Pomelo SSO
+  Company Owner grant in the main company, `settings.manage` and
   `session.switch_company`. The server generates the company key, initializes
   operations and assigns the existing SSO owners in one audited transaction.
   No extra database, Platform principal or password is created.
@@ -65,10 +67,14 @@ main company.
   membership and the target Master. Only the active company in the platform
   session changes. Both actions require an active placement. A browser can
   send `X-ERP-Expected-Company` to reject writes from a stale tab.
-- Verified SSO role changes update inherited owner roles at sign-in. Existing
-  sub-company sessions require current owner grants in both companies. Local
-  Company Admin authority alone cannot create or switch group companies.
-  Human feedback uses the original Pomelo group ticket endpoint and records
+- After upgrading, managers with the previous Company Admin assignment must
+  sign in again to receive Company Owner grants in the main company and
+  existing sub-companies. Company Admin alone cannot create or switch companies.
+- When a manager becomes staff, the next successful sign-in revokes managed
+  owner grants across the group. Existing main-company sessions see the
+  reduced permissions on their next request. Existing sub-company sessions
+  return 401 because they require current owner grants in both companies.
+- Human feedback uses the original Pomelo group ticket endpoint and records
   its reference in the active ERP company.
 
 ## TK-1432 placement contract

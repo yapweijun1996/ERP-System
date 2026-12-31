@@ -43,11 +43,12 @@ export class PomeloVerifier {
     }
   }
 
-  async verify(token: string): Promise<PomeloIdentity> {
+  async verify(token: string, { fresh = false } = {}): Promise<PomeloIdentity> {
     if (!token || token.length > 8192 || /\s/.test(token)) {
       throw new PomeloAuthError(401, 'pomelo_auth_required', 'A Pomelo access token is required.');
     }
     const key = createHash('sha256').update(token).digest('hex');
+    if (fresh) this.cache.delete(key);
     const cached = this.cache.get(key);
     if (cached && cached.expiresAt > this.now()) return cached.identity;
     let response: Response;
@@ -85,13 +86,11 @@ export class PomeloVerifier {
   }
 }
 
-export function pomeloRoleTemplate(role: string): 'company_owner' | 'company_admin' | 'employee' {
+export function pomeloRoleTemplate(role: string): 'company_owner' | 'employee' {
   switch (role.toLowerCase()) {
-    case 'owner':
     case 'superadmin':
-      return 'company_owner';
     case 'manager':
-      return 'company_admin';
+      return 'company_owner';
     case 'staff':
       return 'employee';
     default:

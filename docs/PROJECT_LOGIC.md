@@ -17,10 +17,15 @@ session and backup roles retain their own grants. See the
 [placement contract](POMELO-TENANT-DB.md#tk-1432-placement-contract)
 and `src/api/pomeloPostgres.integration.test.ts`.
 
-## Pomelo group companies (EPIC-070, TASK-314)
+## Pomelo group companies (EPIC-070, TASK-314, TASK-318)
 
 In satellite mode, `pomeloCompanyScope` derives the single Master and main
-Company from the verified placement key. In `src/modules/setup/pomeloProvisioning.ts`,
+Company from the verified placement key. Each sign-in refreshes the Pomelo
+identity. `pomeloRoleTemplate` in `src/auth/pomelo.ts` maps `manager` and
+`superadmin` to Company Owner and `staff` to Employee. In
+`src/modules/setup/pomeloProvisioning.ts`, `provisionPomeloIdentityWithin`
+replaces the previous managed grant and `syncGroupOwnership` grants or
+revokes inherited ownership when the user's owner status changes.
 `createPomeloCompanyWithin` shares `insertOwnedCompanyWithin` and
 `initializeCompanyOperationsWithin` with standalone provisioning. It reuses
 the SSO users and records the new owner grants. The provisioning lock also
