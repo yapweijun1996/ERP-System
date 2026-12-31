@@ -26,10 +26,10 @@ import { createPomeloSatellite } from './pomeloSatellite';
 
 const exec = promisify(execFile);
 const PG_BIN = process.env.ERP_TEST_PG_BIN ?? '/usr/lib/postgresql/16/bin';
-const COMPANY_A = 'company-alpha';
-const COMPANY_B = 'company-beta';
-const DB_A = 't_' + 'a'.repeat(32);
-const DB_B = 't_' + 'b'.repeat(32);
+const COMPANY_A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+const COMPANY_B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+const DB_A = 't_' + COMPANY_A.replaceAll('-', '');
+const DB_B = 't_' + COMPANY_B.replaceAll('-', '');
 const tenantRole = (dbName: string) => 'erp_app_' + dbName.slice(2);
 const PATH = '/api/hr/organization/business_unit';
 const COMPANIES = '/api/settings/companies';

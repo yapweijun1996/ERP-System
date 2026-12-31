@@ -125,8 +125,12 @@ export class PomeloTenantPlacementResolver implements TenantPlacementResolver {
   }
 
   private async lookup(companyId: string): Promise<TenantPlacement> {
-    const url = `${this.internalUrl.replace(/\/+$/, '')}/internal/placements/${encodeURIComponent(companyId)}?app=erp`;
     const unavailable = () => new TenantPlacementError(503, 'placement_unavailable', 'Workspace placement is temporarily unavailable.', 60);
+    if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(companyId)) throw unavailable();
+    const key = companyId.replaceAll('-', '').toLowerCase();
+    const database = `t_${key}`;
+    const role = `erp_app_${key}`;
+    const url = `${this.internalUrl.replace(/\/+$/, '')}/internal/placements/${encodeURIComponent(companyId)}?app=erp`;
     let response: Response;
     try {
       response = await this.fetcher(url, {
@@ -147,22 +151,20 @@ export class PomeloTenantPlacementResolver implements TenantPlacementResolver {
     }
     if (!response.ok) throw unavailable();
     const body = await response.json().catch(() => null) as Record<string, unknown> | null;
-    if (body?.companyId !== companyId || typeof body.database !== 'string'
-      || !/^t_[0-9a-f]{32}$/.test(body.database)
-      || body.schema !== 'erp' || body.role !== `erp_app_${body.database.slice(2)}` || 'password' in body
+    if (body?.companyId !== companyId || body.database !== database || body.role !== role
+      || body.schema !== 'erp' || 'password' in body
       || typeof body.host !== 'string' || !/^[a-zA-Z0-9.:_-]{1,253}$/.test(body.host)
       || typeof body.port !== 'number' || !Number.isInteger(body.port) || body.port < 1 || body.port > 65535
       || !STATES.has(body.state)) {
       throw unavailable();
     }
-    const role = body.role;
     return {
       companyId,
-      database: body.database,
+      database,
       schema: body.schema,
       state: body.state as TenantPlacementState,
       connection: {
-        database: body.database, host: body.host, port: body.port,
+        database, host: body.host, port: body.port,
         user: role,
         // Derive only at authentication time, keeping the password out of cached placements.
         password: () => createHmac('sha256', this.secret).update(`pomelo-db-role-v1:${role}`).digest('base64url'),

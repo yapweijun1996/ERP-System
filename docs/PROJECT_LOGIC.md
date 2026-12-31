@@ -4,10 +4,11 @@ Use [CONTEXT.md](../CONTEXT.md) to choose the relevant section. Source and tests
 are the implementation evidence. See the private KB workflow in
 [AGENTS.md](../AGENTS.md#main-project-knowledge-base), which the original owner may optionally use.
 
-## Pomelo placement (EPIC-070, TASK-316)
+## Pomelo placement (EPIC-070, TASK-316, TASK-317)
 
 `PomeloTenantPlacementResolver` in `src/data/tenantPlacement.ts` requires
-the same 32-digit lowercase hex key in the database and role. The driver
+both database and role keys to equal the verified company UUID with hyphens
+removed and hex digits lowercased. The driver
 derives the password from the ERP app secret at authentication time.
 The provisioner owns schema `erp`. The per-company login owns migrated
 objects and obeys forced RLS. `createPlacedDb` sets the transaction-local

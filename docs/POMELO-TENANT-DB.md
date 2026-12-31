@@ -83,8 +83,9 @@ X-Pomelo-App: erp
 
 The response is `{ companyId, database, host, port, schema, role, state }`.
 ERP requires the requested company, schema `erp`, database `t_<key>` and
-role `erp_app_<key>` with the **same 32 lowercase hexadecimal digits**. It
-rejects a password field, redirects and invalid endpoints. The request timeout
+role `erp_app_<key>`. ERP derives the key from the verified company UUID by
+removing hyphens and lowercasing its 32 hex digits. It rejects even a matching
+pair for another UUID, a password field, redirects and invalid endpoints. The request timeout
 is five seconds and successful placements are cached for 60 seconds per process.
 
 Both sides derive the role password as unpadded base64url of HMAC-SHA256.
