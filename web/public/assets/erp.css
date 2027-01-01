@@ -125,6 +125,7 @@ body.auth-locked{overflow:auto;}
 .platform-realm-tab:focus-visible{position:relative;z-index:1;outline-offset:2px;}
 .auth-form{display:flex;flex-direction:column;gap:13px;min-width:0;}
 .auth-form .btn{width:100%;min-width:0;justify-content:center;}
+#authView .pomelo-login-panel{background:var(--surface);}
 #pomeloLoginAction{justify-content:center;}
 .auth-login-divider{border-top:1px solid var(--hairline);}
 .auth-realm-panel{display:flex;flex-direction:column;gap:13px;min-width:0;}

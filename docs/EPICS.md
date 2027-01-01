@@ -2793,6 +2793,7 @@ ERP implements Pomelo App Contract v1 as app `erp`. See the
 | TASK-315 | Done | Export a single group's ERP schema and verify a disposable PG16 restore |
 | TASK-316 | Done | Authenticate placement and connect with a per-company PostgreSQL role |
 | TASK-319 | Done | Complete standalone PKCE sign-in and ERP logout in the Pomelo API build |
+| TASK-320 | Done | Respect the saved theme on the Pomelo sign-in card and distinguish API and Demo install prompts |
 
 The Pomelo satellite image enables standalone sign-in at build time.
 TASK-267 adds Pomelo authentication, TK-1432 placement, schema-isolated company

@@ -1507,6 +1507,7 @@
   "wo.title": "工单",
   "pwa.install": "安装",
   "pwa.installBody": "将演示系统添加到主屏幕，以应用方式快速访问。",
+  "pwa.installBodyApi": "将 Aria ERP 添加到主屏幕，以应用方式快速访问。",
   "pwa.installTitle": "安装 ERP 系统",
   "pwa.later": "稍后",
   "pwa.sourceUpdateBody": "已有新的源代码。立即更新以载入最新 ERP 演示文件。",

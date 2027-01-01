@@ -29,6 +29,10 @@ try {
     return element?.classList.contains('show') && element.getBoundingClientRect().top >= 0;
   });
   await banner.locator('.pwa-primary').waitFor({ state: 'visible' });
+  const apiMode = await page.evaluate(() => window.erpDataMode() === 'api');
+  assert.equal(await banner.locator('.pwa-copy span').textContent(), apiMode
+    ? 'Add Aria ERP to your home screen for app-style access.'
+    : 'Add the demo to your home screen for app-style access.');
   const desktop = await banner.boundingBox();
   assert.ok(desktop, 'install prompt has a desktop bounding box');
   assert.ok(1280 - (desktop.x + desktop.width) <= 24, `desktop banner right edge is within 24px: ${JSON.stringify(desktop)}`);

@@ -327,6 +327,7 @@ function renderApiUnavailable(){
   host.querySelector('#apiRetryBtn').addEventListener('click',()=>location.reload());
 }
 function renderPomeloLogin(ed,signInError=''){
+  syncTheme(storedTheme());
   setAuthShell(true);
   let host=document.getElementById('authView');
   if(!host){
@@ -336,7 +337,7 @@ function renderPomeloLogin(ed,signInError=''){
     document.body.insertBefore(host,$('#app'));
   }
   const hasSession=ed.hasSession();
-  host.innerHTML=`<section class="auth-panel" aria-labelledby="pomeloLoginTitle">
+  host.innerHTML=`<section class="auth-panel pomelo-login-panel" aria-labelledby="pomeloLoginTitle">
     <div class="auth-brand"><span class="mark brand-logo-mark">${window.erpBrandLogo()}</span><b>Aria ERP</b></div>
     <h1 class="wiz-h" id="pomeloLoginTitle">${hasSession?'Workspace access pending':'Sign in with Pomelo'}</h1>
     ${hasSession?'<p class="wiz-p">Ask your ERP administrator to check your workspace access or link your employee profile.</p>':''}
@@ -2047,8 +2048,12 @@ const screenMetaObserver=new MutationObserver(()=>{
 screenMetaObserver.observe($('#viewRoot'),{childList:true,subtree:true});
 
 /* ---------- theme ---------- */
-function syncThemeMeta(theme){
+function storedTheme(){
+  try{return localStorage.getItem('aria-theme');}catch{return 'light';}
+}
+function syncTheme(theme){
   const normalized=theme==='dark'?'dark':'light';
+  document.documentElement.setAttribute('data-theme',normalized);
   const fallback=normalized==='dark'?'#000000':'#F5F5F7';
   let statusColor=fallback;
   try{
@@ -2065,11 +2070,10 @@ function syncThemeMeta(theme){
   const colorSchemeMeta=document.querySelector('meta[name="color-scheme"]');
   if(colorSchemeMeta) colorSchemeMeta.setAttribute('content',normalized);
   document.documentElement.style.colorScheme=normalized;
+  return normalized;
 }
 function applyTheme(t){
-  const theme=t==='dark'?'dark':'light';
-  document.documentElement.setAttribute('data-theme',theme);
-  syncThemeMeta(theme);
+  const theme=syncTheme(t);
   try{localStorage.setItem('aria-theme',theme);}catch{}
   const moon=$('#themeBtn'); if(moon)moon.innerHTML=ic(theme==='dark'?'sun':'moon');
   const sw=$('#acctThemeSw'); if(sw)sw.classList.toggle('on',theme==='dark');
@@ -2778,8 +2782,7 @@ async function boot(){
   const wiz=$('#setupWizardView');
   const apiUnavail=$('#apiUnavailableView'); if(apiUnavail) apiUnavail.remove();
   // theme
-  let themePref='light'; try{themePref=localStorage.getItem('aria-theme')||'light';}catch{}
-  applyTheme(themePref);
+  applyTheme(storedTheme());
   // personal prefs: palette + density
   restorePalette();
   try{ if(localStorage.getItem('aria-density')==='compact') document.documentElement.setAttribute('data-density','compact'); }catch{}

@@ -1497,6 +1497,7 @@
   "wo.title": "作業指示書",
   "pwa.install": "インストール",
   "pwa.installBody": "デモをホーム画面へ追加してアプリのように利用できます。",
+  "pwa.installBodyApi": "Aria ERP をホーム画面に追加してアプリのように利用できます。",
   "pwa.installTitle": "ERPシステムをインストール",
   "pwa.later": "後で",
   "pwa.sourceUpdateBody": "新しいソースコードがあります。今すぐ更新して最新のERPデモファイルを読み込みます。",

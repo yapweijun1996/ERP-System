@@ -1497,6 +1497,7 @@
   "wo.title": "Lệnh làm việc",
   "pwa.install": "Cài đặt",
   "pwa.installBody": "Thêm bản demo vào màn hình chính để truy cập như ứng dụng.",
+  "pwa.installBodyApi": "Thêm Aria ERP vào màn hình chính để truy cập như ứng dụng.",
   "pwa.installTitle": "Cài đặt hệ thống ERP",
   "pwa.later": "Để sau",
   "pwa.sourceUpdateBody": "Có mã nguồn mới. Cập nhật ngay để tải các tệp demo ERP mới nhất.",

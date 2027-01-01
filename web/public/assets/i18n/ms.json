@@ -1507,6 +1507,7 @@
   "wo.title": "Pesanan Kerja",
   "pwa.install": "Pasang",
   "pwa.installBody": "Tambah demo pada skrin utama untuk akses seperti aplikasi.",
+  "pwa.installBodyApi": "Tambah Aria ERP pada skrin utama untuk akses seperti aplikasi.",
   "pwa.installTitle": "Pasang Sistem ERP",
   "pwa.later": "Kemudian",
   "pwa.sourceUpdateBody": "Kod sumber baharu tersedia. Kemas kini sekarang untuk memuatkan fail demo ERP terkini.",

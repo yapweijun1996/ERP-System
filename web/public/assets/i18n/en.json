@@ -1481,6 +1481,7 @@
   "wo.title": "Work Orders",
   "pwa.install": "Install",
   "pwa.installBody": "Add the demo to your home screen for app-style access.",
+  "pwa.installBodyApi": "Add Aria ERP to your home screen for app-style access.",
   "pwa.installTitle": "Install ERP System",
   "pwa.later": "Later",
   "pwa.sourceUpdateBody": "New source code is available. Update now to load the latest ERP demo files.",

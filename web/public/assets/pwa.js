@@ -81,7 +81,9 @@
     deferredInstallPrompt = event;
     showToast({
       title:copy('pwa.installTitle','Install ERP System'),
-      body:copy('pwa.installBody','Add the demo to your home screen for app-style access.'),
+      body:window.erpDataMode?.()==='api'
+        ? copy('pwa.installBodyApi','Add Aria ERP to your home screen for app-style access.')
+        : copy('pwa.installBody','Add the demo to your home screen for app-style access.'),
       primary:copy('pwa.install','Install'),
       secondary:copy('pwa.later','Later'),
       async onPrimary(){
