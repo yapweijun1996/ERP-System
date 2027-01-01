@@ -9,7 +9,7 @@ let SCREEN_RENDER_SEQUENCE = 0;
 let LOCALE_REFRESH_SEQUENCE = 0;
 let LOCALE_REFRESH_CONTEXT = null;
 let MY_WORK_CONTEXT = null;
-let SATELLITE_FEEDBACK = false;
+let POMELO_MODE = false;
 const DEMO_AUTH_KEY = 'aria-demo-auth';
 const API_LOGIN_HINT_KEY = 'aria-api-login-hint';
 
@@ -243,7 +243,8 @@ function wirePomeloUi(){
   $('#pomeloTopUp').addEventListener('click',dismiss);
   $('#pomeloSignOut').addEventListener('click',()=>{
     dismiss();
-    void session.signOut();
+    if(POMELO_MODE) void signOutDemo();
+    else void session.signOut();
   });
   menu.addEventListener('keydown',event=>{
     const index=items.indexOf(document.activeElement);
@@ -270,7 +271,7 @@ function wirePomeloUi(){
   window.addEventListener('erp:localechange',syncPomeloUi);
   syncPomeloUi();
   void session.initialize().then(error=>{
-    if(error) showPomeloSignInError(error);
+    if(error&&window.erpDataMode?.()!=='api') showPomeloSignInError(error);
     void session.setOsTitle(document.title);
   }).catch(()=>showPomeloSignInError(t('pomelo.signInFailed')));
 }
@@ -325,7 +326,7 @@ function renderApiUnavailable(){
   </section>`;
   host.querySelector('#apiRetryBtn').addEventListener('click',()=>location.reload());
 }
-function renderPomeloLogin(ed){
+function renderPomeloLogin(ed,signInError=''){
   setAuthShell(true);
   let host=document.getElementById('authView');
   if(!host){
@@ -342,15 +343,18 @@ function renderPomeloLogin(ed){
     <div class="auth-error" id="pomeloLoginError" role="alert"></div>
     <button class="btn primary lg" id="pomeloLoginAction" type="button">${hasSession?'Sign out':'Continue with Pomelo'}</button>
   </section>`;
+  const errorBox=host.querySelector('#pomeloLoginError');
+  errorBox.textContent=signInError;
   const button=host.querySelector('#pomeloLoginAction');
   button.addEventListener('click',async()=>{
     if(hasSession){ await signOutDemo(); return; }
     button.disabled=true;
+    errorBox.textContent='';
     try{
-      await ed.loginWithPomelo();
-      await boot();
+      if(await ed.loginWithPomelo()) await boot();
     }catch(error){
-      host.querySelector('#pomeloLoginError').textContent=error.message||'Pomelo sign-in failed.';
+      errorBox.textContent=error.message||'Pomelo sign-in failed.';
+    }finally{
       button.disabled=false;
     }
   });
@@ -539,7 +543,17 @@ async function signOutDemo(){
   window.ErpWebMcpConfirmation=null;
   /* api mode: destroy the real server-side session, not just a local flag. */
   if(window.ErpSystemDemo&&typeof window.ErpSystemDemo.logout==='function'){
-    try{ await window.ErpSystemDemo.logout(); }catch{}
+    try{ await window.ErpSystemDemo.logout(); }catch(error){
+      if(POMELO_MODE){
+        const message=error.message||'ERP sign-out failed. Please try again.';
+        const errorBox=$('#pomeloLoginError');
+        if(errorBox) errorBox.textContent=message;
+        else toast(message,'danger');
+        return;
+      }
+    }finally{
+      if(POMELO_MODE) await window.PomeloSession.signOut();
+    }
   }
   try{ localStorage.removeItem(DEMO_AUTH_KEY); }catch{}
   try{ history.replaceState({},'',location.pathname+location.search); }catch{}
@@ -783,7 +797,7 @@ const ROUTE_ACTION_PERMISSION={
   'sys-settings':'settings.read','company-onboarding':'admin.roles.write',
 };
 function productFeedbackEnabled(){
-  return SATELLITE_FEEDBACK||window.erpDataMode?.()!=='api';
+  return POMELO_MODE||window.erpDataMode?.()!=='api';
 }
 function routeCapabilityAllowed(route){
   if(route==='product-cases'&&productFeedbackEnabled()) return false;
@@ -2703,7 +2717,7 @@ async function boot(){
   const setupStatus=(apiMode && window.ErpPlatformWorkspace&&typeof window.ErpPlatformWorkspace.getSetupStatus==='function')
     ?await window.ErpPlatformWorkspace.getSetupStatus():null;
   const pomeloMode=apiMode&&setupStatus?.authMode==='pomelo';
-  SATELLITE_FEEDBACK=pomeloMode;
+  POMELO_MODE=pomeloMode;
   if(apiMode&&setupStatus&&setupStatus.requiresPlatformBootstrap
     &&window.ErpPlatformWorkspace&&typeof window.ErpPlatformWorkspace.renderBootstrap==='function'){
     window.ErpPlatformWorkspace.renderBootstrap();
@@ -2719,7 +2733,20 @@ async function boot(){
   const needsWizard = (ed && typeof ed.needsSetup==='function') ? await ed.needsSetup()
     : (typeof needsSetupWizard==='function' && needsSetupWizard());
   let signInError='';
-  if(!apiMode&&document.querySelector('meta[name="erp-host"]')?.content!=='github-pages'
+  let sessionCookiePresent=setupStatus?.sessionCookiePresent;
+  if(pomeloMode){
+    const provider=window.PomeloSession;
+    try{
+      signInError=await provider.initialize();
+      if(provider.consumeSignInCallback()){
+        // setup/status was fetched before this exchange set the ERP cookie.
+        sessionCookiePresent=await ed.loginWithPomelo({allowRedirect:false});
+      }
+    }catch(error){
+      renderPomeloLogin(ed,error.message||'Pomelo sign-in failed.');
+      return;
+    }
+  }else if(!apiMode&&document.querySelector('meta[name="erp-host"]')?.content!=='github-pages'
     &&(window.PomeloSession.signInOpen||window.PomeloSession.isSignedIn()||new URLSearchParams(location.search).get('host')==='os')){
     signInError=await window.PomeloSession.initialize();
   }
@@ -2734,10 +2761,10 @@ async function boot(){
   // A retained local signed-in flag never authorizes a failed fallback workspace.
   // Preserve the stored flags and data; the failure shell offers diagnosis/retry only.
   if(!apiMode&&showDemoStartupFailure())return;
-  const signedIn = (!pomeloMode || setupStatus.sessionCookiePresent) &&
+  const signedIn = (!pomeloMode || sessionCookiePresent) &&
     ((ed && typeof ed.isSignedIn==='function') ? await ed.isSignedIn() : isDemoSignedIn());
   if(!signedIn){
-    if(pomeloMode){ renderPomeloLogin(ed); return; }
+    if(pomeloMode){ renderPomeloLogin(ed,signInError); return; }
     if(typeof window.erpDataMode==='function' && window.erpDataMode()==='api'
       && window.ErpPlatformWorkspace&&typeof window.ErpPlatformWorkspace.renderLogin==='function'){
       window.ErpPlatformWorkspace.renderLogin(setupStatus&&setupStatus.hasPlatformAdmin&&!setupStatus.hasTenantAdmin?'platform':'tenant',setupStatus);

@@ -14,8 +14,9 @@ existing single-database configuration.
 ## Sign-in and sessions
 
 1. In API mode the frontend checks `GET /api/setup/status` for
-   `authMode: "pomelo"`. The sign-in button asks the host-provided
-   `globalThis.PomeloSession.getToken()` for a token. The token stays in memory.
+   `authMode: "pomelo"`. The sign-in button uses an existing Pomelo browser
+   or OS bridge token. Without one, it starts [PKCE authorization](POMELO-INTEGRATION.md#oauth-session).
+   A verified callback continues directly to the ERP session exchange.
 2. The browser POSTs to `/api/auth/pomelo/session` with the Pomelo bearer token.
    ERP calls `GET ${POMELO_ISSUER}/apps/api/v1/me` and requires a successful
    response for `app_id: "erp"` with `sub`, `company_id`, `company_name`,
@@ -38,7 +39,8 @@ existing single-database configuration.
    sign-in. An embed on `https://os.pomelostem.com` is same-site with ERP.
 5. Use `POST /api/auth/logout` with the existing CSRF header. This removes the
    platform session and clears ERP cookies even while the group DB is
-   disabled, read-only or offline. This leaves the host's Pomelo session intact.
+   disabled, read-only or offline. ERP also clears the local Pomelo tokens.
+   The host's Pomelo session remains intact.
 
 The satellite exposes the Pomelo human session flow. Legacy password and
 Platform tenant tooling and the independent Agent/MCP
@@ -295,8 +297,10 @@ template and mocked Pomelo endpoints. It runs the platform migration CLI,
 checks migrations, forced RLS, cross-database denial and read-only placement,
 and rehearses export using a separate backup login and both document stores.
 For desktop and 375 px Chromium verification, build the API bundle with
-`npm --prefix web run build -- --base=/` and run
-`ERP_TEST_POMELO_WEB=1 npm run test:pomelo:postgres`.
+`ERP_POMELO_SIGNIN=1 npm --prefix web run build -- --base=/` and run
+`ERP_TEST_POMELO_WEB=1 npm run test:pomelo:postgres`. Set
+`ERP_TEST_POMELO_SCREENSHOTS` to a directory to save the sign-in, workspace,
+reload and logout views. The fixture replaces only the issuer URL in the built HTML.
 
 ## Cloud Run service configuration
 

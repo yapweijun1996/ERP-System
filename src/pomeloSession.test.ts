@@ -18,6 +18,7 @@ interface Account {
 interface Session {
   signInOpen: boolean;
   initialize(): Promise<string>;
+  consumeSignInCallback(): boolean;
   beginSignIn(): Promise<void>;
   getToken(): string;
   isSignedIn(): boolean;
@@ -159,6 +160,8 @@ describe('Pomelo satellite session', () => {
     expect(await initialization).toBe('');
     expect(callback.history.replaceState).toHaveBeenCalledWith(null, '', '/ERP-System/?keep=1#dashboard');
     expect(callback.session.getToken()).toBe('access');
+    expect(callback.session.consumeSignInCallback()).toBe(true);
+    expect(callback.session.consumeSignInCallback()).toBe(false);
     expect(JSON.parse(callback.storage.get(key) || '{}')).not.toHaveProperty('pending');
     const [endpoint, request] = callback.fetch.mock.calls[0];
     expect(endpoint).toBe('https://issuer.example/apps/erp/oauth/token');
@@ -173,6 +176,13 @@ describe('Pomelo satellite session', () => {
     ]);
   });
 
+  it('stays on the sign-in page when it cannot retain PKCE state', async () => {
+    const app = setup({ meta: gateOpen });
+    app.context.localStorage.setItem = () => { throw new Error('Storage blocked'); };
+    await expect(app.session.beginSignIn()).rejects.toThrow('Allow storage');
+    expect(app.assign).not.toHaveBeenCalled();
+  });
+
   it('strips failed callbacks and refuses to exchange an unrecognized or gated state', async () => {
     const pending = { verifier: 'valid-verifier', state: 'known' };
     const storage = new Map([[key, JSON.stringify({ pending })]]);
@@ -183,6 +193,7 @@ describe('Pomelo satellite session', () => {
       expect(app.fetch).not.toHaveBeenCalled();
       expect(app.history.replaceState).toHaveBeenCalledWith(null, '', '/#dashboard');
       expect(app.session.isSignedIn()).toBe(false);
+      expect(app.session.consumeSignInCallback()).toBe(false);
     }
   });
 
@@ -345,6 +356,7 @@ describe('Pomelo OS Bridge v1', () => {
     expect(app.session.signInOpen).toBe(false);
     expect(app.session.isInOs()).toBe(true);
     expect(app.session.getToken()).toBe('os-access');
+    expect(app.session.consumeSignInCallback()).toBe(false);
     expect(app.session.getAccount()).toMatchObject(credits);
     expect(app.storage.has(key)).toBe(false);
     expect(port.postMessage).toHaveBeenNthCalledWith(1, { v: 1, id: '1', type: 'token.get', data: {} });

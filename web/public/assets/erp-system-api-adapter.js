@@ -984,14 +984,17 @@
     return persisted;
   }
 
-  async function loginWithPomelo(){
+  async function loginWithPomelo({allowRedirect=true}={}){
     var provider=globalThis.PomeloSession;
     if(typeof provider?.getToken!=='function'){
       throw new Error('Open ERP from your Pomelo workspace to sign in.');
     }
     var token=await provider.getToken();
     if(typeof token!=='string'||!token.trim()){
-      throw new Error('Sign in to Pomelo, then reopen ERP.');
+      if(!allowRedirect) throw new Error('Pomelo sign-in failed. Please try again.');
+      if(!provider.signInOpen) throw new Error('Pomelo sign-in is not enabled.');
+      await provider.beginSignIn();
+      return false;
     }
     var res=await fetch(API_BASE+'/auth/pomelo/session',{
       method:'POST',credentials:'same-origin',cache:'no-store',
@@ -999,17 +1002,18 @@
     });
     if(!res.ok){
       var body=await jsonBody(res);
+      if(res.status===401||res.status===403) await provider.signOut();
       throw new Error(body?.error?.message||'Pomelo sign-in failed.');
     }
     if(!await fetchSession()){
       throw new Error('Your browser did not retain the ERP session cookie.');
     }
+    return true;
   }
 
   async function logout(){
-    try {
-      await apiRequest('auth/logout', { method: 'POST' });
-    } catch { /* best-effort — reloading clears client state regardless */ }
+    await apiRequest('auth/logout', { method: 'POST' });
+    state.session=null;
   }
 
   async function completeSetup(input){

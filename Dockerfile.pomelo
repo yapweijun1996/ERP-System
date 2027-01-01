@@ -9,8 +9,9 @@ COPY src ./src
 COPY web ./web
 COPY scripts/public-base-path.mjs scripts/public-base-path.d.mts scripts/write-release-manifest.mjs ./scripts/
 ARG ERP_RELEASE_COMMIT=unknown
-ENV RELEASE_COMMIT=$ERP_RELEASE_COMMIT ERP_PUBLIC_URL=https://erp.pomelostem.com RELEASE_DATA_MODE=api
+ENV RELEASE_COMMIT=$ERP_RELEASE_COMMIT ERP_PUBLIC_URL=https://erp.pomelostem.com RELEASE_DATA_MODE=api ERP_POMELO_SIGNIN=1
 RUN npm --prefix web run build -- --base=/ \
+  && grep -q '<meta name="pomelo-signin" content="1"' web/dist/index.html \
   && node scripts/write-release-manifest.mjs web/dist \
   && chmod 0644 web/dist/release.json
 

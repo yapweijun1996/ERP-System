@@ -20,6 +20,7 @@
   let session = readSession() ?? {};
   let sessionStorageWritable = true;
   let initialization;
+  let callbackCompleted = false;
   let refreshTimer;
   let refreshing;
   let bridge;
@@ -133,6 +134,7 @@
         resource: RESOURCE,
       }).toString();
       writeSession({ ...session, pending });
+      if (!sessionStorageWritable) throw new Error('Allow storage for this site to sign in with Pomelo.');
       (popup || root).location.assign(url.href);
     } catch (error) {
       popup?.close();
@@ -295,6 +297,7 @@
   }
 
   async function signOut() {
+    callbackCompleted = false;
     bridgeSignedOut = true;
     bridgeTokens = undefined;
     bridgeAccount = undefined;
@@ -444,6 +447,7 @@
         root.close();
         return '';
       }
+      callbackCompleted = completed;
     } catch (error) {
       signInError = error.message || 'Pomelo sign-in failed.';
     }
@@ -464,6 +468,12 @@
     initialize() {
       initialization ??= start();
       return initialization;
+    },
+    // Only a verified callback in this document may start an ERP session without a click.
+    consumeSignInCallback() {
+      const completed = callbackCompleted;
+      callbackCompleted = false;
+      return completed;
     },
     getToken,
     isSignedIn,

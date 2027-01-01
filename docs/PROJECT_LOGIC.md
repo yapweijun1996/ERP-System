@@ -4,6 +4,17 @@ Use [CONTEXT.md](../CONTEXT.md) to choose the relevant section. Source and tests
 are the implementation evidence. See the private KB workflow in
 [AGENTS.md](../AGENTS.md#main-project-knowledge-base), which the original owner may optionally use.
 
+## Pomelo browser sign-in (EPIC-070, TASK-319)
+
+`Dockerfile.pomelo` enables standalone authorization. In Pomelo API mode
+`boot` in `web/public/assets/app.js` waits for `PomeloSession.initialize()`.
+Only a verified PKCE callback triggers automatic `loginWithPomelo`. A stored
+token or OS bridge token requires a click when the ERP session is absent.
+The server verifies the identity on each exchange. ERP logout clears local
+Pomelo tokens and ends the server session through the CSRF-protected route.
+See [local verification](POMELO-TENANT-DB.md#local-verification) and
+`src/api/pomeloPostgres.integration.test.ts`.
+
 ## Pomelo placement (EPIC-070, TASK-316, TASK-317)
 
 `PomeloTenantPlacementResolver` in `src/data/tenantPlacement.ts` requires

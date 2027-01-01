@@ -92,6 +92,7 @@ describe.skipIf(process.env.ERP_TEST_TENANT_POSTGRES !== '1')('Pomelo HTTP and d
   let base: string;
   let now = 0;
   let issuer: string;
+  let oauthOutcome: 'allow' | 'deny' | 'refuse' = 'allow';
   let tlsEnv: { ERP_TENANT_DB_SSLROOTCERT: string; ERP_TENANT_DB_SSLMODE: string };
   const tickets = new Map<string, { ticketId: string; ticketNumber: string; status: string }>();
   const ticketRequests: Array<{ company: string; arguments: Record<string, unknown>; key: string }> = [];
@@ -199,14 +200,48 @@ describe.skipIf(process.env.ERP_TEST_TENANT_POSTGRES !== '1')('Pomelo HTTP and d
     });
 
     const pomelo = express();
-    pomelo.use('/apps/api/v1/me', (req, res, next) => {
+    pomelo.use(['/apps/api/v1/me', '/apps/erp/oauth/token'], (req, res, next) => {
       if (base && req.get('origin') === base) {
         res.setHeader('Access-Control-Allow-Origin', base);
         res.setHeader('Access-Control-Allow-Headers', 'Authorization');
-        res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
+        res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
       }
       if (req.method === 'OPTIONS') { res.sendStatus(204); return; }
       next();
+    });
+    const challenges = new Map<string, string>();
+    pomelo.get('/apps/erp/oauth/authorize', (req, res) => {
+      const q = req.query;
+      if (q.client_id !== 'erp' || q.response_type !== 'code' || q.redirect_uri !== base + '/' ||
+          q.resource !== issuer + '/apps/erp' || q.code_challenge_method !== 'S256' ||
+          typeof q.state !== 'string' || !q.state || typeof q.code_challenge !== 'string' || !q.code_challenge) {
+        res.sendStatus(400);
+        return;
+      }
+      const callback = new URL(q.redirect_uri);
+      callback.searchParams.set('state', q.state);
+      if (oauthOutcome === 'deny') {
+        callback.searchParams.set('error', 'access_denied');
+      } else {
+        const code = randomBytes(24).toString('hex');
+        challenges.set(code, q.code_challenge);
+        callback.searchParams.set('code', code);
+      }
+      res.redirect(callback.href);
+    });
+    pomelo.post('/apps/erp/oauth/token', express.urlencoded({ extended: false }), (req, res) => {
+      const grant = req.body;
+      const challenge = challenges.get(grant.code);
+      challenges.delete(grant.code);
+      if (grant.client_id !== 'erp' || grant.grant_type !== 'authorization_code' ||
+          grant.redirect_uri !== base + '/' || grant.resource !== issuer + '/apps/erp' ||
+          typeof grant.code_verifier !== 'string' ||
+          createHash('sha256').update(grant.code_verifier).digest('base64url') !== challenge) {
+        res.sendStatus(400);
+        return;
+      }
+      res.json({ access_token: oauthOutcome === 'refuse' ? 'refused' : 'alpha',
+        refresh_token: randomBytes(24).toString('hex'), expires_in: 3600 });
     });
     pomelo.get('/apps/api/v1/me', (req, res) => {
       const token = req.header('authorization')?.split(' ')[1] ?? '';
@@ -769,7 +804,44 @@ describe.skipIf(process.env.ERP_TEST_TENANT_POSTGRES !== '1')('Pomelo HTTP and d
     } finally { await mixed.end(); }
   }, 120_000);
 
-  it.runIf(process.env.ERP_TEST_POMELO_WEB === '1')('serves the SPA and sends feedback on desktop and mobile', async () => {
+  it.runIf(process.env.ERP_TEST_POMELO_WEB === '1')('allows retry after OAuth denial or ERP refusal and accepts an existing token', async () => {
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage();
+      const button = page.getByRole('button', { name: 'Continue with Pomelo' });
+      const error = page.locator('#pomeloLoginError');
+      await page.goto(base);
+      oauthOutcome = 'deny';
+      await button.click();
+      await error.filter({ hasText: 'cancelled, or this app is not enabled' }).waitFor();
+      expect(await button.isEnabled()).toBe(true);
+      // A real ERP refusal, even though the issuer returned a token and /me succeeds.
+      roles.set('refused', 'owner');
+      oauthOutcome = 'refuse';
+      await button.click();
+      await error.filter({ hasText: 'role is unavailable' }).waitFor();
+      expect(await button.isEnabled()).toBe(true);
+      oauthOutcome = 'allow';
+      await button.click();
+      const app = page.locator('#app[aria-hidden="false"]');
+      await app.waitFor();
+      // Expire only the ERP browser session. A retained Pomelo token still needs a click.
+      await page.context().clearCookies();
+      await page.reload();
+      await button.waitFor();
+      const navigations: string[] = [];
+      page.on('request', req => { if (req.isNavigationRequest()) navigations.push(new URL(req.url()).pathname); });
+      await button.click();
+      await app.waitFor();
+      expect(navigations).toEqual([]);
+    } finally {
+      oauthOutcome = 'allow';
+      roles.delete('refused');
+      await browser.close();
+    }
+  }, 60_000);
+
+  it.runIf(process.env.ERP_TEST_POMELO_WEB === '1')('signs in through PKCE, writes feedback, reloads and signs out on desktop and mobile', async () => {
     expect((await fetch(base + '/health')).status).toBe(200);
     const shell = await fetch(base + '/workspaces/erp', { headers: { Accept: 'text/html' } });
     expect(shell.status).toBe(200);
@@ -777,6 +849,7 @@ describe.skipIf(process.env.ERP_TEST_TENANT_POSTGRES !== '1')('Pomelo HTTP and d
     expect(shell.headers.get('cache-control')).toBe('no-cache');
     const html = await shell.text();
     expect(html).toContain('Aria ERP');
+    expect(html).toContain('<meta name="pomelo-signin" content="1"');
     const bundledScript = html.match(/src="(\/assets\/index-[^"]+\.js)"/)?.[1];
     expect(bundledScript).toBeDefined();
     expect((await fetch(base + bundledScript)).headers.get('cache-control')).toContain('immutable');
@@ -794,14 +867,25 @@ describe.skipIf(process.env.ERP_TEST_TENANT_POSTGRES !== '1')('Pomelo HTTP and d
         page.on('console', (message) => {
           if (message.type() === 'error') pageErrors.push(`${message.location().url}: ${message.text()}`);
         });
-        await page.addInitScript(() => {
-          localStorage.setItem('erp.pomelo-session.v1', JSON.stringify({
-            tokens: { accessToken: 'alpha', expiresAt: Date.now() + 3600_000 },
-          }));
+        const screenshot = async (stage: string) => {
+          const dir = process.env.ERP_TEST_POMELO_SCREENSHOTS;
+          if (dir) await page.screenshot({ path: join(dir, `pomelo-${width}-${stage}.png`), animations: 'disabled' });
+        };
+        const exchanges: string[] = [];
+        page.on('request', req => {
+          const path = new URL(req.url()).pathname;
+          if (path.startsWith('/apps/erp/oauth/') || path === '/api/auth/pomelo/session') exchanges.push(path);
         });
         await page.goto(base + '/workspaces/erp');
-        await page.getByRole('button', { name: 'Continue with Pomelo' }).click();
-        await page.locator('#app[aria-hidden="false"]').waitFor();
+        const button = page.getByRole('button', { name: 'Continue with Pomelo' });
+        const app = page.locator('#app[aria-hidden="false"]');
+        await button.waitFor();
+        expect(await button.evaluate(el => getComputedStyle(el).justifyContent)).toBe('center');
+        await screenshot('login');
+        await button.click();
+        await app.waitFor();
+        expect(new URL(page.url()).search).toBe('');
+        await screenshot('app');
         await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
         await page.locator('#avatarBtn').click();
         await page.locator('#acctMenu [data-acct="feedback"]').click();
@@ -839,9 +923,22 @@ describe.skipIf(process.env.ERP_TEST_TENANT_POSTGRES !== '1')('Pomelo HTTP and d
         await page.locator('#ctxCompany').filter({ hasText: childName }).waitFor({ state: 'attached' });
         await page.locator('#app[aria-hidden="false"]').waitFor();
         expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+        const session = (await page.context().cookies(base)).find(cookie => cookie.name === 'erp_session');
+        expect(session?.httpOnly).toBe(true);
+        await page.reload();
+        await app.waitFor();
+        await page.locator('#ctxCompany').filter({ hasText: childName }).waitFor({ state: 'attached' });
+        await screenshot('reloaded');
         await page.locator('#avatarBtn').click();
         await page.locator('#acctMenu [data-acct="signout"]').click();
-        await page.getByRole('button', { name: 'Continue with Pomelo' }).waitFor();
+        await button.waitFor();
+        await screenshot('logout');
+        expect(await page.evaluate(() => localStorage.getItem('erp.pomelo-session.v1') === null)).toBe(true);
+        expect((await page.context().cookies(base)).map(cookie => cookie.name)).not.toContain('erp_session');
+        expect((await fetch(base + PATH, { headers: { Cookie: 'erp_session=' + session?.value } })).status).toBe(401);
+        await page.reload();
+        await button.waitFor();
+        expect(exchanges).toEqual(['/apps/erp/oauth/authorize', '/apps/erp/oauth/token', '/api/auth/pomelo/session']);
         expect(pageErrors).toEqual([]);
         await page.close();
       }

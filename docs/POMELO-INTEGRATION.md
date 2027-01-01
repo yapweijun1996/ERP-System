@@ -20,11 +20,10 @@ loaded before the ERP data adapter. Runtime settings come from the HTML head.
 | `pomelo-mock` | `content="1"` enables a local stand-in. For localhost development, use `?pomelo_mock=1` |
 | `erp-host` | The GitHub Pages build adds `github-pages` for its existing public Demo gateway |
 
-**TK-1225** gates standalone sign-in. The Pomelo authorization endpoint must
-accept app clients and their registered redirect URIs before the gate is opened.
-Until then, the sign-in surfaces show a localized disabled label. The OS bridge
-can still supply an authorized token, and mock mode enables the sign-in entry
-for local UI checks. The mock company displays 25,000 points.
+Both Pomelo Docker builds enable standalone sign-in with `ERP_POMELO_SIGNIN=1`.
+The issuer must accept the ERP client and its registered redirect URI.
+The OS bridge can supply an authorized token even when standalone sign-in
+is disabled. Mock mode enables the sign-in entry for local UI checks.
 
 ## First-run browser setup
 
@@ -53,8 +52,8 @@ configured base path. The resource is `{issuer}/apps/erp` and the scopes are
 `pomelo.read` and `pomelo.tickets.report`. The client strips OAuth parameters from the history entry and
 stores its own session at `erp.pomelo-session.v1` in localStorage. Refresh starts
 two minutes before expiry when the issuer supplies a refresh token. Sign-out
-clears the local session and attempts to revoke the refresh token, or the access
-token when no refresh token was issued. An iframe opens standalone authorization
+clears local tokens without revoking the host session. In satellite API mode
+it also ends the ERP server session. An iframe opens standalone authorization
 in a popup. Same-origin tabs and frames receive changes via the storage event,
 and ERP listens for `pomelo-session-changed` to update the header.
 

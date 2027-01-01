@@ -120,6 +120,12 @@ and 375 px. See [Pass 10 screenshots](screenshots/pass10/finance-pnl-1440.jpg).
 
 ## Pomelo satellite (EPIC-070)
 
+TASK-319 enables standalone PKCE sign-in in the Pomelo API image. Headless
+Chromium at 1440 and 375 px verified the Docker web build against the local
+ERP server, PostgreSQL 16 and a fake issuer. The flow covers the callback,
+record creation, session reuse and logout. Live issuer and deployment checks
+remain separate.
+
 TASK-316 binds each placement to its matching PostgreSQL login and supports
 verified tenant TLS. Local PG16 tests cover SCRAM, first sign-in, forced RLS,
 database isolation and export with a provisioner-owned schema. The placement

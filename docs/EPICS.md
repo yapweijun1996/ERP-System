@@ -2792,8 +2792,9 @@ ERP implements Pomelo App Contract v1 as app `erp`. See the
 | TASK-314 | Done | Provision and switch ERP companies inside a Pomelo group |
 | TASK-315 | Done | Export a single group's ERP schema and verify a disposable PG16 restore |
 | TASK-316 | Done | Authenticate placement and connect with a per-company PostgreSQL role |
+| TASK-319 | Done | Complete standalone PKCE sign-in and ERP logout in the Pomelo API build |
 
-The standalone sign-in gate remains closed pending TK-1225.
+The Pomelo satellite image enables standalone sign-in at build time.
 TASK-267 adds Pomelo authentication, TK-1432 placement, schema-isolated company
 databases, migration and RLS tooling, and a Cloud Run image for the ERP satellite.
 The Pomelo control plane owns company database creation and the production launch.
